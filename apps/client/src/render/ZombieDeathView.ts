@@ -1,3 +1,4 @@
+import { offSplit, toMiddle2 } from "./split/offSplit";
 import * as Phaser from "phaser";
 import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
 import { charReady, needSheet } from "./city/charactersAtlas";
@@ -262,7 +263,7 @@ export class ZombieDeathView {
     const v = this.scene.cameras.main.worldView;
     const cx = v.x + v.width / 2;
     const cy = v.y + v.height / 2;
-    if (d.x < v.x - VIEW_MARGIN_M || d.y < v.y - VIEW_MARGIN_M || d.x > v.right + VIEW_MARGIN_M || d.y > v.bottom + VIEW_MARGIN_M) return this.skip();
+    if (d.x < v.x - VIEW_MARGIN_M || d.y < v.y - VIEW_MARGIN_M || d.x > v.right + VIEW_MARGIN_M || d.y > v.bottom + VIEW_MARGIN_M || offSplit(d.x, d.y, VIEW_MARGIN_M)) return this.skip();
     let e = -1;
     for (let k = 0; k < this.n; k++) {
       if (this.on[k] === 0) {
@@ -274,11 +275,11 @@ export class ZombieDeathView {
       // full (CAP-A, nearest first): a nearer kill takes the entry of the farthest body already on the ground; a body
       // still falling is never cut (review L2): with none down, the new kill vanishes with its blood as before
       let far = -1;
-      let farD = (d.x - cx) * (d.x - cx) + (d.y - cy) * (d.y - cy);
+      let farD = toMiddle2(d.x, d.y, cx, cy);
       for (let k = 0; k < this.n; k++) {
         if ((nowMs - (this.since[k] as number)) / 1000 < settledS(ZOMBIE_TYPES[this.typeIx[k] as number] as ZombieTypeId)) continue;
         if (ZOMBIE_TYPES[this.typeIx[k] as number] === "bloater" && this.skin[k] === 0) continue; // re-review RR1-L1: down once its skin lies
-        const dd = ((this.x[k] as number) - cx) ** 2 + ((this.y[k] as number) - cy) ** 2;
+        const dd = toMiddle2(this.x[k] as number, this.y[k] as number, cx, cy);
         if (dd > farD) {
           farD = dd;
           far = k;

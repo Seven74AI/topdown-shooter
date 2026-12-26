@@ -1,4 +1,7 @@
+import { EdgeMarks } from "../render/split/edgeMarks";
 import { SplitCameras } from "../render/split/splitCameras";
+import { Lookers, ViewLookers, WHOLE_SCREEN } from "../render/split/lookers";
+import type { LayoutView } from "../render/split/screenLayout";
 import { tvSettingsStore } from "../net/tvSettingsStore";
 import { stopMusic, updateMusic } from "../audio/music";
 import { HeliWet } from "../render/heliWet";
@@ -119,7 +122,7 @@ import { EVENT_ARROW_CSS_PX, EventView } from "../render/EventView";
 import { LootBagView } from "../render/LootBagView";
 import { createLootCue, lootCue } from "../render/lootBagCue";
 import { cratePrompt, createEventCue, eventCue, eventSoundAt } from "../render/eventMarkers";
-import { BOSS_TARGET_BUZZ, bossCue, type BossCue } from "../render/bossCue";
+import { BOSS_SHAKE, BOSS_TARGET_BUZZ, bossCue, type BossCue } from "../render/bossCue";
 import { BloaterFx } from "../render/bloaterFx";
 import { BloaterView } from "../render/BloaterView";
 import { SawClock } from "../render/meleeFx";
@@ -152,7 +155,7 @@ import { STALE_EXPLOSION_S, blastLookFor } from "../render/grenadeFx";
 import { CityView } from "../render/city/CityView";
 import { TurretView, type TurretContext } from "../render/TurretView";
 import { FloodlightView } from "../render/FloodlightView";
-import { DarknessView, padDarknessView } from "../render/darkness/DarknessView";
+import { DARKNESS_PAD, DarknessView, padDarknessView } from "../render/darkness/DarknessView";
 import { hazardGhostFor } from "../render/city/rainLook";
 import { ABOVE_DARK } from "../render/darkness/aboveDark";
 import { EyesView } from "../render/darkness/EyesView";
@@ -200,7 +203,8 @@ import { buildBarItems, dropQuietPresses, dropUndoAfterPick, panelStaysOpen, pic
 import { statusLineRect } from "./hudTopLayout";
 import { ToastQueue, playerLeftText } from "./toastQueue";
 import { HOST_TOAST_TEXT, HostToastWatch } from "../ui/hostToast";
-import { getSettings } from "../settings/settings";
+import type { PlayerSettings } from "@topdown/shared";
+import { getSettings, getSettingsDefaults, setSettingsDefaults } from "../settings/settings";
 import {
   COUNTDOWN_LIFT_M,
   MAX_DOWNED_MARKERS,
@@ -239,7 +243,9 @@ import { getTuning, tunedBalance } from "../debug/tuning";
 import { validLoadout } from "./validLoadout";
 import { recordSimFrame } from "../debug/perfProbe";
 import { perf } from "../debug/perfStats";
-import { autoQuality } from "../settings/autoQuality"; // Story 10.2-Q3
+import { AUTO_QUALITY_DEFAULTS, autoQuality, type AutoQualityStep } from "../settings/autoQuality"; // Story 10.2-Q3
+import { tvViews } from "../render/split/offSplit";
+import { TvQuality } from "../render/split/tvQuality";
 import { frameCap } from "../settings/batterySaver"; // Story 10.3 review H
 import { STRESS_FLOOR_BUILDINGS, STRESS_GUN_BOTS, StressFxBots, applyStressStage, stressProbe, keepStressMolotovs, placeStressFloor, placeStressFort, placeStressLights, setupStressWorld, stressFireInput, toughenStressZombies, stressRun, viewAround, type ViewRect } from "../debug/stressScenario";
 import { netSummary } from "../debug/netSummary";
@@ -581,7 +587,7 @@ export class GameScene extends Phaser.Scene {
   /** Story 6.8 review M2: the safe-area insets the event edge arrow keeps inside (read on create and resize, never per frame). */
   private eventInsets: SafeArea = { top: 0, right: 0, bottom: 0, left: 0 };
   private readonly eventCueOut = createEventCue();
-  private readonly bossCueOut: BossCue = { banner: "", bannerColor: "", bannerMs: 0, sound: "", shake: 0, buzz: false, music: "" };
+  private readonly bossCueOut: BossCue = { banner: "", bannerColor: "", bannerMs: 0, sound: "", shakeWithinM: 0, buzz: false, music: "" };
   /** Story 6.7: the Behemoth number whose EVAC INBOUND was shown (once each, a woken tab too). */
   private bossEvacShown = 0;
   /** Story 6.7: seconds since its death (the bar empties and fades over 2 s); the last state seen (6.6: the rush sound). */
@@ -1138,7 +1144,7 @@ export class GameScene extends Phaser.Scene {
     this.applyZoom();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.applyZoom, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.readEventInsets, this); // Story 6.8 review M2
-    this.cityView = new CityView(this, world.map, cam.zoom, lowFx, () => this.runSeed, balance.controls.fx); // Story 6.2: the lamp flicker key; 9.24: the roof caps
+    this.cityView = new CityView(this, world.map, cam.zoom, lowFx, () => this.runSeed, balance.controls.fx, this.watchingTv ? balance.controls.tv : undefined); // Story 6.2: the lamp flicker key; 9.24: the roof caps
     if (stress !== null) {
       // Fixed ?stress scenario (release too): god mode, waves paused, Walkers inside the view, Pistol.
       const view = viewAround(world.map, cx, cy, this.scale.width / cam.zoom, this.scale.height / cam.zoom, { x: 0, y: 0, w: 0, h: 0 });
@@ -1168,6 +1174,20 @@ export class GameScene extends Phaser.Scene {
     const detachDesktop = attachDesktopInput(router, window, document, document.getElementById("game"));
     this.splitCams = this.watchingTv ? new SplitCameras(this, balance.controls.tv, world.map.widthM, world.map.heightM) : null; // Story 16.4
     this.hudModel.split = this.splitCams?.map ?? null;
+    // Story 16.5: what each view of the TV sees (Phaser reuses this scene object)
+    this.tvShown = false;
+    this.showMarks(false);
+    this.viewLookers = this.splitCams ? new ViewLookers(balance.controls.tv) : null;
+    this.resetTvQuality(this.splitCams ? balance : null);
+    this.everyone.n = this.lookers.n = 0;
+    this.darkInputs.keeps = this.splitCams ? this.inPaintedView : null;
+    if (this.splitCams) {
+      const map = this.splitCams.map;
+      this.splitCams.beforeView = this.paintView;
+      tvViews.map = map;
+      this.screenFog.watch(this.everyone);
+      this.dustView.seen = (x, y) => !map.on || map.viewAt(x, y) >= 0;
+    }
     const hudData: HudSceneData = { sticks: this.sticks, model: this.hudModel, router, stickRadiusCss, ...(this.watchingTv ? { tv: balance.controls.tv } : {}) };
     this.scene.launch("Hud", hudData);
 
@@ -1217,6 +1237,9 @@ export class GameScene extends Phaser.Scene {
       this.fogView?.destroy(); // Story 6.4
       this.fogView = null;
       this.screenFog = null;
+      this.resetTvQuality(null); // Story 16.5
+      tvViews.map = null;
+      this.viewLookers = null;
       this.dustView?.destroy(); // Story 6.2
       this.dustView = null;
       this.eyesView?.destroy();
@@ -1370,6 +1393,7 @@ export class GameScene extends Phaser.Scene {
       this.tweens.pauseAll();
       hud?.tweens.pauseAll();
       this.cameras.main.shakeEffect.reset();
+      this.splitCams?.stopShake();
     } else {
       this.tweens.resumeAll();
       hud?.tweens.resumeAll();
@@ -2239,7 +2263,6 @@ export class GameScene extends Phaser.Scene {
     this.flameView?.end();
   }
 
-  /** A camera shake of `fraction` of the view (see `shakeIntensityFor`: Phaser's own shake scales by zoom²). */
   /** Story 6.8 review M2: the safe area the event edge arrow keeps inside, on resize. */
   private readEventInsets(): void {
     this.eventInsets = { ...safeArea() };
@@ -2255,7 +2278,7 @@ export class GameScene extends Phaser.Scene {
       killer = e.killerId !== null ? host.playerInfo(e.killerId).name || "" : "";
       if (e.killerId === localId && !host.online) this.kills++; // D5: who finished it gets +1 kill (online: the server counts it)
     }
-    const cue = bossCue(e, localId, me?.x ?? 0, me?.y ?? 0, this.bossCueOut, killer, host.world.balance.boss.killPay);
+    const cue = bossCue(e, localId, this.bossCueOut, killer, host.world.balance.boss.killPay);
     if (cue.banner) {
       if (cue.bannerColor || cue.bannerMs) this.showBanner(cue.banner, cue.bannerColor, cue.bannerMs);
       else this.stackBanner(cue.banner);
@@ -2268,7 +2291,10 @@ export class GameScene extends Phaser.Scene {
       const y = e.type === "boss.telegraph" ? e.srcY : "y" in e ? e.y : (me?.y ?? 0);
       playSfxAt(cue.sound, x, y, TEAM_CUE_MIN_VOLUME, durS);
     }
-    if (cue.shake > 0 && getSettings().screenShake) this.shake(MINE_SHAKE_MS, cue.shake);
+    if (cue.shakeWithinM > 0 && "x" in e) {
+      const within = cue.shakeWithinM;
+      this.shakeNear(MINE_SHAKE_MS, e.x, e.y, (d) => (d <= within ? BOSS_SHAKE : 0));
+    }
     if (cue.buzz) vibrate(BOSS_TARGET_BUZZ); // D10: off with vibration off (the haptics setting)
     // Story 9.21 (GD-R): the attack id picks the mark's seed (the new marks are never turned: their light is baked)
     if (e.type === "boss.slammed") this.bossView?.onSlammed(e.x, e.y, e.attackId);
@@ -2316,10 +2342,19 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private shake(ms: number, fraction: number): void {
-    const cam = this.cameras.main;
-    if (this.splitCams?.map.on === true) this.splitCams.shake(ms, shakeIntensityFor(fraction, this.splitCams.map.ppm)); // Story 16.4 (per view: 16.5)
-    else cam.shake(ms, shakeIntensityFor(fraction, cam.zoom));
+  /**
+   * Something at (x, y) shakes the picture, `strength(m away)` a share of the view (see `shakeIntensityFor`: Phaser's own shake
+   * scales by zoom²): by my distance; on a TV each view by its nearest survivor (Story 16.5). Follows the setting.
+   */
+  private shakeNear(ms: number, x: number, y: number, strength: (distM: number) => number): void {
+    if (!getSettings().screenShake) return;
+    if (this.splitCams && this.tvShown) {
+      this.splitCams.shake(ms, x, y, strength, shakeIntensityFor);
+      return;
+    }
+    const me = this.host?.world.players.get(this.host.localPlayerId);
+    const k = me ? strength(Math.hypot(me.x - x, me.y - y)) : 0;
+    if (k > 0) this.cameras.main.shake(ms, shakeIntensityFor(k, this.cameras.main.zoom));
   }
 
   /** Story 5.8: a burst's wet pop (on screen, fresh only) and a short shake when my survivor is near it (the mine's rule). */
@@ -2329,9 +2364,7 @@ export class GameScene extends Phaser.Scene {
     if (e.x >= v.x && e.y >= v.y && e.x <= v.x + v.width && e.y <= v.y + v.height) {
       playSfxAt("zombie_bloater_burst", e.x, e.y); // Story 9.10: positional
     }
-    const me = host.world.players.get(host.localPlayerId);
-    const k = me ? mineShakeIntensity(Math.hypot(me.x - e.x, me.y - e.y)) : 0;
-    if (k > 0 && getSettings().screenShake) this.shake(MINE_SHAKE_MS, k);
+    this.shakeNear(MINE_SHAKE_MS, e.x, e.y, mineShakeIntensity);
   }
 
   /** Story 5.6: the spit's "ptoo" and the splash's hiss, only when on screen (panned by screen position). */
@@ -2414,21 +2447,109 @@ export class GameScene extends Phaser.Scene {
     if (!split) return false;
     if (film) {
       split.off();
-      this.screenFog?.watch(split.map.x, split.map.y, split.map.here, 0);
+      this.nobodyShown();
       return false;
     }
     const m = split.map;
     m.here.fill(0);
     m.downed = 0;
-    this.splitCount = 0;
     world.players.forEach(this.addToSplit);
-    const on = split.update(Math.min(dtS, world.balance.controls.tv.stepMaxS), tvSettingsStore.split);
-    if (!on) this.applyZoom();
-    this.screenFog?.watch(m.x, m.y, m.here, this.splitCount);
+    const on = split.update(Math.min(dtS, world.balance.controls.tv.stepMaxS), tvSettingsStore.inRun);
+    if (on) {
+      this.tvShown = true;
+      this.showMarks(true);
+      this.viewLookers?.update(m, dtS);
+      this.viewLookers?.forView(m, WHOLE_SCREEN, this.everyone);
+    } else {
+      this.applyZoom();
+      this.nobodyShown();
+    }
     return on;
   }
+  /** Story 16.5 (AC 8): how well this TV's computer keeps up in this run (null: a phone, which has its one check). */
+  private tvQuality: TvQuality | null = null;
+  private applyTvQuality(q: TvQuality): void {
+    const from = autoQuality.step; // what this computer remembers
+    setSettingsDefaults({ ...this.tvDefaults, ...AUTO_QUALITY_DEFAULTS[(from + q.step) as AutoQualityStep] });
+    tvSettingsStore.setTooSlow(q.straight);
+  }
+  private tvDefaults: Partial<PlayerSettings> = {};
+  /** A run starts or ends: the TV's own look again. */
+  private resetTvQuality(balance: Balance | null): void {
+    if (this.tvQuality) this.applyTvQuality(new TvQuality(this.tvQuality.tv, 0));
+    this.tvQuality = null;
+    if (!balance) return;
+    const { resolution, rain, glow } = getSettingsDefaults();
+    this.tvDefaults = { resolution, rain, glow };
+    this.tvQuality = new TvQuality(balance.controls.tv, 2 - autoQuality.step);
+  }
+
+  /** Story 16.5 (AC 6): on a TV everything to find is pointed at in each view, not by its own arrow at the one screen's edge. */
+  private showMarks(on: boolean): void {
+    const m = on ? this.edgeMarks : null;
+    if (m && this.splitCams) m.ppm = this.splitCams.map.ppm;
+    this.hudModel.marks = m;
+    if (this.eventView) this.eventView.marks = m;
+    if (this.lootView) this.lootView.marks = m;
+    if (this.objectiveView) this.objectiveView.marks = m;
+    if (this.radioDropView) this.radioDropView.marks = m;
+    if (this.pingView) this.pingView.marks = m;
+  }
+  private readonly edgeMarks = new EdgeMarks();
+  private nobodyShown(): void {
+    this.tvShown = false;
+    this.showMarks(false);
+    this.viewLookers?.reset();
+    this.everyone.n = 0;
+  }
   private splitCams: SplitCameras | null = null;
-  private splitCount = 0;
+  /** Story 16.5: the TV shows survivors this frame, in one view or more (not a phone, not the extraction's film). */
+  private tvShown = false;
+  private viewLookers: ViewLookers | null = null;
+  /** Who sees on the whole TV, and in the view that is drawn next. */
+  private readonly everyone = new Lookers();
+  private readonly lookers = new Lookers();
+  /** The survivors of that view (bit = slot): their own lights are never dropped there. */
+  private paintedMask = 0;
+  private readonly inPaintedView = (id: string): boolean => {
+    const slot = this.host?.playerInfo(id).slot ?? -1;
+    return slot >= 0 && (this.paintedMask & (1 << slot)) !== 0;
+  };
+
+  /**
+   * Story 16.5: makes the picture of one view of the TV, right before its camera draws: the darkness with that view's lights, its
+   * fog, eyes and sparkle, the light pools, the rain and the screen's dark edges. `box`: what the view covers (m). All views share
+   * the same objects and the same darkness texture, one after the other. `WHOLE_SCREEN`: the only view.
+   */
+  private readonly paintView = (i: number, box: Readonly<{ x: number; y: number; width: number; height: number }>): void => {
+    const world = this.host?.world;
+    const map = this.splitCams?.map;
+    const plan = this.darknessPlan;
+    if (!world || !map || !plan) return;
+    const one = i === WHOLE_SCREEN;
+    const v = map.layout.views[one ? 0 : i] as LayoutView;
+    const screenW = map.layout.widthM;
+    const screenH = map.layout.heightM;
+    this.viewLookers?.forView(map, i, this.lookers);
+    this.paintedMask = v.mask;
+    const inp = this.darkInputs;
+    inp.viewX = box.x - screenW * DARKNESS_PAD;
+    inp.viewY = box.y - screenH * DARKNESS_PAD;
+    inp.viewW = box.width + 2 * screenW * DARKNESS_PAD;
+    inp.viewH = box.height + 2 * screenH * DARKNESS_PAD;
+    if (this.blackoutNow) planDarkness(plan, world, inp);
+    if (this.fogView) this.fogView.lookers = this.lookers;
+    this.darknessView?.updateView(world, plan, inp.viewX, inp.viewY, inp.viewW, inp.viewH, map.ppm, map.screenW, map.screenH);
+    if (this.zombieView) this.eyesView?.update(world, this.zombieView, 0, 0, world.balance.decay.blackout.eyesM, this.lookers);
+    this.sparkleView?.update(world, plan, this.acidClockS);
+    this.floodlightView?.update(world, box.x, box.y, box.width, box.height);
+    // The rain falls over a screen of one size, whatever the zoom: as thick in every view, and it never jumps while they slide.
+    const rainW = world.balance.controls.tv.viewMaxM;
+    const rainH = (rainW * map.screenH) / map.screenW;
+    this.cityView?.weather(world, v.x - rainW / 2, v.y - rainH / 2, rainW, rainH, box);
+    this.cityView?.placeVignette(v.x - screenW / 2, v.y - screenH / 2, screenW, screenH);
+    this.children.depthSort(); // a camera asks for its objects next: what was made or moved in depth just now is in its place (else nothing to do)
+  };
   private readonly addToSplit = (p: PlayerState, id: string): void => {
     const m = this.splitCams?.map;
     const slot = this.host?.playerInfo(id).slot ?? -1;
@@ -2438,7 +2559,6 @@ export class GameScene extends Phaser.Scene {
     m.y[slot] = v ? v.y : p.y;
     m.here[slot] = 1;
     if (p.status === "downed") m.downed |= 1 << slot;
-    this.splitCount++;
   };
 
   private applyZoom(): void {
@@ -2546,6 +2666,10 @@ export class GameScene extends Phaser.Scene {
     }
     this.pingView?.update(pings, now, vx, vy, vw, sw, sh, k, this.eventInsets, ev?.controlRects() ?? [], others, mates);
     const m = this.hudModel;
+    if (this.splitCams) {
+      this.splitCams.map.pinged = 0;
+      for (let i = 0; i < MAX_PLAYERS; i++) if (pings.live(i)) this.splitCams.map.pinged |= 1 << i;
+    }
     m.pingArrowSlots = this.pingView?.arrowMask() ?? 0; // review M2: HudScene hides those senders' teammate arrows
   }
 
@@ -2554,7 +2678,12 @@ export class GameScene extends Phaser.Scene {
     const router = this.router;
     if (!host || !router) return;
     // Story 10.2-Q3 B: the one-time quality check (the first 10 s of the run's first wave; never under ?stress).
-    const aq = autoQuality.frame(performance.now(), { firstWave: !this.stressMode && !this.gameOver && host.world.run.phase === "wave" && host.world.waves.number === 1, hidden: document.hidden, capped: frameCap.on }); // 10.3 review H: not under Battery saver
+    if (this.tvQuality) {
+      const phase = host.world.run.phase;
+      const counts = this.tvShown && !this.gameOver && !this.stressMode && (phase === "build" || phase === "wave") && !document.hidden && !frameCap.on;
+      if (this.tvQuality.frame(performance.now(), counts)) this.applyTvQuality(this.tvQuality);
+    }
+    const aq = this.tvQuality ? "" : autoQuality.frame(performance.now(), { firstWave: !this.stressMode && !this.gameOver && host.world.run.phase === "wave" && host.world.waves.number === 1, hidden: document.hidden, capped: frameCap.on }); // 10.3 review H: not under Battery saver
     if (aq !== "") this.toasts.push(aq);
 
     // Mouse aim: survivor (last drawn position) → cursor, through the camera that drew that frame.
@@ -2704,15 +2833,14 @@ export class GameScene extends Phaser.Scene {
       } else if (e.type === "explosion.happened" && (e.ageS ?? 0) <= STALE_EXPLOSION_S) {
         // Story 5.5 (Story 5.9's mine shake, for every blast): a short shake when my survivor is
         // within `fx.shakeWithinM` of it, a blast sound panned to its side (none for a woken tab's backlog).
-        const me = host.world.players.get(localId);
-        const k = me ? mineShakeIntensity(Math.hypot(me.x - e.x, me.y - e.y), host.world.balance.combat.explosion.fx.shakeWithinM) : 0;
-        if (k > 0 && getSettings().screenShake) this.shake(MINE_SHAKE_MS, k);
+        const within = host.world.balance.combat.explosion.fx.shakeWithinM;
+        this.shakeNear(MINE_SHAKE_MS, e.x, e.y, (d) => mineShakeIntensity(d, within));
         playSfxAt(blastLookFor(e.kind) === "fireball" ? "fx_explosion" : "building_mine_blast", e.x, e.y); // Story 9.10: positional
       } else if ((e.type === "weapon.fired" || e.type === "melee.swung") && e.playerId === localId) {
         // Story 5.2: my own swing of a screenShake melee weapon (the Fire Axe) shakes too. Online it is
         // the local swing (NetSimHost drops my server echo), so it shakes once and without a round trip.
         const stats = host.world.balance.weapons[e.weapon];
-        if (stats?.screenShake && getSettings().screenShake) this.shake(SHAKE_MS, SHAKE_INTENSITY);
+        if (stats?.screenShake && getSettings().screenShake) this.cameras.main.shake(SHAKE_MS, shakeIntensityFor(SHAKE_INTENSITY, this.cameras.main.zoom)); // (nobody's on a TV)
       } else if (e.type === "building.destroyed") {
         // Stories 12.1 (AC 6) / 12.4 (AC 5): my building lost to the decay: a toast, no amount (no refund).
         if (e.cause !== undefined && e.ownerId === localId) this.toasts.pushUnique(decayLossText(e.cause, e.buildingType));
@@ -2804,6 +2932,7 @@ export class GameScene extends Phaser.Scene {
     this.linemanView?.draw(host.world, this.fogAt, this.objectiveHeard(host));
     if (this.zombieView) this.chainedView?.draw(host.world, this.zombieView, this.localHost?.paused === true ? 0 : deltaMs / 1000, this.fogAt, this.objectiveHeard(host)); // Story 15.8
     if (this.eventView) this.eventView.bossBarShown = this.hudModel.bossVisible; // Story 6.14 review L3
+    this.edgeMarks.n = 0;
     this.eventView?.update(this.localHost?.paused === true ? 0 : deltaMs / 1000, host.serverTick, ev.x, ev.y, ev.width, ev.height, this.cameras.main.width, this.cameras.main.height, dpr(), this.eventInsets);
     this.updateObjective(host, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 14.5
     // Story 7.12: the bag from the World's loot record (server ticks); its badge keeps off the HUD and the event's arrow.
@@ -2912,7 +3041,7 @@ export class GameScene extends Phaser.Scene {
       this.updateTeammates(host.world);
       const m = this.hudModel;
       recordSimFrame(host.stats, host.world.zombies, m.camX, m.camY, this.scale.width / m.camZoom, this.scale.height / m.camZoom);
-      this.floodlightView?.update(host.world, m.camX, m.camY, this.scale.width / m.camZoom, this.scale.height / m.camZoom); // Story 5.10
+      if (!this.tvShown) this.floodlightView?.update(host.world, m.camX, m.camY, this.scale.width / m.camZoom, this.scale.height / m.camZoom); // Story 5.10
       this.hudModel.hp = player.hp;
       this.hudModel.burning = this.fireCue.burning(localId, this.time.now); // Story 4.8
       // Story 4.11: my screen-edge glow, pulsing with the fire's damage tick.
@@ -2979,6 +3108,7 @@ export class GameScene extends Phaser.Scene {
     const synced = !(host instanceof NetSimHost) || host.decaySynced;
     if (this.cityView) this.cityView.powerFlicker = this.eventView?.powerFlicker() ?? -1; // Story 6.10 (P1)
     this.bodiesView?.update(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000, this.hudModel.localX, this.hudModel.localY, this.hudModel.camX, this.hudModel.camY, this.scale.width / zoom, this.scale.height / zoom); // Story 15.2
+    if (this.cityView) this.cityView.weatherPerView = this.tvShown; // Story 16.5
     this.cityView?.update(host.world, this.hudModel.camX, this.hudModel.camY, this.scale.width / zoom, this.scale.height / zoom, this.localHost?.paused === true ? 0 : deltaMs / 1000, synced);
     this.dustView?.update(host.world, ruinsLookAt(host.world), this.hudModel.camX, this.hudModel.camY, this.scale.width / zoom, this.scale.height / zoom, this.localHost?.paused === true ? 0 : deltaMs / 1000);
     this.updateDarkness(host, zoom, this.localHost?.paused === true ? 0 : deltaMs / 1000);
@@ -3115,6 +3245,17 @@ export class GameScene extends Phaser.Scene {
       inp.carFires = this.cityView?.fireView ?? null; // Story 15.5
       inp.cold = this.firefighterView?.cold ?? null;
       inp.nowS = this.acidClockS;
+    }
+    if (this.tvShown) {
+      // Story 16.5: each view of a TV is painted right before it is drawn
+      if (this.fogView) this.fogView.lookers = this.everyone;
+      this.fogView?.update(world, plan, dtS);
+      if (this.splitCams?.map.on !== true) this.paintView(WHOLE_SCREEN, this.cameras.main.worldView);
+      return;
+    }
+    if (this.fogView) this.fogView.lookers = null;
+    if (on) {
+      const inp = this.darkInputs;
       padDarknessView(m.camX, m.camY, vw, vh, inp); // review M1: the padded darkness (camera shake)
       planDarkness(plan, world, inp);
     }

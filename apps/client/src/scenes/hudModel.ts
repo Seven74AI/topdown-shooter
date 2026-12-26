@@ -1,3 +1,4 @@
+import type { EdgeMarks } from "../render/split/edgeMarks";
 import type { SplitMap } from "../render/split/splitMap";
 import { MAX_PLAYERS, type ZombieTypeId } from "@topdown/shared";
 import type { BuildTile } from "./buildBar";
@@ -275,6 +276,8 @@ export interface HudModel {
   bossBarAlpha: number;
   /** Story 16.4: the TV's split screen (null: a phone); while it is `on`, it turns world places into screen places, not `camX/camY/camZoom`. */
   split: SplitMap | null;
+  /** Story 16.5: what the TV points at in each view (null: a phone, or the film of the extraction). */
+  marks: EdgeMarks | null;
   /** Main camera's visible world rectangle and zoom, to turn world positions into screen positions. */
   camX: number;
   camY: number;
@@ -513,6 +516,7 @@ export const createHudModel = (): HudModel => ({
   bossStunned: false,
   bossBarAlpha: 1,
   split: null,
+  marks: null,
   camX: 0,
   camY: 0,
   camZoom: 1,

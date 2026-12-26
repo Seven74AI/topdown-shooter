@@ -13,6 +13,8 @@ export class SplitMap {
   screenH = 1;
   /** Survivors who are down (bit = slot). */
   downed = 0;
+  /** Whose ping shows (bit = slot): its mark points at them, so their own arrow goes (as on a phone). */
+  pinged = 0;
   /** Drawn survivors by slot, and who is shown. */
   readonly x = new Float64Array(4);
   readonly y = new Float64Array(4);
@@ -71,6 +73,15 @@ export class SplitMap {
     out.y = (my - py) * this.ppm;
   }
 
+  /** How far the nearest survivor in `mask` (bit = slot) is from (x, y) (m); Infinity: nobody. */
+  nearestOf(mask: number, x: number, y: number): number {
+    let best = Infinity;
+    for (let s = 0; s < this.here.length; s++) {
+      if (this.here[s] === 1 && (mask & (1 << s)) !== 0) best = Math.min(best, Math.hypot((this.x[s] as number) - x, (this.y[s] as number) - y));
+    }
+    return best;
+  }
+
   /** The view that looks at a place nearest to (x, y). */
   nearest(x: number, y: number): number {
     let best = 0;
@@ -93,10 +104,13 @@ export class SplitMap {
     const tx = x - v.x;
     const ty = y - v.y;
     if (p.n < 3 || p.holds(tx, ty)) return false;
-    const dx = tx - p.cx;
-    const dy = ty - p.cy;
-    const inset = insetPx / this.ppm;
-    let t = 1;
+    const far = Math.hypot(tx - p.cx, ty - p.cy);
+    return this.edge(i, (tx - p.cx) / far, (ty - p.cy) / far, insetPx, 0, 0, out, far);
+  }
+
+  /** `halfW` × `halfH` px and `insetPx` more round it fit in the middle of view `i` (not in a sliver that slides open or shut). */
+  fits(i: number, insetPx: number, halfW: number, halfH: number): boolean {
+    const p = (this.layout.views[i] as LayoutView).poly;
     for (let k = 0; k < p.n; k++) {
       const j = k + 1 === p.n ? 0 : k + 1;
       const ex = (p.x[j] as number) - (p.x[k] as number);
@@ -104,12 +118,33 @@ export class SplitMap {
       const len = Math.hypot(ex, ey);
       if (len < 1e-6) continue;
       const deep = (ex * (p.cy - (p.y[k] as number)) - ey * (p.cx - (p.x[k] as number))) / len;
-      const sinks = -(ex * dy - ey * dx) / len; // how much nearer to this side by the end of the way
-      if (sinks > 0) t = Math.min(t, Math.max(0, deep - inset) / sinks);
+      if (deep * this.ppm < insetPx + (Math.abs(ey) * halfW + Math.abs(ex) * halfH) / len) return false;
     }
-    out.x = this.screenW / 2 + (p.cx + dx * t) * this.ppm;
-    out.y = this.screenH / 2 + (p.cy + dy * t) * this.ppm;
-    out.angle = Math.atan2(dy, dx);
+    return p.n >= 3;
+  }
+
+  /**
+   * From the middle of view `i` along (dirX, dirY) (length 1), at most `farM` metres: the last place where `halfW` × `halfH` px and
+   * `insetPx` more round it still fit in the view.
+   */
+  edge(i: number, dirX: number, dirY: number, insetPx: number, halfW: number, halfH: number, out: { x: number; y: number; angle: number }, farM = Infinity): boolean {
+    const p = (this.layout.views[i] as LayoutView).poly;
+    if (p.n < 3) return false;
+    let t = farM;
+    for (let k = 0; k < p.n; k++) {
+      const j = k + 1 === p.n ? 0 : k + 1;
+      const ex = (p.x[j] as number) - (p.x[k] as number);
+      const ey = (p.y[j] as number) - (p.y[k] as number);
+      const len = Math.hypot(ex, ey);
+      if (len < 1e-6) continue;
+      const deep = (ex * (p.cy - (p.y[k] as number)) - ey * (p.cx - (p.x[k] as number))) / len;
+      const sinks = -(ex * dirY - ey * dirX) / len; // how much nearer to this side with each metre
+      const room = (insetPx + (Math.abs(ey) * halfW + Math.abs(ex) * halfH) / len) / this.ppm;
+      if (sinks > 0) t = Math.min(t, Math.max(0, deep - room) / sinks);
+    }
+    out.x = this.screenW / 2 + (p.cx + dirX * t) * this.ppm;
+    out.y = this.screenH / 2 + (p.cy + dirY * t) * this.ppm;
+    out.angle = Math.atan2(dirY, dirX);
     return true;
   }
 }

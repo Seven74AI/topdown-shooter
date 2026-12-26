@@ -1,3 +1,5 @@
+import { EVENT_ATLAS, EVENT_FRAMES } from "./city/eventArt";
+import type { EdgeMarks } from "./split/edgeMarks";
 import type * as Phaser from "phaser";
 import { ensureObjectiveArt, objectiveArtReady, pumpObjectiveArt, requestObjectiveArt } from "./city/objectiveBake";
 import { guardTextures } from "./city/canvasTexture";
@@ -169,6 +171,8 @@ class Sheet {
 }
 
 export class ObjectiveView {
+  /** Story 16.5 (a TV): this frame's marks go here, and nothing is drawn at the edge; null: today's edge arrow. */
+  marks: EdgeMarks | null = null;
   private readonly pool: Sheet;
   private readonly ring: Sheet;
   private readonly body: Sheet;
@@ -427,6 +431,16 @@ export class ObjectiveView {
     this.over.end(this.x, this.y, l.alpha * this.late);
   }
 
+  private markEdge(marks: EdgeMarks, s: ObjectiveShown, l: ObjectiveLook, col: number, white: boolean): void {
+    const frame = FX_DISC[ICON_OF[s.code]][white ? 1 : 0];
+    const m = marks.add(s.x, s.y, this.disc.texture.key, frame, EVENT_ATLAS, EVENT_FRAMES.arrowTipWhite);
+    m.disc.scale = fxPlace(frame).w / (2 * PIN.disc); // the frame has room round its disc
+    m.tip.tint = col;
+    m.alpha = l.pinA;
+    m.arc = l.arc;
+    m.arcRgb = dimmed(col, lerp(0.5, 1, l.dim));
+  }
+
   private placeMarker(s: ObjectiveShown, l: ObjectiveLook, cam: Readonly<ObjectiveCam>, avoid: readonly ScreenRect[], line: ScreenRect | null): void {
     this.onEdge = false;
     this.marker.setVisible(l.pinA > 0.004);
@@ -435,13 +449,17 @@ export class ObjectiveView {
       return;
     }
     const ppm = cam.vw > 0 ? cam.sw / cam.vw : 1;
-    const edge = placeEventArrow((s.x - cam.vx) * ppm, (s.y - cam.vy) * ppm, cam.sw, cam.sh, cam.insets, cam.k, 2 * EDGE_REACH_M * ppm, avoid, this.edgeAt);
+    const edge = !this.marks && placeEventArrow((s.x - cam.vx) * ppm, (s.y - cam.vy) * ppm, cam.sw, cam.sh, cam.insets, cam.k, 2 * EDGE_REACH_M * ppm, avoid, this.edgeAt);
     this.onEdge = edge;
     const white = l.pinWhite > 0.5;
     const col = white ? PIN_WHITE : PIN_AMBER;
     let discY = 0;
+    if (this.marks) this.markEdge(this.marks, s, l, col, white);
     if (edge) this.marker.setPosition(cam.vx + this.edgeAt.x / ppm, cam.vy + this.edgeAt.y / ppm);
-    else {
+    else if (this.marks) {
+      this.marker.setPosition(s.x, s.y + PIN_Y[s.code]); // each view shows it or a mark at its own edge
+      discY = -PIN.up;
+    } else {
       // over the prop, but never out of the view: it slides along the edge while the prop is only partly in it
       const i = cam.insets;
       const c = cam.k / ppm;

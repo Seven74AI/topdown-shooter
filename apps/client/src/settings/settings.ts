@@ -86,6 +86,11 @@ export function setSettingsDefaults(patch: Partial<PlayerSettings>): void {
   for (const l of listeners) l(s);
 }
 
+/** Story 16.5: today's defaults (a TV lowers them for a run and puts them back). */
+export function getSettingsDefaults(): PlayerSettings {
+  return { ...defaults };
+}
+
 /** Called with the new settings after every change; returns the unsubscribe function. */
 export function subscribeSettings(listener: (s: PlayerSettings) => void): () => void {
   listeners.add(listener);

@@ -181,6 +181,8 @@ export class CityView {
     private readonly runSeed: () => number = () => 0,
     /** Story 9.24: `controls.json › fx`, the caps of the living rooftops. */
     roofCaps: { readonly maxRoofFans: number; readonly maxRoofPuffs: number } = { maxRoofFans: 0, maxRoofPuffs: 0 },
+    /** Story 16.5: a TV's rain (its views are wider); absent on a phone. */
+    tvRain?: { readonly rainDrops: number; readonly rainHits: number },
   ) {
     this.dressing = dressingOf(map);
     this.atlas = ensureAtlases(scene, true); // Story 9.14 (B26): the run start, where the photoreal image may replace the code atlas
@@ -242,7 +244,7 @@ export class CityView {
     }
     this.policeLines = new PoliceLineView(scene);
     this.fireView = new FireView(scene, FIRE_LIGHTS, this.lowFx);
-    this.rainView = new RainView(scene, this.lowFx);
+    this.rainView = new RainView(scene, this.lowFx, tvRain?.rainDrops, tvRain?.rainHits);
     this.roofLife = this.materials && look ? new RoofLifeView(scene, look, roofCaps, this.lowFx) : null;
     for (let i = 0; i < 4; i++) {
       // the band's dark edge is its frame's top: rotate it to face each screen edge
@@ -582,10 +584,23 @@ export class CityView {
 
     // Story 6.4: CO3 ash replaces the rain (`?fx=low` half), CO4 flood rains harder. Other stages and styles: the
     // stage's rain. Story 9.20: drawn by RainView at street level (B1).
+    if (!this.weatherPerView) this.weather(world, viewX, viewY, viewW, viewH);
+    this.roofLife?.update(this.runSeed(), viewX, viewY, viewW, viewH, dtS); // Story 9.24
+    if (!this.weatherPerView) this.placeVignette(viewX, viewY, viewW, viewH);
+  }
+
+  /** Story 16.5: a TV calls `weather` and `placeVignette` itself, for each view right before it is drawn. */
+  weatherPerView = false;
+
+  /** The rain (or the ash) over this rectangle (m); `clip`: only what falls in there is drawn. */
+  weather(world: Readonly<World>, viewX: number, viewY: number, viewW: number, viewH: number, clip: { x: number; y: number; width: number; height: number } | null = null): void {
     const ash = this.stage >= 5 && this.collapseStyle === STYLE_ASH;
     const level = ash ? 0 : nightAt(this.stage).rain * (this.stage >= 5 && this.collapseStyle === STYLE_FLOOD ? FLOOD_RAIN_K : 1);
-    this.rainView.update(world, ash, level, world.balance.decay.collapse.maxAshFlakes, t, viewX, viewY, viewW, viewH);
-    this.roofLife?.update(this.runSeed(), viewX, viewY, viewW, viewH, dtS); // Story 9.24
+    this.rainView.update(world, ash, level, world.balance.decay.collapse.maxAshFlakes, this.clockS, viewX, viewY, viewW, viewH, clip);
+  }
+
+  /** The dark edges of the screen that shows this rectangle (m). */
+  placeVignette(viewX: number, viewY: number, viewW: number, viewH: number): void {
     const band = Math.min(viewW, viewH) * VIGNETTE_BAND;
     const [top, bottom, left, right] = this.vignette as [Phaser.GameObjects.Image, Phaser.GameObjects.Image, Phaser.GameObjects.Image, Phaser.GameObjects.Image];
     top.setPosition(viewX + viewW / 2, viewY + band / 2).setDisplaySize(viewW, band);

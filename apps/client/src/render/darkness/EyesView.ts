@@ -2,6 +2,7 @@ import type * as Phaser from "phaser";
 import { ZOMBIE_STATE, ZOMBIE_TYPES, isBlackout, type Balance, type World } from "@topdown/shared";
 import { ATLAS_FX, EYES_PX_PER_M, FX_EYES, FX_EYES_BRUTE } from "../city/spriteAtlas";
 import { aboveDarkness } from "./aboveDark";
+import type { Lookers } from "../split/lookers";
 
 /** Eye alpha (D5, main2.js › eyes: rgba(236,226,150,0.9)). */
 export const EYES_ALPHA = 0.9;
@@ -67,8 +68,8 @@ export class EyesView {
     return this.shown;
   }
 
-  /** One frame: my survivor's drawn position; `radiusM` = `eyesM` (or 6.4's fog edge). */
-  update(world: World, zombies: DrawnZombies, meX: number, meY: number, radiusM: number): void {
+  /** One frame: my survivor's drawn position; `radiusM` = `eyesM` (or 6.4's fog edge). Story 16.5: `lookers` (a TV's view) instead of the one place. */
+  update(world: World, zombies: DrawnZombies, meX: number, meY: number, radiusM: number, lookers: Lookers | null = null): void {
     let n = 0;
     if (isBlackout(world)) {
       const z = world.zombies;
@@ -81,7 +82,8 @@ export class EyesView {
         if (!d || z.state[id] === ZOMBIE_STATE.RISING) continue;
         const dx = d.x - meX;
         const dy = d.y - meY;
-        if (dx * dx + dy * dy > r2) continue;
+        const seen = lookers ? lookers.near(d.x, d.y, radiusM) : dx * dx + dy * dy > r2 ? 0 : 1;
+        if (seen === 0) continue;
         const type = z.type[id] as number;
         const kind = type === BRUTE ? 1 : zombies.faceUp?.(id) === true ? 2 : type === LOOTER ? 3 : type === FIREFIGHTER ? 4 : type === LINEMAN ? 5 : type === GRABBER ? 6 : type === CHAINED || type === DOG ? 7 : 0;
         const fwd = kind === 2 ? FACE_UP_FORWARD_M : kind === 3 ? LOOTER_FORWARD_M : kind === 4 ? FIREFIGHTER_FORWARD_M : kind === 5 ? LINEMAN_FORWARD_M : kind >= 6 && zombies.faceAheadM ? zombies.faceAheadM(id) : zombies.eyesAheadM?.(id) || (this.radius[type] ?? 0.35) * EYES_FORWARD_K;
@@ -98,7 +100,7 @@ export class EyesView {
         }
         const a = d.rotation;
         // Story 6.4: the eyes fade with their zombie at the fog edge (a hidden zombie is not drawn: no eyes).
-        const fade = EYES_ALPHA * (d.alpha ?? 1);
+        const fade = EYES_ALPHA * (d.alpha ?? 1) * seen;
         if (img.alpha !== fade) img.setAlpha(fade);
         img.setPosition(d.x + Math.cos(a) * fwd, d.y + Math.sin(a) * fwd).setRotation(a);
         n++;

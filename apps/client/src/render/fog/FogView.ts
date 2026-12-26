@@ -8,6 +8,7 @@ import type { ScreenFog } from "./screenFog";
 import { fogSetting } from "../fx/fxQuality";
 import { rgbNumber, type GlLayer } from "../darkness/glLayer";
 import { refreshMirror } from "../city/canvasTexture";
+import type { Lookers } from "../split/lookers";
 
 /**
  * Story 10.1 (B4, AC 2): the drifting fog texture is drawn at Fog detail "full" (and not with `?fx=low`). This is the
@@ -26,7 +27,7 @@ export function fogNoiseOn(lowFx: boolean, fog: "full" | "plain"): boolean {
  *   darkness texture (`DarknessView.fog`, no second full-screen pass): a ring mask round the camera's
  *   survivor (transparent inside `clearM`, opaque from `radiusM`), the style colour, CO2's two drifting
  *   noise layers (`?fx=low`: plain haze), and every survivor's beam cut out of it (beams see through).
- * - Otherwise (only a dev cheat forcing the blackout off at stage 5): ring geometry covering only the
+ * - Otherwise (a Fog wave with the lights on, Story 14.1; a TV: `alone`): ring geometry covering only the
  *   area beyond `clearM` (concentric bands; never a full-screen quad: the 4.9 review's −40 % FPS).
  *
  * Every canvas it draws from is registered for repaint (brief 20).
@@ -106,7 +107,24 @@ function paintRing(g: CanvasRenderingContext2D, S: number, inner: number, rgb = 
   g.fillRect(0, 0, S, S);
 }
 
+/** Story 16.5: the hole one survivor makes in the fog: what `paintRing` leaves clear (alpha 1 inside `inner`, 0 at the edge). */
+function paintHole(g: CanvasRenderingContext2D, S: number, inner: number): void {
+  g.clearRect(0, 0, S, S);
+  const gr = g.createRadialGradient(S / 2, S / 2, (S / 2) * inner, S / 2, S / 2, S / 2);
+  gr.addColorStop(0, "rgba(255,255,255,1)");
+  gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, S, S);
+}
+
 export class FogView {
+  /** Story 16.5 (a TV): the survivors who clear the fog in the view painted next; null (a phone): the one viewer. */
+  lookers: Lookers | null = null;
+  /** Story 16.5: a TV's fog with the lights on (a Fog wave): painted by the darkness layer without any darkness, for one ring per survivor. */
+  alone = false;
+  private hole: HTMLCanvasElement | null = null;
+  private holeInner = -1;
+  private unregisterHole: (() => void) | null = null;
   private readonly stamps: LightStampSet;
   private readonly noise: HTMLCanvasElement;
   private readonly ring: HTMLCanvasElement;
@@ -168,11 +186,12 @@ export class FogView {
   update(world: World, plan: DarknessPlan, dtS: number): void {
     this.t += dtS;
     this.plan = plan;
-    const on = this.fog.on && this.fog.watchers < 2;
+    const on = this.fog.on;
     const style = Math.max(0, collapseStyleAt(world));
     this.style = style;
     this.inDarkness = on && isBlackout(world);
-    const geo = on && !this.inDarkness;
+    this.alone = on && !this.inDarkness && this.lookers !== null;
+    const geo = on && !this.inDarkness && !this.alone;
     if (!geo) {
       if (this.geo.visible) this.geo.setVisible(false);
       return;
@@ -207,7 +226,7 @@ export class FogView {
    * frame composited into the darkness canvas `g` (w × h px; k px per m; (vx, vy) the canvas origin).
    */
   paintInto(g: CanvasRenderingContext2D, w: number, h: number, k: number, vx: number, vy: number): void {
-    if (!this.inDarkness) return;
+    if (!this.inDarkness && !this.alone) return;
     const look = FOG_LOOKS[this.style] as FogStyleLook;
     let fc = this.fogCanvas;
     if (!fc || fc.width !== w || fc.height !== h) {
@@ -221,7 +240,8 @@ export class FogView {
     this.darkPaints++;
     const r = this.fog.radii;
     const inner = r.clearM / r.radiusM;
-    if (inner !== this.ringInner || this.style !== this.ringStyle) {
+    const l = this.lookers;
+    if (!l && (inner !== this.ringInner || this.style !== this.ringStyle)) {
       const rg = this.ring.getContext("2d");
       if (rg) paintRing(rg, RING_PX, inner, look.rgb);
       this.ringInner = inner;
@@ -229,6 +249,19 @@ export class FogView {
     }
     f.setTransform(1, 0, 0, 1, 0, 0);
     f.globalAlpha = 1;
+    if (l) {
+      const hole = this.holeFor(inner);
+      f.globalCompositeOperation = "copy";
+      f.fillStyle = this.colourFill[this.style] as string;
+      f.fillRect(0, 0, w, h);
+      f.globalCompositeOperation = "destination-out";
+      const R = r.radiusM * k;
+      for (let i = 0; i < l.n; i++) {
+        f.globalAlpha = l.k[i] as number;
+        f.drawImage(hole, ((l.x[i] as number) - vx) * k - R, ((l.y[i] as number) - vy) * k - R, 2 * R, 2 * R);
+      }
+      f.globalAlpha = 1;
+    } else {
     // The mask, already in the style's colour (10.2 L1): the ring stamp at the viewer drawn with "copy" (it replaces
     // the whole canvas: transparent outside its square, so no clearRect pass), then opaque everywhere outside it.
     const cx = (this.fog.viewerX - vx) * k;
@@ -242,8 +275,9 @@ export class FogView {
     f.fillRect(0, cy + R, w, Math.max(0, h - cy - R));
     f.fillRect(0, cy - R, Math.max(0, cx - R), 2 * R);
     f.fillRect(cx + R, cy - R, Math.max(0, w - cx - R), 2 * R);
+    }
     // CO2: two drifting noise layers thin the mask (`?fx=low`: plain haze).
-    if (look.noise && fogNoiseOn(this.lowFx, fogSetting())) {
+    if (look.noise && !this.alone && fogNoiseOn(this.lowFx, fogSetting())) {
       const tp = Math.max(8, Math.round(NOISE_TILE_M * k));
       if (tp !== this.tilePx) this.makeTile(tp);
       const pat = this.noisePattern;
@@ -262,8 +296,8 @@ export class FogView {
       }
     }
     // (10.2 L1: no colour pass — the mask is drawn in the colour, and destination-out keeps the colour.)
-    // Beams see through the fog (D2): every survivor's cone stamp erased (the plan's cones).
-    const plan = this.plan;
+    // Beams see through the fog (D2): every survivor's cone stamp erased (the plan's cones). With the lights on there are none.
+    const plan = this.alone ? null : this.plan;
     if (plan) {
       f.globalCompositeOperation = "destination-out";
       for (let i = 0; i < plan.count; i++) {
@@ -287,6 +321,23 @@ export class FogView {
     g.globalAlpha = look.alpha * (1 - this.fog.lift); // Story 12.3: the fog lifts
     g.drawImage(fc, 0, 0);
     g.globalAlpha = 1;
+  }
+
+  /** The hole's picture for today's clear radius (made on a TV only). */
+  private holeFor(inner: number): HTMLCanvasElement {
+    let c = this.hole;
+    if (!c) {
+      c = this.hole = this.makeCanvas();
+      c.width = c.height = RING_PX;
+      this.unregisterHole = textureRegistry.register("fx_fog_hole", RebuildPhase.cache, () => (this.holeInner = -1), [c as unknown as RestorableCanvas]);
+    }
+    if (inner !== this.holeInner) {
+      const g = c.getContext("2d");
+      if (g) paintHole(g, RING_PX, inner);
+      this.holeInner = inner;
+      refreshMirror(this.scene, c);
+    }
+    return c;
   }
 
   /** L2: the tile at `tp` px (the 128 px noise through its own wrapping pattern: seamless) and its pattern. */
@@ -313,7 +364,7 @@ export class FogView {
    * the style's alpha. Nothing changes what the fog hides (F5).
    */
   paintGl(target: GlLayer, scratch: () => GlLayer | null, w: number, h: number, k: number, vx: number, vy: number): void {
-    if (!this.inDarkness) return;
+    if (!this.inDarkness && !this.alone) return;
     const f = scratch();
     if (!f) return;
     // the scratch layer may be smaller than the target (FOG_GL_RES): draw in its pixels
@@ -324,7 +375,8 @@ export class FogView {
     this.darkPaints++;
     const r = this.fog.radii;
     const inner = r.clearM / r.radiusM;
-    if (inner !== this.ringInner || this.style !== this.ringStyle) {
+    const l = this.lookers;
+    if (!l && (inner !== this.ringInner || this.style !== this.ringStyle)) {
       const rg = this.ring.getContext("2d");
       if (rg) paintRing(rg, RING_PX, inner, look.rgb);
       this.ringInner = inner;
@@ -336,12 +388,18 @@ export class FogView {
     const cy = (this.fog.viewerY - vy) * k;
     const R = r.radiusM * k;
     f.clear();
-    f.stamp(this.ring, cx - R, cy - R, (2 * R) / RING_PX, (2 * R) / RING_PX, 0, 0, 0, 1, false);
-    if (cy - R > 0) f.fill(rgb, 1, 0, 0, w, cy - R);
-    if (h - cy - R > 0) f.fill(rgb, 1, 0, cy + R, w, h - cy - R);
-    if (cx - R > 0) f.fill(rgb, 1, 0, cy - R, cx - R, 2 * R);
-    if (w - cx - R > 0) f.fill(rgb, 1, cx + R, cy - R, w - cx - R, 2 * R);
-    if (look.noise && fogNoiseOn(this.lowFx, fogSetting())) {
+    if (l) {
+      const hole = this.holeFor(inner);
+      f.fill(rgb, 1, 0, 0, w, h);
+      for (let i = 0; i < l.n; i++) f.stamp(hole, ((l.x[i] as number) - vx) * k - R, ((l.y[i] as number) - vy) * k - R, (2 * R) / RING_PX, (2 * R) / RING_PX, 0, 0, 0, l.k[i] as number, true);
+    } else {
+      f.stamp(this.ring, cx - R, cy - R, (2 * R) / RING_PX, (2 * R) / RING_PX, 0, 0, 0, 1, false);
+      if (cy - R > 0) f.fill(rgb, 1, 0, 0, w, cy - R);
+      if (h - cy - R > 0) f.fill(rgb, 1, 0, cy + R, w, h - cy - R);
+      if (cx - R > 0) f.fill(rgb, 1, 0, cy - R, cx - R, 2 * R);
+      if (w - cx - R > 0) f.fill(rgb, 1, cx + R, cy - R, w - cx - R, 2 * R);
+    }
+    if (look.noise && !this.alone && fogNoiseOn(this.lowFx, fogSetting())) {
       const tp = Math.max(8, Math.round(NOISE_TILE_M * k));
       for (let L = 0; L < 2; L++) {
         const ox = (((this.t * (NOISE_SPEED_MPS[L] as number) - vx) * k) % tp) + L * 37;
@@ -349,7 +407,7 @@ export class FogView {
         f.tile(this.noise, tp / NOISE_PX, ox, oy, NOISE_ALPHA[L] as number, true);
       }
     }
-    const plan = this.plan;
+    const plan = this.alone ? null : this.plan;
     if (plan) {
       for (let i = 0; i < plan.count; i++) {
         if (plan.kind[i] !== STAMP_CONE) continue;
@@ -363,6 +421,9 @@ export class FogView {
 
   destroy(): void {
     this.unregister();
+    this.unregisterHole?.();
+    if (this.hole) this.hole.width = this.hole.height = 0;
+    this.hole = null;
     this.geo.destroy();
     if (this.fogCanvas) {
       this.fogCanvas.width = 0;

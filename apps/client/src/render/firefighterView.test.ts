@@ -435,6 +435,13 @@ describe("Story 15.5: the cold air on my screen", () => {
 describe("Story 15.5: the scene hands the one cold air on", () => {
   it("to the flames when it is made, to the darkness every frame before the plan", () => {
     expect(gameScene).toMatch(/this\.flameView\.cold = this\.firefighterView\.cold;/);
-    expect(gameScene).toMatch(/const inp = this\.darkInputs;[^}]*inp\.cold = this\.firefighterView\?\.cold \?\? null;[^}]*planDarkness\(plan, world, inp\);/);
+    // one place sets it, before the TV's views (Story 16.5: `paintView` plans with the same inputs) and before a phone's plan
+    const set = gameScene.indexOf("inp.cold = this.firefighterView?.cold ?? null;");
+    const tv = gameScene.indexOf("this.paintView(WHOLE_SCREEN", set);
+    const phone = gameScene.indexOf("planDarkness(plan, world, inp);", set);
+    expect(set).toBeGreaterThan(0);
+    expect([tv > set, phone > tv]).toEqual([true, true]);
+    expect(gameScene.slice(set, phone)).toMatch(/const inp = this\.darkInputs;/);
+    expect(gameScene).toMatch(/paintView = [\s\S]*?const inp = this\.darkInputs;[\s\S]*?planDarkness\(plan, world, inp\);/);
   });
 });

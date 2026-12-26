@@ -1015,6 +1015,25 @@ export const tvSchema = z
     arrowSizePct: z.number().min(0.1).max(10).default(1.5),
     /** The arrow to a downed survivor is this much bigger. */
     arrowDownedScale: z.number().min(1).max(4).default(1.5),
+    /** Story 16.5: the marks at the edge of a view (boss, events, objective, loot, pings, survivors) keep this far from each other and from its sides (% of the screen's height). */
+    markGapPct: z.number().min(0).max(10).default(0.8),
+    /** Their size (% of the screen's height). */
+    markSizePct: z.number().min(1).max(20).default(4.7),
+    /** The most rain drops (or ash flakes) and hits on the street over a whole screen `viewMaxM` wide: as thick as a phone's rain. */
+    rainDrops: z.number().int().min(16).max(1000).default(300),
+    rainHits: z.number().int().min(1).max(200).default(36),
+    /** A survivor clears the fog in another view too while both views look at the same place; no more once they are this far apart (m). */
+    fogShareM: z.number().min(0.01).max(50).default(3),
+    /** The clear circle of a survivor who comes or goes grows or shrinks for this long (s). */
+    fogFadeS: z.number().min(0.01).max(10).default(0.5),
+    /** A slow TV computer: under `slowFps` over `slowWindowS` the quality steps down; `fastHoldS` at `fastFps` or more: one step back up. Both stay clear of the rates of displays (24, 25, 30, 50, 60). */
+    slowFps: z.number().min(1).max(240).default(27),
+    fastFps: z.number().min(1).max(240).default(45),
+    slowWindowS: z.number().min(0.5).max(60).default(5),
+    fastHoldS: z.number().min(1).max(600).default(30),
+    /** From `evenFps` on, frames whose times differ by less than `evenMs` on average, one from the next, are a slow display's, not a slow computer's. */
+    evenFps: z.number().min(1).max(240).default(23),
+    evenMs: z.number().min(0).max(50).default(3),
     /** A phone's inputs wait this long on the TV before they move its survivor, so a late one leaves no gap. */
     playOutS: z.number().min(0).max(0.2).default(0.025),
     /** They play at most this much faster or slower to keep that wait. */
@@ -1029,7 +1048,8 @@ export const tvSchema = z
   })
   .strict()
   .refine((t) => t.viewMinM <= t.viewMaxM, { message: "viewMinM must not exceed viewMaxM" })
-  .refine((t) => t.edgeM <= t.fitEdgeM, { message: "edgeM must not exceed fitEdgeM" });
+  .refine((t) => t.edgeM <= t.fitEdgeM, { message: "edgeM must not exceed fitEdgeM" })
+  .refine((t) => t.slowFps < t.fastFps, { message: "slowFps must be under fastFps" });
 
 export const controlsSchema = z
   .object({
