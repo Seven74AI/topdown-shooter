@@ -19,6 +19,12 @@ export function offSplit(x: number, y: number, marginM: number): boolean {
   return true;
 }
 
+/** The screen is split and no view shows (x, y): what is told only when it is seen is not told. */
+export function unseenOnSplit(x: number, y: number): boolean {
+  const map = tvViews.map;
+  return map?.on === true && map.viewAt(x, y) < 0;
+}
+
 /** (x, y) to the middle of the nearest view (m²); (cx, cy): the middle of an unsplit screen. */
 export function toMiddle2(x: number, y: number, cx: number, cy: number): number {
   const map = tvViews.map;

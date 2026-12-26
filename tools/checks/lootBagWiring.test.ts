@@ -38,7 +38,8 @@ describe("Story 7.12: the loot bag is wired in", () => {
     expect(src.indexOf("this.updateObjective(host, this.localHost")).toBeLessThan(upd);
     expect(src).toContain('e.type === "loot.found" || e.type === "loot.dropped"');
     expect(src).toMatch(/lootCue\(e, localId, this\.lootNameOf, this\.slotOfPlayer/);
-    expect(src).toContain("if (cue.sound !== \"\") playSfx(cue.sound);");
+    // Story 16.6: a dropped bag has a place (on a phone `playSfxHere` is `playSfx`)
+    expect(src).toMatch(/if \(cue\.sound !== ""\) \{\s+if \(e\.type === "loot\.dropped"\) playSfxHere\(cue\.sound, e\.x, e\.y\);\s+else playSfx\(cue\.sound\);/);
     expect(src).toContain("this.hudModel.toastLoot = loot;");
     expect(src).toContain("this.lootView?.destroy();");
   });

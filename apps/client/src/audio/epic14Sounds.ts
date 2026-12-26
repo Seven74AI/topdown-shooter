@@ -1,5 +1,6 @@
 import type { SimEvent, World } from "@topdown/shared";
 import { PLAN } from "../render/newZombiePlan";
+import { tvSound } from "./ears";
 import { playSfx, playSfxAt } from "./placeholderSfx";
 
 /**
@@ -26,7 +27,7 @@ export function epic14EventSound(e: SimEvent, world: Readonly<World>, localId: s
       if ((e.ageS ?? 0) <= LATE_S) playSfxAt("zombie_shield_hit", e.x, e.y, 0, 0, 0, lookOf(world, e.zombieId, e.generation));
       break;
     case "money.earned": // everybody is paid and gets their own event: heard once, wherever the Brute fell
-      if (e.reason === "bounty" && e.playerId === localId && (e.ageS ?? 0) <= LATE_S) playSfx("event_bounty_paid");
+      if (e.reason === "bounty" && (e.playerId === localId || tvSound()) && (e.ageS ?? 0) <= LATE_S) playSfx("event_bounty_paid");
       break;
     case "turret.fired":
       if (e.newTarget) // Story 14.6: a Smart turret's first shot at a new target

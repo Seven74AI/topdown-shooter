@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
 const sfx = vi.hoisted(() => ({ played: [] as string[], recorded: false, short: [] as string[] }));
-vi.mock("../audio/placeholderSfx", () => ({ playSfx: (n: string) => void sfx.played.push(n), playSfxAt: () => {}, playWeaponReload: () => sfx.recorded, reloadNeedsReadyClick: (w: string) => sfx.short.includes(w), stopWeaponReload: () => void sfx.played.push("stop:reload"), playTeammateSfxAt: (n: string, id: string, x: number, y: number) => void sfx.played.push(`mate:${id}:${n}@${x},${y}`), playTeammateReload: (w: string, id: string, x: number, y: number, s: number, r: number) => void sfx.played.push(`mate:${id}:reload_${w}@${x},${y}:${s}/${r}`), stopTeammateReload: (id: string) => void sfx.played.push(`stop:mate:${id}`) }));
+vi.mock("../audio/placeholderSfx", () => ({ playSfx: (n: string) => void sfx.played.push(n), playSfxAt: () => {}, playSfxHere: (n: string) => void sfx.played.push(n), playWeaponReload: () => sfx.recorded, reloadNeedsReadyClick: (w: string) => sfx.short.includes(w), stopWeaponReload: () => void sfx.played.push("stop:reload"), playTeammateSfxAt: (n: string, id: string, x: number, y: number) => void sfx.played.push(`mate:${id}:${n}@${x},${y}`), playTeammateReload: (w: string, id: string, x: number, y: number, s: number, r: number) => void sfx.played.push(`mate:${id}:reload_${w}@${x},${y}:${s}/${r}`), stopTeammateReload: (id: string) => void sfx.played.push(`stop:mate:${id}`) }));
 vi.mock("./fx/fxQuality", () => ({ fxLow: () => false, halfCap: (c: number) => c }));
 import { DOWNTOWN_MAP, PROJECTILE_POOL_CAPACITY, ZOMBIE_POOL_CAPACITY, addPlayer, consumableIds, createWorld, freeProjectile, loadBalance, spawnProjectile, spawnZombie, weaponIds, type SimEvent } from "@topdown/shared";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
+import { setTvSound } from "../audio/ears";
 import { FxView } from "./FxView";
 import { SawClock } from "./meleeFx";
 import { GunfireFx } from "./GunfireFx";
@@ -450,6 +451,28 @@ describe("Story 9.10a: teammates' gun sounds (designer S3 a)", () => {
       expect(sfx.played.filter((n) => n.startsWith("mate:"))).toEqual(["mate:mate:weapon_machete_hit@20,12", "mate:mate:weapon_axe_swing@20,12"]);
     });
   }
+  it("Story 16.6 AC 4: on a TV every survivor has the sounds a phone plays for its own (reload clicks, saw, upgrade, sale, repair)", () => {
+    const { fx } = fxView(["fx_gunfire"]);
+    const w = fx.world as ReturnType<typeof createWorld>;
+    for (const [i, id] of ["me", "a", "b", "c"].entries()) addPlayer(w, id, 10 + i, 10); // "me": the TV's stand-in
+    const all = (): void => {
+      for (const id of ["a", "b", "c"]) {
+        fx.handle({ type: "weapon.reload_started", playerId: id, weapon: "pistol", reloadS: 1 }); // the mocked recording doesn't play
+        fx.handle({ type: "weapon.reloaded", playerId: id, weapon: "pistol" });
+        fx.handle({ type: "weapon.swapped", playerId: id, weapon: "chainsaw" } as SimEvent);
+        fx.handle({ type: "building.repaired", playerId: id, x: 11, y: 10 } as SimEvent);
+        fx.handle({ type: "building.sold", ownerId: id, x: 11, y: 10, buildingType: "wood_barricade", gx: 20, gy: 20, rot: 0 } as unknown as SimEvent);
+      }
+    };
+    const count = (n: string): number => sfx.played.filter((p) => p === n).length;
+    sfx.played.length = 0;
+    all();
+    for (const n of ["weapon_reload_start", "weapon_reloaded", "weapon_chainsaw_start", "building_repaired", "building_sold"]) expect(count(n), `phone: ${n}`).toBe(0);
+    setTvSound(true);
+    all();
+    setTvSound(false);
+    for (const n of ["weapon_reload_start", "weapon_reloaded", "weapon_chainsaw_start", "building_repaired", "building_sold"]) expect(count(n), `TV: ${n}`).toBe(3);
+  });
   it("nothing for a teammate not on the drawn world (held: dropped / quiet, 8.1; or gone)", () => {
     const { fx } = fxView(["fx_gunfire"]);
     sfx.played.length = 0;

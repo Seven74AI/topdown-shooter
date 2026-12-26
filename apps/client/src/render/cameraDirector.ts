@@ -88,6 +88,12 @@ export interface DirectorInputs {
   ppm: number;
   /** The walkers (not aboard) as drawn: the first `walkers` entries. */
   walkers: number;
+  /** Story 16.6: what the screen showed until now (a TV's one view: centre in m, × zoom): the film starts there. NaN: at its first framing. */
+  fromX: number;
+  fromY: number;
+  fromZoom: number;
+  /** Story 16.6: the screen was split into views until now: the film starts with a cut through black. */
+  cutIn: boolean;
   readonly walkerX: Float64Array;
   readonly walkerY: Float64Array;
 }
@@ -142,6 +148,10 @@ export function createDirectorInputs(): DirectorInputs {
     screenH: 390,
     ppm: 35,
     walkers: 0,
+    fromX: Number.NaN,
+    fromY: Number.NaN,
+    fromZoom: Number.NaN,
+    cutIn: false,
     walkerX: new Float64Array(MAX_PLAYERS),
     walkerY: new Float64Array(MAX_PLAYERS),
   };
@@ -189,6 +199,8 @@ export class CameraDirector {
   private camY = 0;
   private camZoom = 1;
   private have = false;
+  /** Story 16.6: s since the cut from a split screen; Infinity: none. */
+  private cutInS = Number.POSITIVE_INFINITY;
   /** The server tick everyone was first seen aboard (−1 = not yet). */
   private aboardTick = -1;
   private seenStart = -1;
@@ -207,6 +219,7 @@ export class CameraDirector {
   /** A new run (or the scene restarted). */
   reset(): void {
     this.have = false;
+    this.cutInS = Number.POSITIVE_INFINITY;
     this.aboardTick = -1;
     this.seenStart = -1;
     this.whiteKeyOk = false;
@@ -302,6 +315,16 @@ export class CameraDirector {
     // The walk eases toward its framing (frame clock only); the first frame or a gap snaps (a woken phone is at the
     // right shot at once). The fly-out is exact (a pure function of the time since the lift-off), blended over
     // `liftBlendS` from wherever the walk left the camera (a late phone: no offset).
+    if (!this.have && flyS < 0) {
+      if (inp.cutIn) this.cutInS = 0;
+      else if (Number.isFinite(inp.fromZoom)) {
+        this.camX = inp.fromX;
+        this.camY = inp.fromY;
+        this.camZoom = inp.fromZoom;
+        this.have = true;
+      }
+    } else this.cutInS += inp.dtS;
+    if (this.cutInS < s.cut.inS) o.fadeAlpha = Math.max(o.fadeAlpha, 1 - ease(this.cutInS / s.cut.inS));
     if (!this.have || inp.dtS > s.walk.snapGapS) {
       this.camX = tx;
       this.camY = ty;

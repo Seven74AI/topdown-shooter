@@ -2,7 +2,7 @@ import { EdgeMarks } from "../render/split/edgeMarks";
 import { SplitCameras } from "../render/split/splitCameras";
 import { Lookers, ViewLookers, WHOLE_SCREEN } from "../render/split/lookers";
 import type { LayoutView } from "../render/split/screenLayout";
-import { tvSettingsStore } from "../net/tvSettingsStore";
+import { TV_SLOW_TEXT, tvSettingsStore } from "../net/tvSettingsStore";
 import { stopMusic, updateMusic } from "../audio/music";
 import { HeliWet } from "../render/heliWet";
 import { nightAt } from "../render/city/palette";
@@ -98,9 +98,10 @@ import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
 import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
 import { AcidView } from "../render/AcidView";
-import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop, stopZombieMomentSounds } from "../audio/placeholderSfx";
+import { playSfx, playSfxAt, playSfxHere, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop, stopZombieMomentSounds } from "../audio/placeholderSfx";
 import { startTeammateLoop } from "../audio/placeholderSfx";
 import { MateLoops, mateLoopFor, mateLoopsMuted, type MateLoopId } from "../audio/mateLoops";
+import { positionalGain, positionalPan, setTvEars, setTvSound, tvSound } from "../audio/ears";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
 import { LooterView } from "../render/LooterView";
 import { StalkerSounds } from "../render/StalkerSounds";
@@ -236,7 +237,7 @@ import { validLoadout } from "./validLoadout";
 import { recordSimFrame } from "../debug/perfProbe";
 import { perf } from "../debug/perfStats";
 import { AUTO_QUALITY_DEFAULTS, autoQuality, type AutoQualityStep } from "../settings/autoQuality"; // Story 10.2-Q3
-import { tvViews } from "../render/split/offSplit";
+import { tvViews, unseenOnSplit } from "../render/split/offSplit";
 import { TvQuality } from "../render/split/tvQuality";
 import { frameCap } from "../settings/batterySaver"; // Story 10.3 review H
 import { STRESS_FLOOR_BUILDINGS, STRESS_GUN_BOTS, StressFxBots, applyStressStage, stressProbe, keepStressMolotovs, placeStressFloor, placeStressFort, placeStressLights, setupStressWorld, stressFireInput, toughenStressZombies, stressRun, viewAround, type ViewRect } from "../debug/stressScenario";
@@ -1159,6 +1160,7 @@ export class GameScene extends Phaser.Scene {
     const detachDesktop = attachDesktopInput(router, window, document, document.getElementById("game"));
     this.splitCams = this.watchingTv ? new SplitCameras(this, balance.controls.tv, world.map.widthM, world.map.heightM) : null; // Story 16.4
     this.hudModel.split = this.splitCams?.map ?? null;
+    setTvSound(this.splitCams !== null); // Story 16.6
     // Story 16.5: what each view of the TV sees (Phaser reuses this scene object)
     this.tvShown = false;
     this.showMarks(false);
@@ -1226,6 +1228,7 @@ export class GameScene extends Phaser.Scene {
       this.screenFog = null;
       this.resetTvQuality(null); // Story 16.5
       tvViews.map = null;
+      setTvSound(false);
       this.viewLookers = null;
       this.dustView?.destroy(); // Story 6.2
       this.dustView = null;
@@ -1836,6 +1839,11 @@ export class GameScene extends Phaser.Scene {
     const by = fb ? (fb.minY + fb.maxY) / 2 : 0;
     const v = this.cameras.main.worldView;
     const pan = mine ? 0 : Math.max(-1, Math.min(1, (bx - (v.x + v.width / 2)) / Math.max(1e-6, v.width / 2)));
+    if (tvSound()) {
+      // Story 16.6: on a TV it is somebody's own, heard from where it stands; none that nobody hears
+      if (positionalGain(bx, by) > 0) this.placedSounds.offer(kind, true, positionalPan(bx, by), 1);
+      return;
+    }
     // review L2: offered, played once per kind after the event loop (mine wins); no survivor drawn → a teammate's is quiet
     this.placedSounds.offer(kind, mine, pan, placeVolume(mine, me ? bx - me.x : 0, me ? by - me.y : 0, me !== undefined));
     if (mine) vibrate(PLACED_HAPTIC_MS);
@@ -2263,7 +2271,10 @@ export class GameScene extends Phaser.Scene {
     m.bossHpFrac = walking && b.maxHp > 0 ? b.hp / b.maxHp : 0;
     m.bossEnraged = b.enraged;
     m.bossStunned = b.state === BOSS_STATE.STUN; // Story 6.6 (D6): the bar flashes amber
-    if (b.state === BOSS_STATE.RUSH && this.bossLastState !== BOSS_STATE.RUSH && !document.hidden) playSfx("boss_charge_rush");
+    if (b.state === BOSS_STATE.RUSH && this.bossLastState !== BOSS_STATE.RUSH && !document.hidden) {
+      if (tvSound()) playSfxAt("boss_charge_rush", this.bossAt.x, this.bossAt.y, TEAM_CUE_MIN_VOLUME);
+      else playSfx("boss_charge_rush");
+    }
     this.bossLastState = b.state;
     m.bossState = b.state;
     m.bossAtkKind = b.attack.kind;
@@ -2300,7 +2311,7 @@ export class GameScene extends Phaser.Scene {
   private bloaterBurst(host: SimHost, e: Extract<SimEvent, { type: "bloater.burst" }>): void {
     if ((e.ageS ?? 0) > ACID_SOUND_MAX_AGE_S) return; // a woken tab's backlog: silent
     const v = this.cameras.main.worldView;
-    if (e.x >= v.x && e.y >= v.y && e.x <= v.x + v.width && e.y <= v.y + v.height) {
+    if (e.x >= v.x && e.y >= v.y && e.x <= v.x + v.width && e.y <= v.y + v.height && !unseenOnSplit(e.x, e.y)) {
       playSfxAt("zombie_bloater_burst", e.x, e.y); // Story 9.10: positional
     }
     this.shakeNear(MINE_SHAKE_MS, e.x, e.y, mineShakeIntensity);
@@ -2376,7 +2387,7 @@ export class GameScene extends Phaser.Scene {
     if (e.type !== "spitter.spat" && e.type !== "acid.splashed") return;
     if ((e.ageS ?? 0) > ACID_SOUND_MAX_AGE_S) return; // review M1: no sound burst from a woken tab's backlog
     const v = this.cameras.main.worldView;
-    if (e.x < v.x || e.y < v.y || e.x > v.x + v.width || e.y > v.y + v.height) return;
+    if (e.x < v.x || e.y < v.y || e.x > v.x + v.width || e.y > v.y + v.height || unseenOnSplit(e.x, e.y)) return;
     playSfxAt(e.type === "spitter.spat" ? "zombie_spitter_spit" : "fx_acid_hiss", e.x, e.y); // Story 9.10: positional
   }
 
@@ -2570,7 +2581,7 @@ export class GameScene extends Phaser.Scene {
       const p = pings.live(i);
       if (!p || now - p.startMs > PING_SHOW_MS - PING_FADE_MS) continue; // review nit: no chirp for a ping already fading out
       const sx = vw > 0 ? ((p.x - vx) / vw) * sw : sw / 2;
-      playSfx(p.kind === 0 ? "ping_double" : "ping", pingPan(sx, sw), PING_SFX_VOLUME); // "Help!" twice (E8-P3)
+      playSfx(p.kind === 0 ? "ping_double" : "ping", tvSound() ? positionalPan(p.x, p.y) : pingPan(sx, sw), PING_SFX_VOLUME); // "Help!" twice (E8-P3)
     }
     const ev = this.eventView;
     const size = EVENT_ARROW_CSS_PX * k;
@@ -2620,7 +2631,11 @@ export class GameScene extends Phaser.Scene {
     if (this.tvQuality) {
       const phase = host.world.run.phase;
       const counts = this.tvShown && !this.gameOver && !this.stressMode && (phase === "build" || phase === "wave") && !document.hidden && !frameCap.on;
-      if (this.tvQuality.frame(performance.now(), counts)) this.applyTvQuality(this.tvQuality);
+      if (this.tvQuality.frame(performance.now(), counts)) {
+        const slow = tvSettingsStore.tooSlow;
+        this.applyTvQuality(this.tvQuality);
+        if (!slow && tvSettingsStore.tooSlow) this.toasts.pushUnique(TV_SLOW_TEXT); // Story 16.6: no ☰ here to say it in
+      }
     }
     const aq = this.tvQuality ? "" : autoQuality.frame(performance.now(), { firstWave: !this.stressMode && !this.gameOver && host.world.run.phase === "wave" && host.world.waves.number === 1, hidden: document.hidden, capped: frameCap.on }); // 10.3 review H: not under Battery saver
     if (aq !== "") this.toasts.push(aq);
@@ -2667,7 +2682,7 @@ export class GameScene extends Phaser.Scene {
     const menuOpen = screen.kind === "playing" && screen.menu !== "closed";
     this.hudModel.menuOpen = menuOpen;
     // Not under ?stress: pausing would skew the benchmark's wall-clock duration (2.11 review).
-    this.hudModel.menuButton = screen.kind === "playing" && this.running && !this.gameOver && !this.stressMode;
+    this.hudModel.menuButton = !this.watchingTv && screen.kind === "playing" && this.running && !this.gameOver && !this.stressMode;
     // Menu open: online the run goes on and my survivor stands still (a fresh seq every step);
     // solo practice pauses (designer decision 2026-11-21), with the accumulator frozen.
     const shopOpen = this.updateShop(host, menuOpen);
@@ -2817,7 +2832,10 @@ export class GameScene extends Phaser.Scene {
           this.lootLine.slot = cue.slot;
           this.lootLine.untilMs = this.time.now + host.world.balance.loot.cue.toastS * 1000;
         }
-        if (cue.sound !== "") playSfx(cue.sound);
+        if (cue.sound !== "") {
+          if (e.type === "loot.dropped") playSfxHere(cue.sound, e.x, e.y);
+          else playSfx(cue.sound);
+        }
       } else if (e.type === "boss.telegraph") {
         this.bossView?.onTelegraph(e.attackId, e.kind, e.startTick, e.hitTick, e.cx, e.cy, e.radiusM, e.endX, e.endY, e.crash, e.src);
         this.bossEvent(host, e, localId); // Story 6.6: the scrape / lift sound
@@ -2927,7 +2945,13 @@ export class GameScene extends Phaser.Scene {
     this.pendingView?.update(this.pending, this.time.now); // Story 5.18
     this.moveView?.update(host.world, this.placement, this.pendingMoves, this.time.now); // Story 5.22
     const hands = host instanceof NetSimHost ? host.tvHands : null;
-    if (hands) this.handsView?.update(host.world, hands, this.ghostNameOf, deltaMs, this.hudModel); // Story 16.7
+    if (hands) {
+      this.handsView?.update(host.world, hands, this.ghostNameOf, deltaMs, this.hudModel); // Story 16.7
+      const refused = hands.takeRefused(); // Story 16.6: anybody's, from their survivor; one sound when several are refused at once
+      const at = this.splitCams?.map;
+      const slot = 31 - Math.clz32(refused & -refused);
+      if (slot >= 0 && at) playSfxHere("building_place_refused", at.x[slot] as number, at.y[slot] as number);
+    }
     else this.ghostView?.update(host.world, host.teammateGhosts, host.playerInfo(localId).slot, this.ghostNameOf, deltaMs, this.hudModel); // Story 5.24
     // Story 5.14: my survivor as drawn (predicted online) fills the re-arm ring on a sprung bear trap.
     const meNow = host.world.players.get(localId);
@@ -2966,7 +2990,8 @@ export class GameScene extends Phaser.Scene {
       const camY = split ? mid.y : shot.active ? shot.centreY : viewOf.y;
       if (!split) this.cameras.main.centerOn(camX, camY);
       // Story 9.10: the ear for positional cues (review M2: the camera while spectating / in a shot)
-      if (earOnMySurvivor(player.status, aboard, shot.active)) setListener(player.x, player.y);
+      if (split && this.splitCams) setTvEars(this.splitCams.map); // Story 16.6: one ear per view
+      else if (earOnMySurvivor(player.status, aboard, shot.active)) setListener(player.x, player.y);
       else setListener(camX, camY);
       heard = true;
       this.updateRushMarkers(host.alpha, camX, camY);
@@ -3088,6 +3113,13 @@ export class GameScene extends Phaser.Scene {
     inp.walkers = 0;
     if (inp.extracting) world.players.forEach(this.addWalker);
     inp.allAboard = inp.extracting && inp.walkers === 0;
+    // Story 16.6: the TV's one view flows into the film; from several views it is a cut through black
+    const views = this.tvShown && this.splitCams ? this.splitCams.map.layout.count : 0;
+    const view = views === 1 ? this.splitCams?.map.layout.views[0] : undefined;
+    inp.fromX = view ? view.x : Number.NaN;
+    inp.fromY = view ? view.y : Number.NaN;
+    inp.fromZoom = view ? this.cameras.main.zoom / inp.ppm : Number.NaN;
+    inp.cutIn = views > 1;
     const o = this.director.update(inp);
     const cam = this.cameras.main;
     if (o.active) cam.setZoom(inp.ppm * o.zoom);

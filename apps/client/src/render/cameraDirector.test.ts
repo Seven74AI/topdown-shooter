@@ -408,3 +408,54 @@ describe("cameraDirector › same on every phone (AC 9)", () => {
     expect(o.bars).toBe(0);
   });
 });
+
+describe("Story 16.6 AC 9: from a TV's views into the film", () => {
+  const two = (): DirectorInputs => {
+    const inp = inputs(1280, 720);
+    inp.walkers = 2;
+    inp.walkerX[0] = 18;
+    inp.walkerY[0] = 14;
+    inp.walkerX[1] = 27;
+    inp.walkerY[1] = 20;
+    return inp;
+  };
+
+  it("one view: the first frame is the view as it stood, then the zoom and the centre glide", () => {
+    for (const from of [0.67, 0.8, 1]) {
+      const d = new CameraDirector();
+      const inp = two();
+      inp.fromX = 20;
+      inp.fromY = 17;
+      inp.fromZoom = from;
+      let zoom = from;
+      let x = 20;
+      let y = 17;
+      run(d, inp, 0, 2, 60, () => {
+        inp.fromX = inp.fromY = inp.fromZoom = Number.NaN; // the views are gone from the second frame on
+        expect(Math.abs(d.out.zoom - zoom)).toBeLessThan(0.021);
+        expect(Math.hypot(d.out.centreX - x, d.out.centreY - y)).toBeLessThan(0.25);
+        expect(d.out.fadeAlpha).toBe(0);
+        ({ zoom, centreX: x, centreY: y } = d.out);
+      });
+      const settled = new CameraDirector();
+      expect(zoom).toBeCloseTo(settled.update(two()).zoom, 2); // and it arrives where a phone's film is
+    }
+  });
+
+  it("several views: black on the very first frame, the picture 0.3 s later; a phone has neither", () => {
+    const d = new CameraDirector();
+    const inp = two();
+    inp.cutIn = true;
+    const seen: number[] = [];
+    run(d, inp, 0, 0.5, 60, () => {
+      inp.cutIn = false;
+      seen.push(d.out.fadeAlpha);
+    });
+    expect(seen[0]).toBe(1);
+    expect(seen.findIndex((a) => a === 0)).toBeGreaterThan(15);
+    expect(seen.findIndex((a) => a === 0)).toBeLessThan(20);
+    for (let i = 1; i < seen.length; i++) expect(seen[i] as number).toBeLessThanOrEqual(seen[i - 1] as number);
+    const phone = new CameraDirector();
+    run(phone, two(), 0, 0.5, 60, () => expect(phone.out.fadeAlpha).toBe(0));
+  });
+});

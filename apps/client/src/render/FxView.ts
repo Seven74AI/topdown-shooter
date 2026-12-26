@@ -1,7 +1,8 @@
 import { goreKillSound, gorePieceLandedSound } from "../audio/animationSoundHooks";
 import type * as Phaser from "phaser";
-import { MAX_PLAYERS, ZOMBIE_POOL_CAPACITY, buildingStats, consumableIds, footprint, type Balance, type Box, type SimEvent, type World } from "@topdown/shared";
-import { playSfx, playSfxAt, playTeammateReload, playTeammateSfxAt, playWeaponReload, reloadNeedsReadyClick, stopTeammateReload, stopWeaponReload } from "../audio/placeholderSfx";
+import { MAX_PLAYERS, ZOMBIE_POOL_CAPACITY, buildingStats, consumableIds, footprint, type Balance, type Box, type BuildingRotation, type SimEvent, type World } from "@topdown/shared";
+import { tvSound } from "../audio/ears";
+import { playSfx, playSfxAt, playSfxHere, playTeammateReload, playTeammateSfxAt, playWeaponReload, reloadNeedsReadyClick, stopTeammateReload, stopWeaponReload, type SfxName } from "../audio/placeholderSfx";
 import type { ZombieView } from "./ZombieView";
 import { GAME_MUZZLE_R, MUZZLE_R } from "./city/survivorPose";
 import { blastLengthFor, fireSfxFor, meleeHitSfxFor, muzzleScaleFor, swingLookFor } from "./weaponLook";
@@ -104,6 +105,9 @@ export class FxView {
   shieldHit: ((id: number, dirX: number, dirY: number) => void) | null = null;
   /** Story 9.16: the direction of the Chainsaw swing being cut (its zombies get the lit flash). */
   private sawDx = 1;
+  /** …and where it cuts. */
+  private sawX = 0;
+  private sawY = 0;
   private sawDy = 0;
   private readonly repairs: Phaser.GameObjects.Arc[] = [];
   /** Story 5.9: the upgrade ring. (Story 5.5: the mine blast is drawn by `ExplosionView` from `explosion.happened`, EX2.) */
@@ -129,7 +133,7 @@ export class FxView {
   private readonly sawFx = new ChainsawCutFx(
     ZOMBIE_POOL_CAPACITY,
     (id) => (this.photo ? this.zombies.flashLit(id, this.sawDx, this.sawDy) : this.zombies.flash(id)),
-    () => playSfx("zombie_hit"),
+    () => playSfxHere("zombie_hit", this.sawX, this.sawY),
   );
 
   /** Story 9.10: my last reload played its recording (its "reloaded" click is then part of it). */
@@ -177,6 +181,27 @@ export class FxView {
     return this.world.players.get(playerId) ?? null;
   }
 
+  /** Mine; on a TV everybody's, each somebody's own (Story 16.6). */
+  private myOwn(playerId: string | null | undefined): boolean {
+    return playerId === this.localPlayerId || (tvSound() && typeof playerId === "string" && playerId !== "");
+  }
+
+  /** Story 16.6 (a TV): a cue of this survivor's own, from where they stand. */
+  private atPlayer(name: SfxName, playerId: string): void {
+    const p = this.world?.players.get(playerId);
+    if (p) playSfxHere(name, p.x, p.y);
+  }
+  /** A TV: whose reload still needs its "ready" click (`reloadReadyClick`, for everyone). */
+  private readonly readyClicks = new Set<string>();
+
+  /** A building broke, there. */
+  private brokeSound(e: Extract<SimEvent, { type: "building.destroyed" }>): void {
+    const stats = this.bal ? buildingStats(this.bal, e.buildingType) : undefined;
+    if (!stats) return playSfx("zombie_hit");
+    const b = footprint(stats, e.gx, e.gy, (e.rot & 3) as BuildingRotation, this.box);
+    playSfxHere("zombie_hit", (b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
+  }
+
   /** Story 9.10a: a teammate's shot, from their muzzle (positional). */
   private mateFired(e: Extract<SimEvent, { type: "weapon.fired" }>): void {
     if (this.audibleMate(e.playerId) !== null) playTeammateSfxAt(fireSfxFor(e.weapon), e.playerId, e.x, e.y);
@@ -198,7 +223,7 @@ export class FxView {
     switch (e.type) {
       case "zombie.hit":
         this.zombies.flash(e.zombieId);
-        playSfx("zombie_hit");
+        playSfxHere("zombie_hit", e.x, e.y);
         this.melee.hitBy(e.sourceId, this.localPlayerId, e.weapon);
         this.mateMelee.hitBy(e.sourceId, e.weapon);
         break;
@@ -234,7 +259,7 @@ export class FxView {
         break;
       case "building.destroyed":
         this.debris(e.buildingId, e.buildingType, e.gx, e.gy, e.rot);
-        playSfx("zombie_hit"); // placeholder thud until Story 9's sounds
+        this.brokeSound(e); // placeholder thud until Story 9's sounds
         break;
       case "weapon.fired": {
         const ahead = this.muzzleAheadM(e.weapon, e.playerId); // Story 9.3 (MF-A): at the drawn muzzle
@@ -248,7 +273,7 @@ export class FxView {
         if (Number.isFinite(e.x) && Number.isFinite(e.y)) {
           this.muzzle(e.x, e.y);
           // Review L2: the click only for my turrets or one in the camera's view.
-          if (this.buildingOwner(e.buildingId) === this.localPlayerId || this.scene.cameras.main.worldView.contains(e.x, e.y)) playSfx("turret_fire");
+          if (this.myOwn(this.buildingOwner(e.buildingId)) || this.scene.cameras.main.worldView.contains(e.x, e.y)) playSfxHere("turret_fire", e.x, e.y);
         }
         break;
       case "melee.swung": {
@@ -273,11 +298,18 @@ export class FxView {
           // Story 9.10a: a teammate's recorded reload where they stand (no procedural clicks, no "ready" click)
           const mate = this.audibleMate(e.playerId);
           const stats = this.world?.balance.weapons[e.weapon];
-          if (mate !== null) playTeammateReload(e.weapon, e.playerId, mate.x, mate.y, e.reloadS, stats && "magazine" in stats ? stats.magazine : 0);
+          if (mate !== null) {
+            const played = playTeammateReload(e.weapon, e.playerId, mate.x, mate.y, e.reloadS, stats && "magazine" in stats ? stats.magazine : 0);
+            // Story 16.6: on a TV it is somebody's own: the two clicks as on their phone (above)
+            if (tvSound() && !played) playSfxHere("weapon_reload_start", mate.x, mate.y);
+            if (tvSound() && (!played || reloadNeedsReadyClick(e.weapon, e.reloadS))) this.readyClicks.add(e.playerId);
+            else this.readyClicks.delete(e.playerId);
+          }
         }
         break;
       case "weapon.reloaded":
         if (e.playerId === this.localPlayerId && (!this.reloadRecorded || this.reloadReadyClick)) playSfx("weapon_reloaded");
+        else if (this.readyClicks.delete(e.playerId)) this.atPlayer("weapon_reloaded", e.playerId);
         this.reloadRecorded = false;
         this.reloadReadyClick = false;
         break;
@@ -285,10 +317,15 @@ export class FxView {
         if (e.playerId === this.localPlayerId) {
           stopWeaponReload();
           this.reloadReadyClick = false; // no "ready" click for a cancelled reload (its weapon.reloaded never comes)
-        } else stopTeammateReload(e.playerId); // Story 9.10a: a teammate's swap cuts their reload sound
+        } else {
+          this.readyClicks.delete(e.playerId);
+          stopTeammateReload(e.playerId);
+        } // Story 9.10a: a teammate's swap cuts their reload sound
         break;
       case "weapon.swapped": // Story 9.10: pulling the Chainsaw's cord when I take it out
-        if (e.playerId === this.localPlayerId && e.weapon === "chainsaw") playSfx("weapon_chainsaw_start");
+        if (e.weapon !== "chainsaw") break;
+        if (e.playerId === this.localPlayerId) playSfx("weapon_chainsaw_start");
+        else if (tvSound()) this.atPlayer("weapon_chainsaw_start", e.playerId);
         break;
       case "consumable.used": { // Story 9.10: my grenade / molotov leaves my hand
         if (!this.world) break;
@@ -304,19 +341,19 @@ export class FxView {
         break;
       case "building.upgraded": // Story 5.9: a steel-blue ring and a clank
         this.upgraded(e.x, e.y);
-        if (e.playerId === this.localPlayerId) playSfx("building_upgraded");
+        if (this.myOwn(e.playerId)) playSfxHere("building_upgraded", e.x, e.y);
         break;
       case "bear_trap.snapped": // Story 5.14: a short steel snap ring and a clang (rate-limited); closed/open is state
         this.snapped(e.x, e.y);
-        playSfx("building_bear_trap_snap");
+        playSfxHere("building_bear_trap_snap", e.x, e.y);
         break;
       case "building.sold": // Story 5.20: lift and fade for everyone; coins for the seller (the "+$N" is the HUD's)
         this.sold(e.buildingType, e.rot, e.x, e.y);
-        if (e.ownerId === this.localPlayerId) playSfx("building_sold");
+        if (this.myOwn(e.ownerId)) playSfxHere("building_sold", e.x, e.y);
         break;
       case "building.repaired":
         this.repaired(e.x, e.y);
-        if (e.playerId === this.localPlayerId) playSfx("building_repaired");
+        if (this.myOwn(e.playerId)) playSfxHere("building_repaired", e.x, e.y);
         break;
       default:
         break;
@@ -332,7 +369,7 @@ export class FxView {
       case "zombie.hit":
         this.zombies.flashLit(e.zombieId, e.dirX, e.dirY);
         p.hit(e.zombieId, e.x, e.y, e.dirX, e.dirY);
-        playSfx("zombie_hit");
+        playSfxHere("zombie_hit", e.x, e.y);
         this.melee.hitBy(e.sourceId, this.localPlayerId, e.weapon);
         this.mateMelee.hitBy(e.sourceId, e.weapon);
         return true;
@@ -346,7 +383,7 @@ export class FxView {
       }
       case "building.destroyed":
         p.destroyed(e.buildingId, e.buildingType, e.gx, e.gy, e.rot);
-        playSfx("zombie_hit");
+        this.brokeSound(e);
         return true;
       case "weapon.fired": {
         const ahead = this.muzzleAheadM(e.weapon, e.playerId); // Story 9.3 (MF-A): flash, light and smoke at the drawn muzzle
@@ -358,7 +395,7 @@ export class FxView {
       case "turret.fired":
         if (Number.isFinite(e.x) && Number.isFinite(e.y)) {
           p.turret(e.x, e.y, e.dirX, e.dirY);
-          if (this.buildingOwner(e.buildingId) === this.localPlayerId || this.scene.cameras.main.worldView.contains(e.x, e.y)) playSfx("turret_fire");
+          if (this.myOwn(this.buildingOwner(e.buildingId)) || this.scene.cameras.main.worldView.contains(e.x, e.y)) playSfxHere("turret_fire", e.x, e.y);
         }
         return true;
       case "melee.swung": {
@@ -371,19 +408,19 @@ export class FxView {
       }
       case "building.upgraded":
         p.upgraded(this.world, e.buildingId, e.x, e.y);
-        if (e.playerId === this.localPlayerId) playSfx("building_upgraded");
+        if (this.myOwn(e.playerId)) playSfxHere("building_upgraded", e.x, e.y);
         return true;
       case "bear_trap.snapped":
         p.snapped(e.x, e.y);
-        playSfx("building_bear_trap_snap");
+        playSfxHere("building_bear_trap_snap", e.x, e.y);
         return true;
       case "building.sold":
         p.sold(e.buildingType, e.rot, e.x, e.y);
-        if (e.ownerId === this.localPlayerId) playSfx("building_sold");
+        if (this.myOwn(e.ownerId)) playSfxHere("building_sold", e.x, e.y);
         return true;
       case "building.repaired":
         p.repaired(this.world, e.buildingId, e.x, e.y);
-        if (e.playerId === this.localPlayerId) playSfx("building_repaired");
+        if (this.myOwn(e.playerId)) playSfxHere("building_repaired", e.x, e.y);
         return true;
       default:
         return false;
@@ -585,6 +622,8 @@ export class FxView {
     if (!this.sparks) this.sparks = new SparkPool(fx.maxChainsawSparks, fx.chainsawSparkMs);
     this.sawDx = dirX;
     this.sawDy = dirY;
+    this.sawX = x;
+    this.sawY = y;
     const cut = this.sawFx.cut(this.world, hits, x, y, dirX, dirY, arcDeg, rangeM);
     this.photo?.sawCut(playerId, x, y, dirX, dirY, arcDeg, rangeM, cut);
     const tipM = rangeM * 0.75;

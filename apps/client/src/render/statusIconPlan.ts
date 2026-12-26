@@ -29,6 +29,8 @@ export const BOSS_TOP_M = 3.0;
  * body with 16 px text (≈ 0.45 m at the phone's zoom), where the row would be; the row clears it.
  */
 export const DOWNED_LABEL_LIFT_M = 0.55;
+/** Story 16.6: that row's top edge above the body's edge (m): the name stands over it. */
+export const DOWNED_ROW_TOP_M = DOWNED_LABEL_LIFT_M + ABOVE_M + BADGE_M;
 /** AC 4: the cap pass runs every this many frames (like 9.13's caps). */
 export const CAP_EVERY_FRAMES = 8;
 /** 20 Hz ticks (ring time ↔ ms). */

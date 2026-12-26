@@ -2107,6 +2107,11 @@ button.lobby__district::after {
   border-bottom: 1.5px solid var(--rw-tick);
 }
 
+/* Story 16.6: a TV's plate has the outcome and the team only: as high as they are. */
+.rw--team {
+  align-self: center;
+}
+
 /* The pinned head: kicker, title, wave (RW_HEAD_H − RW_PLATE_PAD = 52 px; "Lost in the city" adds its line). */
 .rw-card__head--outcome {
   flex: none;

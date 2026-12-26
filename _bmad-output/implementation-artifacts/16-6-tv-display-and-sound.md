@@ -4,7 +4,7 @@ baseline_commit: 7960af6b
 
 # Story 16.6: TV display and sound
 
-Status: ready-for-dev (part A); part B waits for the designer's four picks (PL, TP, BO, LN)
+Status: in progress (part A built, in review); part B waits for the designer's four picks (PL, TP, BO, LN)
 
 Read first: `epics.md` › Epic 16, stories `16-2` to `16-8` in this folder (`16-8` › Notes for Story 16.6 above all), `docs/art/tv-display/README.md` (the proposal page). The designer tests only at the end (16.9).
 
@@ -50,10 +50,109 @@ As a player, I want to read and hear the TV from the sofa, so that I rarely look
 
 ## Tasks / Subtasks
 
-- [ ] A1 The ears (AC 1 to 3)
-- [ ] A2 Everyone's sounds, the level, the click for sound (AC 4 to 6)
-- [ ] A3 The leftovers (AC 7 to 10)
-- [ ] A4 Tests and browser runs
+- [x] A1 The ears (AC 1 to 3)
+- [x] A2 Everyone's sounds, the level, the click for sound (AC 4 to 6)
+- [x] A3 The leftovers (AC 7 to 10)
+- [x] A4 Tests and browser runs
 - [ ] B Part B, after the picks
 
 ## Dev Agent Record
+
+### Completion notes (part A, 2026-12-26)
+
+**The ears (AC 1 to 3), `audio/ears.ts`**
+
+- A view hears from each of its survivors, not from its middle. So the volume of a place doesn't change when views split, turn or join, and one survivor hears exactly what a phone game hears there. The nearest ear gives the volume and every "within n metres" limit; the sound plays once.
+- Left and right come from the place on the screen. A place no view shows comes from the edge of the view that hears it best.
+- Running sounds follow with a time constant of 0.25 s on the TV (0.05 s on a phone, as before). Swept in `ears.test.ts` over 8 splits and joins: at most 0.0045 a frame in volume and 0.041 in pan (0.64 without the glide). The test's limits are 0.006 and 0.05.
+- Cues a phone plays at one volume (hits, turret, building sounds, traps) keep it on the TV while any survivor hears them, placed left and right, once.
+
+**Everyone's own sounds (AC 4)**
+
+- They all take the path teammates' sounds already had: 2 voices for each survivor, 8 in all. Nobody is "me". Added for the TV: ready click, chainsaw start, upgrade, sell, repair, placing.
+- "Can't place there" plays on the TV: the hand's state carries a reserved id (`HAND_REFUSED_ID`) for the refusal. No protocol bump.
+- **Not on the TV because the phone game has no such sound:** empty weapon, purchase, out, revive, a hurt voice. New sounds are the designer's pick; none was invented. Down is the existing "teammate down" sound. The pick-an-item click of the build bar stays silent on the TV.
+
+**The level (AC 4), `npx tsx tools/tv/tvSound.ts <out> level`.** Chromium, default volumes, 60 zombies, software rendering; 1 is the loudest a speaker can play.
+
+| | peak | voices at once | sounds started a second |
+|---|---|---|---|
+| crowd, nobody fires | 0.24 | 6 | 5 |
+| 4 together, four different guns | 0.65 | 19 | 23 |
+| 4 together, shotguns | 0.64 | 19 | 17 |
+| 4 together, assault rifles | 0.59 | 20 | 26 |
+| 4 views, four different guns | 0.64 | 14 | 20 |
+| made up: 12 loud sounds and 8 shots on one instant | 2.15 before the limiter, 0.88 after | 28 | 25 |
+
+A limiter (`limitMaster` in `audio/buses.ts`) sits on the TV page's output only. It did nothing (0 dB) in every row but the last. No sample above 1 left it.
+
+**Click for sound (AC 6):** shown in the TV's lobby only while the browser holds sound back; any click or key on the page starts the sound and the line was gone at the first look, 150 ms later. With autoplay allowed it never shows.
+
+**The leftovers (AC 7 to 10)**
+
+- Controller: "<name> left" then "You are the host now", in its message line. They wait while the vote panel is open.
+- TV: no EXTRACT / STAY buttons (question, chips and ring stay), Results is the outcome and the team only, no ☰ in a run. A keyboard's Esc still opens the menu. The slow-computer note is a message on the screen when it happens.
+- Film: from one view the camera glides (at most 0.4 px a metre from one drawn frame to the next in the browser). From several views it cuts on purpose: black on the first frame, clear after 0.3 s.
+- Downed name: above the badge, or under the ring where the map's top edge leaves no room; on the TV and on phones. Measured in the browser in 6 places: no overlap with badge or ring.
+
+**A phone game (AC 11):** `phoneSoundRun.test.ts` plays a scripted 60 s run on a fake audio context. Master 6477176 and this branch give the same 8202 numbers (volumes, pans, times); the test pins their digest.
+
+**Not verified:** how it sounds. Only ears can judge the balance between guns and crowd, whether sounds a phone plays close-up feel right from one pair of speakers, whether the 0.25 s glide is pleasant, and whether 2 voices a survivor is enough. Not tried on a real TV. "Can't place there" on the TV is tested in units, not heard or seen in the browser.
+
+**For part B**
+
+- With two views on a small TV (720p) the countdown touches the lower edge of the heart badge. The wave plate also covers a downed survivor at the very top of the map, on the TV and on a phone, as before this story; on a phone the "Reviving" text can then touch the name. Plates decide what lives there.
+- Results on the TV is as high as its content (`.rw--team`), ready for the plates.
+
+### File List
+
+- `apps/client/src/audio/buses.test.ts`
+- `apps/client/src/audio/buses.ts`
+- `apps/client/src/audio/ears.test.ts`
+- `apps/client/src/audio/ears.ts`
+- `apps/client/src/audio/epic14Sounds.ts`
+- `apps/client/src/audio/phoneSoundRun.test.ts`
+- `apps/client/src/audio/placeholderSfx.ts`
+- `apps/client/src/audio/recordedSfx.test.ts`
+- `apps/client/src/audio/recordedSfx.ts`
+- `apps/client/src/audio/soundWaits.ts`
+- `apps/client/src/controller/ControllerBuild.ts`
+- `apps/client/src/controller/ControllerGame.test.ts`
+- `apps/client/src/controller/ControllerGame.ts`
+- `apps/client/src/main.ts`
+- `apps/client/src/net/tvHands.test.ts`
+- `apps/client/src/net/tvHands.ts`
+- `apps/client/src/net/tvPage.ts`
+- `apps/client/src/net/tvSettingsStore.ts`
+- `apps/client/src/render/BodiesView.ts`
+- `apps/client/src/render/DownedView.ts`
+- `apps/client/src/render/FxView.ts`
+- `apps/client/src/render/StalkerSounds.ts`
+- `apps/client/src/render/ZombieView.ts`
+- `apps/client/src/render/cameraDirector.test.ts`
+- `apps/client/src/render/cameraDirector.ts`
+- `apps/client/src/render/city/DustView.ts`
+- `apps/client/src/render/gunfireViews.test.ts`
+- `apps/client/src/render/split/offSplit.ts`
+- `apps/client/src/render/statusIconPlan.ts`
+- `apps/client/src/scenes/GameScene.ts`
+- `apps/client/src/scenes/HudScene.ts`
+- `apps/client/src/ui/EvacVote.tsx`
+- `apps/client/src/ui/InRunMenu.tsx`
+- `apps/client/src/ui/ResultsScreen.tsx`
+- `apps/client/src/ui/TvScreen.tsx`
+- `apps/client/src/ui/menuItems.ts`
+- `apps/client/src/ui/overlay.css`
+- `packages/shared/src/index.ts`
+- `packages/shared/src/net/messages.ts`
+- `tools/checks/accountUpgradeWiring.test.ts`
+- `tools/checks/lootBagWiring.test.ts`
+- `tools/checks/pingWiring.test.ts`
+- `tools/tv/pagesRig.ts`
+- `tools/tv/tvEffects.ts`
+- `tools/tv/tvLeftovers.ts`
+- `tools/tv/tvSound.ts`
+
+### Change Log
+
+- 2026-12-26: part A built (A1 to A4). Part B not started.

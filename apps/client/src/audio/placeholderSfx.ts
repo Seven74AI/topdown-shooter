@@ -3,8 +3,9 @@
  * (`weapon_pistol_fire` …) so Story 9.10 swaps in real recordings. iOS keeps audio locked until a
  * user gesture: call `unlockAudio()` from the first touch.
  */
-import { busGain, createBuses, getBuses } from "./buses";
+import { busGain, createBuses, getBuses, limitMaster } from "./buses";
 import { getClip } from "./clipLoader";
+import { earFollowS, tvSound } from "./ears";
 import type { MateLoopHandle, MateLoopId } from "./mateLoops";
 import { LOOPS } from "./recordedSfx";
 import { loadRecordedSfx, playRecorded, playRecordedMate, reloadCueFor, stopMateReload, placedOutput, positionalGain, positionalPan, startRecordedLoop, stopVoices, TEAM_CUE_MIN_VOLUME, reloadNeedsReadyClick as recordedReloadEndsEarly, type LoopId } from "./recordedSfx";
@@ -255,6 +256,29 @@ export function unlockAudio(): void {
     /* only a helper */
   }
 }
+
+/**
+ * Story 16.6: the TV's page, which nobody touches: its limiter, and the context is made at once, `waiting(true)` when the browser holds the sound back
+ * until a click (told `AUTOPLAY_GRACE_MS` after: an allowed context takes a moment to start too), `waiting(false)` when it runs.
+ * Any click or key on the page lets it go. Call once per page.
+ */
+export function startSoundUntouched(waiting: (on: boolean) => void): void {
+  const c = context();
+  if (!c) return;
+  limitMaster(c, createBuses(c));
+  let told = false;
+  const tell = (): void => {
+    if (told || c.state === "running") waiting(c.state !== "running");
+  };
+  c.addEventListener("statechange", tell);
+  setTimeout(() => {
+    told = true;
+    tell();
+  }, AUTOPLAY_GRACE_MS);
+  void c.resume().catch(() => {});
+  for (const e of ["pointerdown", "keydown"]) document.addEventListener(e, unlockAudio);
+}
+const AUTOPLAY_GRACE_MS = 600;
 
 /**
  * Story 9.8a: hidden (the lock screen, an app switch) → the context is suspended, so nothing (ambience, the boss loop)
@@ -624,6 +648,20 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     if (blast) lastBlastAt = t;
     return;
   }
+  if (tvSound() && (pan !== 0 || volume !== 1)) {
+    // Story 16.6: on a TV today's sounds come from their place too (most know no pan and no volume of their own)
+    const bus = master;
+    const at = c.createGain();
+    at.gain.value = Math.max(0, Math.min(1, volume));
+    at.connect(outputFor(c, pan) ?? bus);
+    master = at as GainNode;
+    synth(c, name, t, 0, 1, durS);
+    master = bus;
+  } else synth(c, name, t, pan, volume, durS);
+}
+
+/** The cue drawn in code (no recording), into `master`. */
+function synth(c: AudioContext, name: SfxName, t: number, pan: number, volume: number, durS: number): void {
   switch (name) {
     case "weapon_smg_fire": // Story 9.10 fallbacks: today's Pistol shot (the sound these guns had)
     case "weapon_hunting_rifle_fire":
@@ -930,7 +968,16 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
 export function playSfxAt(name: SfxName, x: number, y: number, minVolume = 0, durS = 0, rounds = 0, variant = 0): void {
   const v = Math.max(minVolume, positionalGain(x, y));
   if (v <= 0) return;
-  playSfx(name, positionalPan(x), v, durS, rounds, variant);
+  playSfx(name, positionalPan(x, y), v, durS, rounds, variant);
+}
+
+/**
+ * Story 16.6: a cue that a phone plays at full volume wherever it happens (a hit, my turret, my repair). On a TV it
+ * comes from its place on the screen, once, and not at all when no survivor is near enough to hear it.
+ */
+export function playSfxHere(name: SfxName, x: number, y: number): void {
+  if (!tvSound()) playSfx(name);
+  else if (positionalGain(x, y) > 0) playSfx(name, positionalPan(x, y));
 }
 
 /**
@@ -951,20 +998,25 @@ export function reloadNeedsReadyClick(weapon: string, reloadS: number): boolean 
 /**
  * Story 9.10a (designer S3 a): a teammate's weapon cue (fire / melee `name`, or `reload_<weapon>` with its `reloadS` and
  * `rounds`) from where they stand: volume and pan from the listener (`playSfxAt`'s rule), in that teammate's 2 voices.
- * Recordings only: no procedural fallback (teammates were silent before 9.10a), nothing beyond 24 m.
+ * Recordings only: no procedural fallback (teammates were silent before 9.10a), nothing beyond 24 m. On a TV everybody is
+ * somebody's own survivor (Story 16.6): there the fallback plays too. Returns false when nothing could play it.
  */
-export function playTeammateSfxAt(name: SfxName | string, playerId: string, x: number, y: number, durS = 0, rounds = 0): void {
+export function playTeammateSfxAt(name: SfxName | string, playerId: string, x: number, y: number, durS = 0, rounds = 0): boolean {
   const c = context();
-  if (!c || c.state !== "running" || !master) return;
+  if (!c || c.state !== "running" || !master) return false;
   const v = positionalGain(x, y);
-  if (v <= 0) return;
-  playRecordedMate(c, master, name, playerId, positionalPan(x), v, durS, rounds);
+  if (v <= 0) return false;
+  const pan = positionalPan(x, y);
+  if (playRecordedMate(c, master, name, playerId, pan, v, durS, rounds)) return true;
+  if (tvSound() && isSfxName(name)) playSfx(name, pan, v);
+  return false;
 }
+const isSfxName = (name: string): name is SfxName => (SFX_NAMES as readonly string[]).includes(name);
 
-/** Story 9.10a: a teammate's recorded reload (lasting `reloadS`; Shotgun / Grenade Launcher once per round) at (x, y). */
-export function playTeammateReload(weapon: string, playerId: string, x: number, y: number, reloadS: number, rounds: number): void {
+/** Story 9.10a: a teammate's recorded reload (lasting `reloadS`; Shotgun / Grenade Launcher once per round) at (x, y); false: no recording played. */
+export function playTeammateReload(weapon: string, playerId: string, x: number, y: number, reloadS: number, rounds: number): boolean {
   const cue = reloadCueFor(weapon);
-  if (cue !== null) playTeammateSfxAt(cue, playerId, x, y, reloadS, rounds);
+  return cue !== null && playTeammateSfxAt(cue, playerId, x, y, reloadS, rounds);
 }
 
 /** Story 9.10a: a teammate's swap cancelled their reload: its recording fades out. */
@@ -1235,8 +1287,6 @@ export function bossLoopPlaying(): boolean {
 let alarmLoop: { pan: StereoPannerNode | null; stop(at: number): void } | null = null;
 let alarmDistance: GainNode | null = null;
 const ALARM_GAIN = 0.18;
-/** Smoothing of the alarm's distance gain and pan as the listener moves (s, time constant). */
-const ALARM_FOLLOW_S = 0.05;
 
 export function startCarAlarmLoop(x: number, y: number, variant = 0): boolean {
   if (alarmLoop) return true;
@@ -1246,7 +1296,7 @@ export function startCarAlarmLoop(x: number, y: number, variant = 0): boolean {
   dist.gain.value = Math.max(TEAM_CUE_MIN_VOLUME, positionalGain(x, y)); // designer S1 a: the team floor (an event)
   dist.connect(master);
   alarmDistance = dist;
-  const pan = positionalPan(x);
+  const pan = positionalPan(x, y);
   // Story 9.10: car alarm RA or RB, one per car (`variant`), looped and panned
   alarmLoop = startRecordedLoop(c, dist, (variant % 2 === 0 ? "car_alarm_a" : "car_alarm_b") as LoopId, pan, 0.02);
   if (alarmLoop) return true;
@@ -1285,8 +1335,8 @@ export function startCarAlarmLoop(x: number, y: number, variant = 0): boolean {
 export function setCarAlarmAt(x: number, y: number): void {
   const c = context();
   if (!c || !alarmLoop) return;
-  alarmDistance?.gain.setTargetAtTime(Math.max(TEAM_CUE_MIN_VOLUME, positionalGain(x, y)), c.currentTime, ALARM_FOLLOW_S);
-  alarmLoop.pan?.pan.setTargetAtTime(positionalPan(x), c.currentTime, ALARM_FOLLOW_S);
+  alarmDistance?.gain.setTargetAtTime(Math.max(TEAM_CUE_MIN_VOLUME, positionalGain(x, y)), c.currentTime, earFollowS());
+  alarmLoop.pan?.pan.setTargetAtTime(positionalPan(x, y), c.currentTime, earFollowS());
 }
 
 export function stopCarAlarmLoop(): void {

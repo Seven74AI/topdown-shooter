@@ -4,6 +4,8 @@
  * page is left.
  */
 export type TvSplit = "diagonal" | "straight";
+/** Story 16.6. */
+export const TV_SLOW_TEXT = "This computer is slow: straight lines until this game ends";
 const KEY = "topdown.tv.split";
 
 let split: TvSplit | null = null;
@@ -28,7 +30,7 @@ export const tvSettingsStore = {
   get inRun(): TvSplit {
     return slowRun ? "straight" : this.split;
   },
-  /** The slanted lines were given up for this run (the ☰ menu says so). */
+  /** The slanted lines were given up for this run (the screen says so once: `TV_SLOW_TEXT`). */
   get tooSlow(): boolean {
     return slowRun && this.split === "diagonal";
   },

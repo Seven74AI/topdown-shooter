@@ -71,7 +71,7 @@ export function ResultsScreen() {
   const [install, setInstall] = useState<InstallPlatform | null>(null);
   const shown = screen.kind === "results" && progress >= 1;
   useEffect(() => {
-    if (!shown) return;
+    if (!shown || (screen.kind === "results" && screen.tv)) return;
     const p = installHintStore.platform();
     if (!showInstallHint(p, installHintStore.stored())) return;
     installHintStore.markShown(); // used up now, whatever the player does with it
@@ -85,7 +85,7 @@ export function ResultsScreen() {
       <div class={`dawn dawn--${look}`} role="presentation" onPointerDown={() => setSkipped(true)} data-testid="dawn">
         <div class="dawn__dark" style={{ opacity: String(1 - progress * (look === "dw2" ? 0.75 : 0.82)) }} />
         <div class="dawn__light" style={{ opacity: String(progress) }} />
-        <p class="dawn__hint">Tap to skip</p>
+        {!screen.tv && <p class="dawn__hint">Tap to skip</p>}
       </div>
     );
   }
@@ -158,13 +158,14 @@ export function ResultsScreen() {
       ) : null}
     </p>
   );
-  const foot = (
+  // Story 16.6: on a TV nobody presses anything, and it earns nothing itself: outcome and team
+  const foot = screen.tv ? null : (
     <div class="rw-card__foot" data-order="report">
       <button ref={reportBtn} type="button" class="rw-report" aria-label={REPORT_TEXT.open} onClick={() => setReporting(true)} data-testid="results-report">
         <span class="rw-report__flag" aria-hidden="true" />
         {REPORT_TEXT.open}
       </button>
-      {screen.tv ? null : screen.online ? (
+      {screen.online ? (
         <button
           type="button"
           class="btn rw-btn"
@@ -186,7 +187,7 @@ export function ResultsScreen() {
   return (
     <div class={look !== "none" ? `results-backdrop results-backdrop--${look}` : undefined}>
       <div class={cls} role="dialog" aria-labelledby="results-title" inert={reporting}>
-        <RunRewardsCard view={view} head={head} team={team} tail={tail} foot={foot} nudge={screen.online && rewards?.seed === screen.seed && showNudge(rewards, account) ? screen : null} install={install} onInstallDone={() => setInstall(null)} />
+        <RunRewardsCard view={view} head={head} team={team} tail={tail} foot={foot} nudge={screen.online && rewards?.seed === screen.seed && showNudge(rewards, account) ? screen : null} install={install} onInstallDone={() => setInstall(null)} rewards={!screen.tv} />
       </div>
       {reporting ? (
         // Story 9.7f (F5; Story 10.6 names Results): 10.6's card over Results; Cancel / Esc / Close come back here.
@@ -270,6 +271,7 @@ function ItemPicture({ partKey }: { partKey: string | null }) {
  */
 export function RunRewardsCard({
   view,
+  rewards = true,
   head = null,
   team = null,
   tail = null,
@@ -279,6 +281,8 @@ export function RunRewardsCard({
   onInstallDone,
 }: {
   view: RewardsView;
+  /** Story 16.6: false on a TV: no Run rewards part (each phone shows its own). */
+  rewards?: boolean;
   /** Story 9.7f (RS1): the pinned outcome head (kicker, title, wave)… */
   head?: ComponentChildren;
   /** …the team table, first in the scroll (before Run rewards)… */
@@ -301,60 +305,62 @@ export function RunRewardsCard({
     return wearItStore.subscribe(setWear);
   }, [view.state]);
   return (
-    <section class={`rw-card rw-card--rewards rw--${view.state}`} aria-labelledby="rw-title" data-testid="run-rewards" data-state={view.state}>
+    <section class={`rw-card rw-card--rewards rw--${view.state}${rewards ? "" : " rw--team"}`} aria-labelledby={rewards ? "rw-title" : "results-title"} data-testid="run-rewards" data-state={view.state}>
       {head ? <header class="rw-card__head rw-card__head--outcome">{head}</header> : null}
       <Scroller class="rw-body" deps={[view, nudge, install]}>
         {team}
-        <div class="rw-group rw-group--supplies" data-group="supplies" data-order="rewards">
-          <h2 id="rw-title" class="rw-sec">
-            <span class="rw-crate" aria-hidden="true" />
-            Run rewards
-          </h2>
-          {view.state === "saved" ? (
-            <>
-              <p class="rw-big">
-                <span class="rw-big__n">{view.headline}</span>
-                <span class="rw-big__unit">
-                  <span class="rw-big__earned">Earned</span>
-                  <span>Supplies</span>
-                </span>
-              </p>
-              <ul class="rw-lines">
-                {view.lines.map((l) => (
-                  <li key={l.key} class="rw-line">
-                    <span class="rw-line__label">{l.label}</span>
-                    <span class="rw-line__bar" aria-hidden="true">
-                      <span class="rw-line__fill" style={{ width: `${Math.round(l.frac * 100)}%` }} />
-                    </span>
-                    <span class="rw-line__amount">{lineAmount(l.amount)}</span>
-                  </li>
-                ))}
-                {view.rookie ? (
-                  // Story 9.7f (owned bug + F4): the Rookie bonus is its own line — never on the TOTAL row
-                  <li class="rw-line rw-line--rookie" data-testid="rookie-badge">
-                    <span class="rw-line__label">Rookie bonus</span>
-                    <span class="rw-rookie__x">{view.rookieX}</span>
-                    <span class="rw-line__amount">{view.rookieAmount}</span>
-                  </li>
-                ) : null}
-              </ul>
-              <p class="rw-totalrow" aria-label={`Total: ${view.total} Supplies`}>
-                <span class="rw-crate" aria-hidden="true" />
-                <span class="rw-total__label">Total</span>
-                <span class="rw-total__n">{view.total}</span>
-              </p>
-              {view.note ? (
-                <p class="rw-note" data-testid="rewards-note">
-                  {view.note}
+        {rewards && (
+          <div class="rw-group rw-group--supplies" data-group="supplies" data-order="rewards">
+            <h2 id="rw-title" class="rw-sec">
+              <span class="rw-crate" aria-hidden="true" />
+              Run rewards
+            </h2>
+            {view.state === "saved" ? (
+              <>
+                <p class="rw-big">
+                  <span class="rw-big__n">{view.headline}</span>
+                  <span class="rw-big__unit">
+                    <span class="rw-big__earned">Earned</span>
+                    <span>Supplies</span>
+                  </span>
                 </p>
-              ) : null}
-            </>
-          ) : (
-            <p class={`rw-status rw-status--${view.state}`} role="status">
-              {view.status}
-            </p>
-          )}
-        </div>
+                <ul class="rw-lines">
+                  {view.lines.map((l) => (
+                    <li key={l.key} class="rw-line">
+                      <span class="rw-line__label">{l.label}</span>
+                      <span class="rw-line__bar" aria-hidden="true">
+                        <span class="rw-line__fill" style={{ width: `${Math.round(l.frac * 100)}%` }} />
+                      </span>
+                      <span class="rw-line__amount">{lineAmount(l.amount)}</span>
+                    </li>
+                  ))}
+                  {view.rookie ? (
+                    // Story 9.7f (owned bug + F4): the Rookie bonus is its own line — never on the TOTAL row
+                    <li class="rw-line rw-line--rookie" data-testid="rookie-badge">
+                      <span class="rw-line__label">Rookie bonus</span>
+                      <span class="rw-rookie__x">{view.rookieX}</span>
+                      <span class="rw-line__amount">{view.rookieAmount}</span>
+                    </li>
+                  ) : null}
+                </ul>
+                <p class="rw-totalrow" aria-label={`Total: ${view.total} Supplies`}>
+                  <span class="rw-crate" aria-hidden="true" />
+                  <span class="rw-total__label">Total</span>
+                  <span class="rw-total__n">{view.total}</span>
+                </p>
+                {view.note ? (
+                  <p class="rw-note" data-testid="rewards-note">
+                    {view.note}
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p class={`rw-status rw-status--${view.state}`} role="status">
+                {view.status}
+              </p>
+            )}
+          </div>
+        )}
         {view.items.length > 0 ? (
           <ul class="rw-group rw-group--items" data-group="items" data-testid="rewards-items" data-order="items">
             {view.items.map((it, i) => (

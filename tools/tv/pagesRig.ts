@@ -46,8 +46,8 @@ export interface LobbyPages extends Omit<Pages, "world"> {
   stopServer(): Promise<void>;
 }
 
-/** `out`: the pictures' folder; `phones`: each phone's size, their names from `names`. `database`: runs are saved in it. */
-export async function openLobby(out: string, phones: readonly { width: number; height: number }[], names: readonly string[] = ["Ana", "Bo", "Cy", "Di"], database?: Database): Promise<LobbyPages> {
+/** `out`: the pictures' folder; `phones`: each phone's size, their names from `names`. `database`: runs are saved in it. `browserArgs`: e.g. an autoplay rule. */
+export async function openLobby(out: string, phones: readonly { width: number; height: number }[], names: readonly string[] = ["Ana", "Bo", "Cy", "Di"], database?: Database, browserArgs: readonly string[] = []): Promise<LobbyPages> {
   mkdirSync(out, { recursive: true });
   const { chromium } = createRequire(import.meta.url)("playwright") as { chromium: { launch(o: object): Promise<any> } };
   const { colyseus, port } = await bootTestServer(database ? { database, sessionSecret: SAVE_SECRET, checkTicketRows: false } : {});
@@ -61,7 +61,7 @@ export async function openLobby(out: string, phones: readonly { width: number; h
   });
   await web.listen();
   const url = `http://127.0.0.1:${(web.httpServer!.address() as { port: number }).port}`;
-  const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", ...browserArgs] });
   const errors: string[] = [];
   const pictures: string[] = [];
   const open = async (who: string, path: string, options: object): Promise<any> => {

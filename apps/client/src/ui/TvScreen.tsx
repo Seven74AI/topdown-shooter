@@ -1,4 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
+import { soundWaits } from "../audio/soundWaits";
+import { TV_TEXT } from "../net/tvPage";
 import { lobbyStore, lobbyView, type LobbySnapshot } from "../net/lobbyStore";
 import { tvSettingsStore } from "../net/tvSettingsStore";
 import { SLOT_COLOR_CSS, SLOT_COLOR_NAMES } from "../render/playerColors";
@@ -18,6 +20,8 @@ export function TvScreen() {
   useEffect(() => lobbyStore.subscribe(setLobby), []);
   const [split, setSplit] = useState(tvSettingsStore.split);
   useEffect(() => tvSettingsStore.subscribe(setSplit), []);
+  const [mute, setMute] = useState(soundWaits.get());
+  useEffect(() => soundWaits.subscribe(setMute), []);
   if (screen.kind !== "tv") return null;
   const { room, note, button } = screen;
   return (
@@ -25,6 +29,11 @@ export function TvScreen() {
       {note && lobby.resumeWave === 0 && (
         <p class="tv__note" role="status">
           {note}
+        </p>
+      )}
+      {mute && (
+        <p class="tv__note" role="status" data-testid="tv-sound">
+          {TV_TEXT.sound}
         </p>
       )}
       {button !== "" && (

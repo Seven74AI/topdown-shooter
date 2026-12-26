@@ -48,7 +48,6 @@ export function visibleMenuItems(ctx: MenuContext, items: readonly MenuItem[] = 
 /** Menu texts (one place for wording). */
 export const MENU_TEXT = {
   /** Story 16.5: the TV gave up the slanted lines for this run. */
-  tvTooSlow: "This computer is slow, so the screen is split with straight lines until this game ends.",
   title: "Menu",
   /** Online: the run doesn't stop for anyone (designer decision 2026-11-21). */
   online: "The game keeps running",

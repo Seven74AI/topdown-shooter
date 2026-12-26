@@ -22,6 +22,8 @@ import { pingsInPhase } from "../scenes/pingFrame";
 import { closePingWheel, markPingSent, newPingWheelState, pickPing, pingCooldownFrac, stepPingWheel, togglePingWheel } from "../scenes/pingWheelState";
 import type { HudInsets } from "../scenes/hudTopLayout";
 import { ReadyRequest } from "../scenes/readyRequest";
+import { playerLeftText } from "../scenes/toastQueue";
+import { HOST_TOAST_TEXT, HostToastWatch } from "../ui/hostToast";
 import { CLOSED_VOTE, VoteRequest, VoteSender, addHeldVoters, pollVote, voteFrameKey, voteStore, voteView, type VotePlayerIn } from "../ui/voteModel";
 import { waitingView } from "../ui/waitingView";
 import { ControllerBuild, NEAR_BUTTONS, type BuildButton, type BuildFrame, type BuildView } from "./ControllerBuild";
@@ -74,6 +76,9 @@ export class ControllerGame {
   private readonly votePlayers: VotePlayerIn[] = [0, 1, 2, 3].map(() => ({ slot: 0, vote: 0, standing: true, mine: false }));
   private readonly heldSlots: number[] = [];
   private voteKey = -1;
+  /** Story 16.6: as the phone game says it (`GameScene`). */
+  private readonly hostWatch = new HostToastWatch();
+  private readonly offLeft: () => void;
   private nowMs = 0;
   private menuOpen = false;
   private patches = -1;
@@ -92,11 +97,15 @@ export class ControllerGame {
     this.build = new ControllerBuild(host, (all) => (all ? this.router.releaseAll() : this.router.releaseAim()));
     // The menu and the ping chips lie over nothing else; the order is the routing order.
     for (const id of CONTROLLER_BUTTONS) this.buttons.set({ id, x: 0, y: 0, w: 0, h: 0, visible: false }, () => this.press(id));
+    this.offLeft = host.session.onPlayerLeft((m) => {
+      if (m.playerId !== host.session.playerId) this.build.say(playerLeftText(m.name, m.reason));
+    });
     voteStore.set(CLOSED_VOTE);
     voteStore.handle((choice) => this.tapVote(choice));
   }
 
   dispose(): void {
+    this.offLeft();
     this.build.dispose();
     voteStore.handle(null);
     voteStore.set(CLOSED_VOTE);
@@ -206,6 +215,7 @@ export class ControllerGame {
     this.updateReady(state, me, nowMs);
     this.updateVote(state, me, nowMs);
     this.updatePing(state, me, nowMs, linkOk);
+    if (this.hostWatch.observe(state.hostSlot, me?.slot)) this.build.say(HOST_TOAST_TEXT);
     this.build.step(input); // the host steps in it
     return this.refresh(state, me, nowMs, linkOk);
   }

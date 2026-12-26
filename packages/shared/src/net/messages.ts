@@ -471,6 +471,9 @@ export const GHOST_TIMEOUT_MS = 1000;
 /** Story 16.7: how the TV draws a carried building: green, red, or faded on the box just built. */
 export const HAND_LOOK = { ok: 0, blocked: 1, resting: 2 } as const;
 
+/** Story 16.6: a `building.hand` with this `id` says "my Place was refused just now": the TV buzzes once, as a phone does. No building gets it. */
+export const HAND_REFUSED_ID = 65535;
+
 /**
  * `building.hand` (Story 16.7, TV rooms only): the building this controller carries, at the cell a Place would send
  * (`type: ""` = empty hands), how it looks, and the building it stands by or moves (`id`, 0 = none). Only the shape is

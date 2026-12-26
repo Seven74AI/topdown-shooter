@@ -2,6 +2,7 @@ import type * as Phaser from "phaser";
 import { isRubble, type MapBox, type World } from "@topdown/shared";
 import { ATLAS_FX, FX_DUST, FX_GRIT } from "./spriteAtlas";
 import { mulberry32, RUINS_MATS } from "./ruinsArt";
+import { positionalPan, tvSound } from "../../audio/ears";
 import { playSfx } from "../../audio/placeholderSfx";
 import { fxAtlasReady } from "../fx/fxAtlases";
 import { AMBIENT, ambientImage, cropScale } from "../fx/ambientAtlas";
@@ -158,7 +159,7 @@ export class DustView {
       const x = s.minX + this.rnd() * (s.maxX - s.minX);
       const y = s.minY + this.rnd() * (s.maxY - s.minY);
       if (this.seen && !this.seen(x, y)) continue;
-      const pan = Math.max(-1, Math.min(1, ((x - vx) / vw) * 2 - 1));
+      const pan = tvSound() ? positionalPan(x, y) : Math.max(-1, Math.min(1, ((x - vx) / vw) * 2 - 1));
       if (this.falls) {
         this.puffs++;
         this.falls.spawn(x, y, pan); // B4: the sound on the first big chip's landing
