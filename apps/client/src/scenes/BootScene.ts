@@ -9,7 +9,6 @@ import { controllerRun } from "../controller/controllerRun";
 import { prewarmAmbience } from "../audio/ambience";
 import type { GameSceneData } from "./GameScene";
 import type { NetSession } from "../net/session";
-import { pictureGate } from "../net/pictureGate";
 import { loadStreetProps, streetPropsState } from "../render/city/streetPropsAtlas";
 import { scheduleCityMaterials } from "../render/city/cityMaterialsAtlas";
 import { fxAtlasState, fxFamilies, loadFxAtlases } from "../render/fx/fxAtlases";
@@ -48,8 +47,16 @@ export class BootScene extends Phaser.Scene {
     this.titleTimer = null;
     // Story 9.14 (B1, B26): the street props atlas image (~0.5 MB) downloads in the background; nothing waits for it. A
     // run that starts before it is in draws its street props from code; the next run uses the image.
-    // Story 16.8: all three wait while a join link doesn't know yet if its room makes this phone a controller.
-    pictureGate.run(() => this.loadPictures());
+    loadStreetProps(this);
+    // Story 9.6 (B1, B2): the photoreal effect atlases, likewise in the background; a run uses a family only if its
+    // image had landed when the run's views were made (else today's effects for that whole run).
+    loadFxAtlases(this);
+    // Story 9.2 (PL-A, B1, B12): Downtown's materials atlas (~0.8 MB), likewise in the background, but only once the
+    // street props and the FX atlases have settled: on a slow line an extra image in that first batch kept the
+    // characters' bake worker waiting for a connection until its timeout (+21 s to the bake on Slow 4G). A page timer
+    // (review M1: not this scene's loader, whose listeners go when a run starts). A run whose city is built before it
+    // is in draws today's Downtown; the next run uses it.
+    scheduleCityMaterials(firstBatchSettled);
     prewarmAmbience(); // Stories 4.6/4.7 review M: synthesize the ambience loops in idle time on the start screen / lobby (once per page)
     const error = data?.error;
     if (data?.lobby || data?.start) {
@@ -102,19 +109,6 @@ export class BootScene extends Phaser.Scene {
     });
   }
 
-  private loadPictures(): void {
-    loadStreetProps(this);
-    // Story 9.6 (B1, B2): the photoreal effect atlases, likewise in the background; a run uses a family only if its
-    // image had landed when the run's views were made (else today's effects for that whole run).
-    loadFxAtlases(this);
-    // Story 9.2 (PL-A, B1, B12): Downtown's materials atlas (~0.8 MB), likewise in the background, but only once the
-    // street props and the FX atlases have settled: on a slow line an extra image in that first batch kept the
-    // characters' bake worker waiting for a connection until its timeout (+21 s to the bake on Slow 4G). A page timer
-    // (review M1: not this scene's loader, whose listeners go when a run starts). A run whose city is built before it
-    // is in draws today's Downtown; the next run uses it.
-    scheduleCityMaterials(firstBatchSettled);
-  }
-
   /** The host started the online run: the server runs the fight (Story 2.4). */
   private startOnline(session: NetSession): void {
     this.startGame({ mode: "online", session });
@@ -132,7 +126,6 @@ export class BootScene extends Phaser.Scene {
   private startGame(data: GameSceneData): void {
     if (this.starting) return;
     this.starting = true;
-    pictureGate.open(); // a run draws the city, however the page was opened
     uiStore.handle("startSolo", undefined);
     uiStore.handle("startOnline", undefined);
     this.titleTimer?.remove();

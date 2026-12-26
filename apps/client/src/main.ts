@@ -40,7 +40,6 @@ import { isRoomCode, type Result } from "@topdown/shared";
 import { RUN_SAVED_TEXT, SERVER_RESTARTING_TEXT, serverNotice } from "./net/serverNotice";
 import { seatStore, tvSeatStore } from "./net/seatStore";
 import { tvReloadStore } from "./net/tvReloadStore";
-import { pictureGate } from "./net/pictureGate";
 import { TV_RETRY_MS, TV_TEXT, openTvRoom, tvErrorNote, tvLostNote, tvOnlineUi } from "./net/tvPage";
 import type { TvRoomCard } from "./ui/uiState";
 import { controllerRun, controllerUi } from "./controller/controllerRun";
@@ -79,8 +78,6 @@ const [width, height] = deviceSize();
 // Story 9.23 (item 1): sprites pick their texture unit by rounding, not an exact float test (before any shader compiles)
 installRoundedTexSelect(Phaser.Renderer?.WebGL?.ProgramManager?.prototype as Parameters<typeof installRoundedTexSelect>[0]);
 
-// Story 16.8: a join link asks its room first: a TV's controller needs no city
-if (parseJoinPath(location.pathname, import.meta.env.BASE_URL) !== null) pictureGate.hold();
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",

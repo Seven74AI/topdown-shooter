@@ -185,7 +185,7 @@ try {
     notes.waveNow = w.waves.number;
   }
   if (parts.has("normal")) {
-    // a phone game: its phones do fetch the city's pictures, the one with the join link once it is in (AC 10, 11)
+    // a phone game: its phones fetch the city's pictures, the one with the join link before it is in (AC 11, review M1)
     const host = await l.open("Host", "/", { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
     await host.waitForSelector("#start-name", { timeout: 60_000 });
     await host.fill("#start-name", "Host");

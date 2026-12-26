@@ -27,7 +27,6 @@ import { rewardsStore } from "./rewardsStore";
 import { clientLog, runContext } from "../debug/clientLog";
 import { deviceLook } from "./deviceLook";
 import { JOIN_ERROR_TEXT } from "./joinErrors";
-import { pictureGate } from "./pictureGate";
 
 /**
  * Story 7.2 (D4, re-review 2 N-RR2-2): how long a Leave mid-run keeps the socket open for its `run.rewards`. A bank
@@ -352,7 +351,6 @@ class LobbyStore {
     room.onMessage(S2C.RUN_JOINED, (m: RunJoined) => {
       if (this.room !== room) return;
       this.joined = m;
-      if (m.controller !== true) pictureGate.open(); // Story 16.8
       saveSeat();
       schedule();
     });

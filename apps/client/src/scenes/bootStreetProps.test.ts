@@ -17,7 +17,6 @@ vi.mock("../render/city/streetProps.webp?url", () => ({ default: "/streetProps.w
 vi.mock("../render/city/cityMaterials.webp?url", () => ({ default: "/cityMaterials.webp" }));
 
 import { BootScene } from "./BootScene";
-import { pictureGate } from "../net/pictureGate";
 import { uiStore, type UiScreen } from "../ui/uiState";
 import { STREET_PROPS_KEY, STREET_PROPS_SETTLE_MS, resetStreetPropsForTests, streetPropsState, takeStreetProps } from "../render/city/streetPropsAtlas";
 import { setFxCatalogueForTests } from "../render/fx/fxAtlases";
@@ -141,25 +140,6 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
     expect(f.started).toEqual([["Game", { mode: "online", session }]]); // no wait: Game's own handlers take over, as on master
     expect(streetPropsState()).toBe("loading");
     expect(takeStreetProps(f.boot)).toBeNull(); // this run draws from code
-  });
-
-  it("Story 16.8 (AC 10): on a join link no picture is asked for until the room is a normal one; a run that starts lets them go too", () => {
-    pictureGate.hold();
-    const f = makeBoot(textures);
-    f.boot.create();
-    fireTitle(f);
-    expect([f.queued, streetPropsState(), cityMaterialsState()]).toEqual([[], "idle", "idle"]);
-    pictureGate.open(); // `run.joined` without `controller`
-    expect(f.queued).toContain(STREET_PROPS_KEY);
-    resetStreetPropsForTests();
-    pictureGate.hold();
-    const g = makeBoot(textures);
-    g.boot.create();
-    fireTitle(g);
-    expect(g.queued).toEqual([]);
-    uiStore.request("startSolo");
-    expect(g.queued).toContain(STREET_PROPS_KEY);
-    expect(g.started).toHaveLength(1);
   });
 
   it("8.1 resume during the title starts once: the title's delayed step is cancelled and does nothing if it fires", () => {
