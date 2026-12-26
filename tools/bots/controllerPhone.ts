@@ -5,6 +5,7 @@ import { ControllerGame, type ControllerScreenState } from "../../apps/client/sr
 import { ControllerHost } from "../../apps/client/src/controller/ControllerHost";
 import { buttonRect, type ControllerButton } from "../../apps/client/src/controller/controllerLayout";
 import { NetSession, type NetRoomLike } from "../../apps/client/src/net/session";
+import type { Player } from "../../apps/server/src/test/saveKit";
 import { autoReconnect, cut, phone, reportTick, startTv, tvLobby, worldOf, type TvRoom } from "../../apps/server/src/test/screenKit";
 
 const W = 844;
@@ -102,8 +103,8 @@ export class Phone {
 }
 
 /** A TV that reports its ticks, and four phones in the first build phase. `games`: how many run here. */
-export async function startPhones(colyseus: ColyseusTestServer, games = 4): Promise<{ t: TvRoom; w: World; phones: Phone[] }> {
-  const t = await tvLobby(colyseus, ["Ana", "Bo", "Cy", "Di"].map(phone));
+export async function startPhones(colyseus: ColyseusTestServer, games = 4, players: Player[] = ["Ana", "Bo", "Cy", "Di"].map(phone)): Promise<{ t: TvRoom; w: World; phones: Phone[] }> {
+  const t = await tvLobby(colyseus, players);
   for (const i of t.inbox) await vi.waitFor(() => expect(i.joined).toHaveLength(1));
   await startTv(t);
   const w = worldOf(t.room);
