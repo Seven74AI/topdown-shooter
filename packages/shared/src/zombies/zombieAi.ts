@@ -8,10 +8,10 @@ import { damagePlayerBy } from "../combat/damage";
 import { slowPlayer } from "../player/slow";
 import type { ShieldStats, ZombieTypeStats } from "../config/balanceSchema";
 import { zombieTypeOf } from "./zombiePool";
-import { PUSH_ESCAPED, PUSH_STUCK, distanceToBox, hasObstacles, pushOutOfBuildings, pushed, segmentHitsBuildings } from "../buildings/collision";
+import { PUSH_ESCAPED, PUSH_STUCK, bodyFitsAlong, distanceToBox, hasObstacles, pushOutOfBuildings, pushed, segmentHitsBuildings } from "../buildings/collision";
 import { buildingById, damageBuilding, type Building } from "../buildings/buildings";
 import { FLOW_CELL_M, ZOMBIE_POOL_CAPACITY } from "../config/constants";
-import { LURE_READY, flowCellAt, flowCellCenterX, flowCellCenterY, flowNearestReachedCell, flowNextCell, flowSharedMaxAgeTicks, flowStepBuilding, inFlankCone, isWideType, wideGapRing, type FlowField, type NavGrid, type ZombieProgress } from "./flowField";
+import { FLOW_UNREACHED, LURE_READY, flowCellAt, flowCellCenterX, flowCellCenterY, flowNearestReachedCell, flowNextCell, flowSharedMaxAgeTicks, flowStepBuilding, inFlankCone, isWideType, wideGapRing, type FlowField, type NavGrid, type ZombieProgress } from "./flowField";
 import { ZOMBIE_STATE, ZOMBIE_TYPES, isFleeingState, isFrozenState, isGrabState, isGrabberBusyState, isLyingState, isRushState, isWindupState } from "./zombieTypes";
 import { knockPlayer } from "../player/knockback";
 import { meleeLineClear, segmentBoxEntryT } from "../combat/cover";
@@ -45,6 +45,8 @@ const CONTACT_EPS_M = 0.02;
 const START_CLEAR_EPS_M = 1e-3;
 /** Story 14.4: a body that moved less than this in a tick stands still. */
 const STILL_EPS_M = 1e-3;
+/** A wide body resting against a wall may walk along it (Float32 rounding against the face). */
+const WALK_EPS_M = 0.01;
 /** Extra query distance for the overlap pass: zombies moved ≤ ~0.1 m since the grid was built. */
 const OVERLAP_QUERY_MARGIN_M = 0.25;
 /** Overlap-resolution passes per tick (more = firmer crowd, more cost). */
@@ -63,9 +65,15 @@ const swellDone = new Int32Array(ZOMBIE_POOL_CAPACITY);
 /**
  * `steerByField` result (synchronous, one record). Story 6.13: `fieldEnd` — on a wide grid, the field
  * gave no next cell (the body stands at the field's end or in a grown wall cell with no reached cell
- * leading on); read only by `wideStall`.
+ * leading on); read only by `wideStall`. `offGrid`: a wide body stands in a grown wall cell; `atEnd`: its own way ends
+ * where it stands, so it has nowhere to back out to; both read only by `wideWedge`.
  */
-const steer = { x: 0, y: 0, fieldEnd: false };
+const steer = { x: 0, y: 0, fieldEnd: false, offGrid: false, atEnd: false };
+/** Wide bodies backing out of a gap this tick (`wideWedge`), listed before pass 1. */
+const backers = new Int32Array(ZOMBIE_POOL_CAPACITY);
+let backerCount = 0;
+/** 1: it backs out this tick (`collectBackers`), the same for every pass. */
+const backing = new Uint8Array(ZOMBIE_POOL_CAPACITY);
 /**
  * Story 6.10 (S3, DD2): what a zombie chases — a standing player or the survivor NPC (not a player:
  * it joins only this list, the chase seeding and the Spitters' list). Both have x, y, radiusM, status.
@@ -232,22 +240,33 @@ export const wideStallStats = { fired: 0 };
  * and the zombie steers at the nearest point of its box (straight at the face: never along it into
  * the gap between two buildings). False when there is no field there yet (then it walks straight).
  */
-function steerByField(world: World, field: FlowField, nav: NavGrid, x: number, y: number, id: number): boolean {
+function steerByField(world: World, field: FlowField, nav: NavGrid, x: number, y: number, id: number, narrow: FlowField | null = null): boolean {
   steer.fieldEnd = false;
+  steer.offGrid = false;
+  steer.atEnd = false;
   if (field.sourceTick < 0) return false;
   let here = flowCellAt(nav, x, y);
   if (nav.inflateM > 0) {
     // Story 5.7: a wide body standing in a grown wall cell (no field there) steers from the best
     // reached cell next to it.
-    const near = flowNearestReachedCell(field, nav, here, world.balance.zombies.pathing.wideSteerRings); // review L4
+    const rings = world.balance.zombies.pathing.wideSteerRings;
+    let near = flowNearestReachedCell(field, nav, here, rings); // review L4
+    if (near !== here) {
+      if (near >= 0 && isWedged(world, id) && !wideCanWalkTo(world, nav, id, x, y, near)) near = nearestWalkableCell(world, field, nav, id, x, y, here, rings);
+      steer.offGrid = true;
+    }
     if (near < 0) {
+      // No cell of its grid it can walk to (a lane as wide as itself): once wedged, the way of the narrow bodies, which it fits so far.
+      const led = narrow !== null && isWedged(world, id) && steerByField(world, narrow, world.pathing.nav, x, y, id);
+      steer.offGrid = true;
       steer.fieldEnd = true; // Story 6.13
-      return false;
+      return led;
     }
     if (near !== here) {
       const next = flowNextCell(field, nav, near);
       steer.fieldEnd = next < 0; // Story 6.13: steered back onto the field's end (the M1 shuttle)
-      const to = next >= 0 && flowStepBuilding(nav, near, next) === 0 ? next : near;
+      steer.atEnd = next < 0;
+      const to = next >= 0 && flowStepBuilding(nav, near, next) === 0 && (!isWedged(world, id) || wideCanWalkTo(world, nav, id, x, y, next)) ? next : near;
       steer.x = flowCellCenterX(nav, to);
       steer.y = flowCellCenterY(nav, to);
       return true;
@@ -256,6 +275,7 @@ function steerByField(world: World, field: FlowField, nav: NavGrid, x: number, y
   }
   const first = flowNextCell(field, nav, here);
   if (first < 0) {
+    steer.atEnd = true;
     steer.fieldEnd = nav.inflateM > 0; // Story 6.13: at the wide field's end (a seed cell) with the line still blocked
     return false;
   }
@@ -281,6 +301,179 @@ function steerByField(world: World, field: FlowField, nav: NavGrid, x: number, y
   steer.x = flowCellCenterX(nav, last);
   steer.y = flowCellCenterY(nav, last);
   return true;
+}
+
+/** A wide body at (x, y) can walk straight to the centre of `cell`: never a cell on the other side of a gap it doesn't fit through. */
+function wideCanWalkTo(world: World, nav: NavGrid, id: number, x: number, y: number, cell: number): boolean {
+  return bodyFitsAlong(world, x, y, flowCellCenterX(nav, cell), flowCellCenterY(nav, cell), (typeRadius[world.zombies.type[id] as number] ?? 0) - WALK_EPS_M);
+}
+
+/** `flowNearestReachedCell` among the cells it can walk straight to (-1: none). Only asked when the first pick is not one. */
+function nearestWalkableCell(world: World, f: FlowField, nav: NavGrid, id: number, x: number, y: number, cell: number, rings: number): number {
+  const { cols, rows } = nav;
+  const cx = cell % cols;
+  const cy = (cell - cx) / cols;
+  for (let r = 1; r <= rings; r++) {
+    let best = -1;
+    let bestCost = FLOW_UNREACHED;
+    for (let ny = Math.max(0, cy - r); ny <= Math.min(rows - 1, cy + r); ny++) {
+      for (let nx = Math.max(0, cx - r); nx <= Math.min(cols - 1, cx + r); nx++) {
+        const c = ny * cols + nx;
+        const v = f.front[c] as number;
+        if (v < bestCost && wideCanWalkTo(world, nav, id, x, y, c)) {
+          bestCost = v;
+          best = c;
+        }
+      }
+    }
+    if (best >= 0) return best;
+  }
+  return -1;
+}
+
+/** Times a wide body was found wedged, and started to back out (tests and logs; not read by the sim). */
+export const wideWedgeStats = { wedged: 0, backs: 0 };
+
+const FREE = 0;
+const QUEUED = 1;
+const HELD = 2;
+/**
+ * Who keeps a wide body at (x, y) from going along (dx, dy). QUEUED: another wide one stands before it, on the same way: it waits
+ * for its turn, the first one is the wedged one. HELD: narrow bodies crowd it, whose way may lead through the gap it plugs.
+ */
+function wideHeldBy(world: World, id: number, x: number, y: number, dx: number, dy: number): number {
+  const pool = world.zombies;
+  const rz = typeRadius[pool.type[id] as number] ?? 0;
+  const near = Math.max(world.balance.zombies.crowd.separationRadiusM, rz * 2 + CONTACT_EPS_M);
+  const count = queryRadius(world.zombieGrid, pool.x, pool.y, x, y, near, neighbours);
+  let by = FREE;
+  for (let k = 0; k < count; k++) {
+    const j = neighbours[k] as number;
+    if (j === id) continue;
+    if (!isWideType(world, pool.type[j] as number)) by = HELD;
+    else if (((pool.x[j] as number) - x) * dx + ((pool.y[j] as number) - y) * dy > 0) return QUEUED;
+  }
+  return by;
+}
+
+/** The narrow bodies' way from (x, y) goes against (dx, dy): they lead a wide one there into a gap it wants out of. */
+function waysPart(world: World, x: number, y: number, dx: number, dy: number): boolean {
+  const nav = world.pathing.nav;
+  const f = world.pathing.chase;
+  if (f.sourceTick < 0) return false;
+  const next = flowNextCell(f, nav, flowCellAt(nav, x, y));
+  return next >= 0 && (flowCellCenterX(nav, next) - x) * dx + (flowCellCenterY(nav, next) - y) * dy < 0;
+}
+
+/**
+ * A wide body that stands still for `wideWedgeS` off its grid is wedged: it plugs a gap, and the others, whose way leads through it,
+ * push it back in for ever, or it presses towards a cell it can't get to. From then on, until it is on its grid again, it heads only for
+ * cells it can walk to, and held in by narrow bodies, it first backs out: for `wideBackS` the crowd can't move it and those near
+ * step away (`giveWay`). On its grid (they hold it at the gap's edge) only after `wideStuckS`
+ * and where their way goes against its own: in any crowd it is held for a moment. `wideBackTries` times
+ * within `wideGiveWayM`, then never again there: it does as without this rule, so it can't keep a crowd off for good.
+ * Not where its own way ends (the mouth of a lane the player stands in), while it waits behind another wide body, hits a building or has just hit someone. True: its record is kept.
+ */
+function wideWedge(world: World, id: number, x: number, y: number, dx: number, dy: number): boolean {
+  const pr = world.pathing.progress;
+  if (id >= pr.wedgeTicks.length || targetBuilding[id] !== 0 || pr.stuck[id] !== 0 || (world.zombies.attackCooldownTicks[id] as number) > 0) return false;
+  const gen = world.zombies.generation[id] as number;
+  const pa = world.balance.zombies.pathing;
+  if (pr.wedgeGen[id] !== gen) {
+    pr.wedgeGen[id] = gen;
+    pr.wedgeTicks[id] = 0;
+    pr.backTicks[id] = 0;
+    pr.wedged[id] = 0;
+    pr.backs[id] = 0;
+  }
+  if ((pr.backTicks[id] as number) > 0) {
+    pr.backTicks[id] = (pr.backTicks[id] as number) - 1; // to its end, also on its grid again: a step out, and they would push it back in
+    return true;
+  }
+  if (!steer.offGrid) pr.wedged[id] = 0;
+  const mx = x - (pr.wedgeX[id] as number);
+  const my = y - (pr.wedgeY[id] as number);
+  if (pr.wedgeTicks[id] === 0 || mx * mx + my * my >= pa.wideStuckProgressM * pa.wideStuckProgressM) {
+    pr.wedgeX[id] = x;
+    pr.wedgeY[id] = y;
+    pr.wedgeTicks[id] = 1;
+    return true;
+  }
+  if ((pr.wedgeTicks[id] as number) < ticksFor(steer.offGrid ? pa.wideWedgeS : pa.wideStuckS)) {
+    pr.wedgeTicks[id] = (pr.wedgeTicks[id] as number) + 1;
+    return true;
+  }
+  pr.wedgeTicks[id] = 0;
+  const by = wideHeldBy(world, id, x, y, dx, dy);
+  if (by === QUEUED || (by === HELD && steer.atEnd) || (!steer.offGrid && (by !== HELD || !waysPart(world, x, y, dx, dy)))) return true;
+  if (by === HELD) {
+    const bx = x - (pr.backX[id] as number);
+    const by0 = y - (pr.backY[id] as number);
+    if (pr.backs[id] === 0 || bx * bx + by0 * by0 > pa.wideGiveWayM * pa.wideGiveWayM) {
+      pr.backs[id] = 0;
+      pr.backX[id] = x;
+      pr.backY[id] = y;
+    }
+    if ((pr.backs[id] as number) >= pa.wideBackTries) {
+      pr.wedged[id] = 0;
+      return true;
+    }
+    pr.backs[id] = (pr.backs[id] as number) + 1;
+    pr.backTicks[id] = ticksFor(pa.wideBackS);
+    wideWedgeStats.backs++;
+  }
+  pr.wedged[id] = 1;
+  wideWedgeStats.wedged++;
+  return true;
+}
+
+/** Its record but for the count of its back-outs, which only another place or another body clears. */
+function wideWedgeClear(world: World, id: number): void {
+  const pr = world.pathing.progress;
+  if (id >= pr.wedgeTicks.length || (pr.wedgeTicks[id] === 0 && pr.backTicks[id] === 0 && pr.wedged[id] === 0)) return;
+  pr.wedgeTicks[id] = 0;
+  pr.backTicks[id] = 0;
+  pr.wedged[id] = 0;
+}
+
+const isWedged = (world: World, id: number): boolean => world.pathing.progress.wedged[id] === 1 && world.pathing.progress.wedgeGen[id] === world.zombies.generation[id];
+
+const isBackingOut = (world: World, id: number): boolean => (world.pathing.progress.backTicks[id] as number) > 0 && world.pathing.progress.wedgeGen[id] === world.zombies.generation[id];
+
+/** Lists who backs out, from the last tick's records, so pass 1 doesn't depend on its order. */
+function collectBackers(world: World): void {
+  for (let k = 0; k < backerCount; k++) backing[backers[k] as number] = 0;
+  backerCount = 0;
+  if (!world.pathing.wideActive) return;
+  const pool = world.zombies;
+  for (let i = 0; i < pool.aliveCount; i++) {
+    const id = pool.aliveIds[i] as number;
+    if (!isBackingOut(world, id)) continue;
+    backers[backerCount++] = id;
+    backing[id] = 1;
+  }
+}
+
+const touches = (x: number, y: number, r: number, t: { readonly x: number; readonly y: number; readonly radiusM: number }): boolean => Math.hypot(t.x - x, t.y - y) <= r + t.radiusM + CONTACT_EPS_M;
+
+/** `giveWay`'s result: the direction away from the nearest body backing out. */
+const away = { x: 0, y: 0 };
+function giveWay(world: World, x: number, y: number): boolean {
+  const pool = world.zombies;
+  let best = world.balance.zombies.pathing.wideGiveWayM;
+  let found = false;
+  for (let k = 0; k < backerCount; k++) {
+    const b = backers[k] as number;
+    const dx = x - (pool.x[b] as number);
+    const dy = y - (pool.y[b] as number);
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d >= best || d < COINCIDENT_M || segmentHitsBuildings(world, pool.x[b] as number, pool.y[b] as number, x, y, 0)) continue; // no wall between them
+    best = d;
+    away.x = dx / d;
+    away.y = dy / d;
+    found = true;
+  }
+  return found;
 }
 
 /**
@@ -322,6 +515,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
   updateGrabbers(world); // Story 15.7: here too, before anyone moves
   updateChained(world); // Story 15.8: and where the two on the line go
   const boostMps = world.balance.zombies.types.runner?.speedMps ?? 0;
+  collectBackers(world);
 
   // Pass 1: desired velocity + separation, from positions at the start of the tick.
   for (let i = 0; i < n; i++) {
@@ -363,6 +557,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
       pool.vx[id] = 0;
       pool.vy[id] = 0;
       if (stats.shield) turnToTarget(world, id, x, y, stats.shield, dtS);
+      wideWedgeClear(world, id); // it attacks or swells: nobody waits for it
       continue;
     }
     // Story 6.8 (F6): a stampede Runner runs its lane (no target, no field, no flanking).
@@ -384,6 +579,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
       pool.vx[id] = 0;
       pool.vy[id] = 0;
       if (stats.shield) turnToTarget(world, id, x, y, stats.shield, dtS); // Story 14.4: caught by the leg, it still turns
+      wideWedgeClear(world, id); // caught while it backs out: nobody waits for it
       continue;
     }
     if (stampede) {
@@ -404,6 +600,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
     const goal = lureWalk ? null : pairGoal(world, id); // Story 15.8: one of two on a line
     const target = holds || stampede || lureWalk || flees ? null : goal ? goal : stats.steal || stats.grab ? nearestPlayer(x, y) : nearestAlivePlayer(x, y);
     const standOff = stats.steal ? stats.steal.standOffM : 0;
+    let wedgeCounted = false; // `wideWedge` ran this tick (else its record is cleared below)
     let wideCounted = false; // Story 6.13: `wideStall` ran this tick (else its record is cleared below)
     if (target) {
       let dx = target.x - x;
@@ -435,7 +632,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
         if (!steered && blocked) {
           const pa = world.pathing;
           if (isWideType(world, pool.type[id] as number)) {
-            steered = steerByField(world, pa.wideChase, pa.wide, x, y, id);
+            steered = steerByField(world, pa.wideChase, pa.wide, x, y, id, pa.chase);
+            wedgeCounted = wideWedge(world, id, x, y, (steered ? steer.x : target.x) - x, (steered ? steer.y : target.y) - y);
             // Story 6.13 (6.8 review M1): stuck at the wide field's end → go for the barricade.
             if (wideStall(world, id, x, y, stats.radiusM, target, steer.fieldEnd)) steered = true;
             wideCounted = true;
@@ -468,6 +666,17 @@ export const updateZombies: SystemFn = (world, dtS) => {
       if (stats.shield) turnShield(world, id, dx, dy, stats.shield, dtS); // Story 14.4: toward its way (or the player it touches)
     }
     if (!wideCounted) wideStallClear(world, id); // Story 6.13: no-op unless a record is running
+    if (!wedgeCounted) wideWedgeClear(world, id);
+    const backs = backing[id] === 1;
+    // Who has something of its own to do stays at it: at a player or a building, lured, a Looter, a Stalker's reach, the Chained, a rush.
+    if (
+      backerCount > 0 && !backs && !stampede && !holds && !flees && !lureWalk && !runsOn && !goal && !stats.steal && !isRushState(pool.state[id] as number) &&
+      targetBuilding[id] === 0 && (pool.attackCooldownTicks[id] as number) === 0 && !isWideType(world, pool.type[id] as number) &&
+      !(target && touches(x, y, stats.radiusM, target)) && giveWay(world, x, y)
+    ) {
+      vx = away.x * speedMps;
+      vy = away.y * speedMps;
+    }
 
     const r = crowd.separationRadiusM;
     const count = queryRadius(world.zombieGrid, pool.x, pool.y, x, y, r, neighbours);
@@ -490,8 +699,10 @@ export const updateZombies: SystemFn = (world, dtS) => {
         py += (oy / d) * w;
       }
     }
-    vx += px * crowd.separationStrength;
-    vy += py * crowd.separationStrength;
+    if (!backs) { // the crowd doesn't push it back into the gap
+      vx += px * crowd.separationStrength;
+      vy += py * crowd.separationStrength;
+    }
 
     const maxSpeed = speedMps * crowd.maxSpeedFactor;
     const speed = Math.sqrt(vx * vx + vy * vy);
@@ -985,9 +1196,9 @@ function resolveOverlaps(world: World): void {
       // Story 5.8 (FR-A): a swelling Bloater is not pushed by the crowd: the other body moves it all.
       // Story 5.14 (AC 3): nor is a zombie held in a bear trap (two pinned bodies: neither moves).
       // Story 15.2: nor a Sleeper getting up. Story 15.4: nor a frozen Stalker.
-      const fi = pool.state[id] === ZOMBIE_STATE.SWELL || pool.state[id] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[id] as number) || (pool.holdTicks[id] as number) > 0 || isGrabState(pool.state[id] as number); // Story 15.7
-      const fj = pool.state[j] === ZOMBIE_STATE.SWELL || pool.state[j] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[j] as number) || (pool.holdTicks[j] as number) > 0 || isGrabState(pool.state[j] as number);
-      if (fi && fj) {
+      const fi = pool.state[id] === ZOMBIE_STATE.SWELL || pool.state[id] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[id] as number) || (pool.holdTicks[id] as number) > 0 || isGrabState(pool.state[id] as number) || backing[id] === 1; // Story 15.7
+      const fj = pool.state[j] === ZOMBIE_STATE.SWELL || pool.state[j] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[j] as number) || (pool.holdTicks[j] as number) > 0 || isGrabState(pool.state[j] as number) || backing[j] === 1;
+      if (fi && fj && !(backing[id] === 1 && backing[j] === 1)) { // two that back out push each other as ever
         hi = 0;
         hj = 0;
       } else if (fi !== fj) {

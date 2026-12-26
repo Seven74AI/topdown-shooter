@@ -204,6 +204,20 @@ export interface ZombieProgress {
   readonly flankTicks: Uint16Array;
   readonly flankLastD: Float32Array;
   readonly flankGen: Int16Array;
+  /**
+   * Wide bodies wedged in a gap they don't fit through (`zombieAi.ts › wideWedge`): ticks one stood still off its grid, where, the
+   * ticks it still backs out (0: it doesn't), 1 from then until it is on its grid again, and the generation they belong to.
+   */
+  readonly wedgeTicks: Uint16Array;
+  readonly wedgeX: Float32Array;
+  readonly wedgeY: Float32Array;
+  readonly backTicks: Uint16Array;
+  readonly wedged: Uint8Array;
+  readonly wedgeGen: Int16Array;
+  /** Its back-outs so far near (backX, backY), at most `wideBackTries`. */
+  readonly backs: Uint8Array;
+  readonly backX: Float32Array;
+  readonly backY: Float32Array;
 }
 
 export interface PathingState {
@@ -350,6 +364,15 @@ function createProgress(capacity: number): ZombieProgress {
     flankTicks: new Uint16Array(capacity),
     flankLastD: new Float32Array(capacity),
     flankGen: new Int16Array(capacity).fill(-1),
+    wedgeTicks: new Uint16Array(capacity),
+    wedgeX: new Float32Array(capacity),
+    wedgeY: new Float32Array(capacity),
+    backTicks: new Uint16Array(capacity),
+    wedged: new Uint8Array(capacity),
+    wedgeGen: new Int16Array(capacity).fill(-1),
+    backs: new Uint8Array(capacity),
+    backX: new Float32Array(capacity),
+    backY: new Float32Array(capacity),
   };
 }
 
@@ -1310,7 +1333,7 @@ export function snapshotPathing(p: PathingState) {
   return {
     navVersion: p.nav.version,
     navHash: hashInts(p.nav.buildingAt) ^ hashInts(p.nav.enterCost) ^ hashInts(p.nav.pinchE) ^ hashInts(p.nav.pinchS) ^ hashBytes(p.nav.closedE) ^ hashBytes(p.nav.closedS),
-    progressHash: hashInts(new Int32Array(pr.anchorX.buffer)) ^ hashInts(new Int32Array(pr.anchorY.buffer)) ^ hashBytes(pr.ticks) ^ hashBytes(pr.stuck) ^ hashBytes(pr.gen) ^ hashInts(pr.stuckBuilding) ^ hashBytes(pr.stuckOpen) ^ hashInts(pr.stuckSkip) ^ hashInts(new Int32Array(pr.stuckDist.buffer)), // Story 6.13: the wide-body stall net
+    progressHash: hashInts(new Int32Array(pr.anchorX.buffer)) ^ hashInts(new Int32Array(pr.anchorY.buffer)) ^ hashBytes(pr.ticks) ^ hashBytes(pr.stuck) ^ hashBytes(pr.gen) ^ hashInts(pr.stuckBuilding) ^ hashBytes(pr.stuckOpen) ^ hashInts(pr.stuckSkip) ^ hashInts(new Int32Array(pr.stuckDist.buffer)) ^ hashInts(new Int32Array(pr.wedgeX.buffer)) ^ hashInts(new Int32Array(pr.wedgeY.buffer)) ^ hashU16(pr.wedgeTicks) ^ hashU16(pr.backTicks) ^ hashBytes(pr.wedged) ^ hashInts(Int32Array.from(pr.wedgeGen)) ^ hashBytes(pr.backs) ^ hashInts(new Int32Array(pr.backX.buffer)) ^ hashInts(new Int32Array(pr.backY.buffer)), // Story 6.13: the wide-body stall net
     // 3.8 review H1: the flank timers
     flankHash: hashInts(new Int32Array(pr.flankLastD.buffer)) ^ hashInts(Int32Array.from(pr.flankTicks)) ^ hashInts(Int32Array.from(pr.flankGen)),
     chase: snapshotField(p.chase),
