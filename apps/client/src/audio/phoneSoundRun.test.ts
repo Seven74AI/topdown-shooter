@@ -1,17 +1,22 @@
-import { DOWNTOWN_MAP, addPlayer, createWorld, loadBalance, weaponIds, type SimEvent } from "@topdown/shared";
+import { DOWNTOWN_MAP, ZOMBIE_STATE, addPlayer, consumableIds, createWorld, ensureBodies, loadBalance, setBody, spawnZombie, weaponIds, type SimEvent } from "@topdown/shared";
 import { describe, expect, it, vi } from "vitest";
 import { fakeScene, type FakeObject } from "../render/darkness/fakeScene.testkit";
 import type { ZombieView } from "../render/ZombieView";
 
-vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, Math: { Vector2: class { constructor(public x: number, public y: number) {} } } }));
+vi.mock("../render/city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("../render/city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
+vi.mock("../render/city/charactersAtlas", async (orig) => ({ ...(await orig<typeof import("../render/city/charactersAtlas")>()), ensureCharacterSheets: () => {} }));
+vi.mock("../debug/urlOptions", () => ({ urlOptions: () => ({ lowFx: false }) }));
+vi.mock("phaser", () => ({ TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 }, BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, Math: { Vector2: class { constructor(public x: number, public y: number) {} } } }));
 vi.mock("../render/fx/fxQuality", () => ({ fxLow: () => false, halfCap: (c: number) => c }));
 
 /**
  * Story 16.6 (AC 11): a phone game's sounds are the same numbers as before the TV's ears. A made-up 60 s run (a survivor on the
- * move, three teammates, every sound event of `FxView`) through the real code on a fake Web Audio that writes down every number.
+ * move, three teammates, zombies) through the real code on a fake Web Audio that writes down every number. In it: the sound events
+ * of `FxView` that this story touched or that sit beside them, `ZombieView`, `BodiesView`, `StalkerSounds`, `DustView`, Epic 14's
+ * events, the car alarm and the placed loops. Not in it: what `GameScene` itself calls (it can't run here; the story file lists it).
  * The digest below was recorded by this same file on master 6477176, before the story's code.
  */
-const RECORDED = { numbers: 8202, digest: "49d9db68" };
+const RECORDED = { numbers: 18830, digest: "2da5fca3" };
 
 /** FNV-1a over every line. */
 function digest(lines: readonly string[]): string {
@@ -76,6 +81,30 @@ describe("Story 16.6 AC 11: a phone's run sounds as it did", () => {
     fx.world = w;
     const ids = ["p0", "p1", "p2", "p3"];
     ids.forEach((id, i) => addPlayer(w, id, 20 + i, 16));
+    const { ZombieView: RealZombies } = await import("../render/ZombieView");
+    const { BodiesView } = await import("../render/BodiesView");
+    const { StalkerSounds } = await import("../render/StalkerSounds");
+    const { DustView } = await import("../render/city/DustView");
+    const { epic14EventSound, sleeperRattleSound } = await import("./epic14Sounds");
+    const cues: Record<string, number> = {};
+    const { CHASE, WINDUP, FROZEN, LYING } = ZOMBIE_STATE;
+    w.run.phase = "wave";
+    ensureBodies(w);
+    w.decay.stage = 4;
+    w.obstacles.walls.push({ minX: 20, minY: 12, maxX: 30, maxY: 20, name: "rubble_test" } as never);
+    w.obstacles.version++;
+    const zombies = new RealZombies(fs.scene, balance, w.zombies.capacity);
+    const bodies = new BodiesView(fs.scene, sleeperRattleSound);
+    const stalker = new StalkerSounds(balance);
+    const dust = new DustView(fs.scene, 20, 20, false);
+    const walking = ["stalker", "walker", "walker", "crawler", "runner", "spitter", "bloater", "brute", "grabber"].map((t, i) => spawnZombie(w, t as "walker", 10 + 3 * i, 16, true));
+    const sleeper = spawnZombie(w, "sleeper", w.bodies.x[0] as number, w.bodies.y[0] as number, true);
+    w.zombies.state[sleeper] = LYING;
+    setBody(w.bodies, 0, false);
+    const loops = [sfx.startTeammateLoop("chainsaw", 20, 16), sfx.startLooterLoop(25, 16), sfx.startLinemanLoop(15, 10), sfx.startGrabberLoop(30, 20)];
+    expect(loops.every((l) => l !== null)).toBe(true);
+    expect(sfx.startCarAlarmLoop(40, 10)).toBe(true);
+    const items = consumableIds(balance);
     const weapons = weaponIds(balance).filter((x) => !["flamethrower", "grenade_launcher"].includes(x));
     const buildings = Object.keys(balance.buildings.types ?? balance.buildings).filter((b) => b.includes("barricade") || b.includes("turret"));
     log.length = 0;
@@ -98,7 +127,12 @@ describe("Story 16.6 AC 11: a phone's run sounds as it did", () => {
           { type: "weapon.fired", playerId: id, weapon, x: p.x, y: p.y, dirX: 1, dirY: 0 },
           { type: "weapon.reload_started", playerId: id, weapon, reloadS: 1.4 },
           { type: "weapon.reloaded", playerId: id, weapon },
+          { type: "weapon.swap_started", playerId: id, weapon },
           { type: "weapon.swapped", playerId: id, weapon },
+          { type: "melee.swung", playerId: id, weapon: ["machete", "fire_axe", "chainsaw"][Math.floor(rnd() * 3)], x: p.x, y: p.y, dirX: 1, dirY: 0, arcDeg: 110, rangeM: 1.8 },
+          { type: "consumable.used", playerId: id, item: Math.floor(rnd() * items.length) },
+          { type: "molotov.ignited", ...at },
+          { type: "bear_trap.snapped", buildingId: 2, ...at },
           { type: "zombie.hit", zombieId: 0, ...at, dirX: 1, dirY: 0, damage: 1, weapon, sourceId: id },
           { type: "building.destroyed", ...at, ...cell, ownerId: id },
           { type: "building.sold", ...at, ...cell, ownerId: id },
@@ -106,13 +140,43 @@ describe("Story 16.6 AC 11: a phone's run sounds as it did", () => {
           { type: "building.upgraded", ...at, ...cell, playerId: id, level: 2 },
           { type: "turret.fired", ...at, ...cell, dirX: 1, dirY: 0 },
         ];
-        fx.handle(events[Math.floor(rnd() * events.length)] as unknown as SimEvent);
-        sfx.playSfxAt("zombie_screamer_scream", at.x, at.y);
+        const e = events[Math.floor(rnd() * events.length)] as unknown as SimEvent;
+        cues[e.type] = (cues[e.type] ?? 0) + 1;
+        fx.handle(e);
+        const other = [
+          { type: "screamer.screamed", zombieId: 1, ...at },
+          { type: "zombie.shot_blocked", zombieId: 1, ...at },
+          { type: "money.earned", playerId: id, amount: 50, reason: "bounty" },
+          { type: "turret.fired", ...at, newTarget: true },
+        ];
+        epic14EventSound(other[Math.floor(rnd() * 4)] as unknown as SimEvent, w, "p0", () => 0);
       }
+      sc.time = { now: 1000 + (f * 1000) / 30 };
+      walking.forEach((id, i) => {
+        const z = w.zombies;
+        z.prevX[id] = z.x[id] as number;
+        z.prevY[id] = z.y[id] as number;
+        z.x[id] = 24 + 18 * Math.sin(f / (70 + 20 * i) + i);
+        z.y[id] = 16 + 12 * Math.cos(f / (90 + 15 * i) + i);
+        z.state[id] = (f + 40 * i) % 200 < 60 ? (i === 0 ? FROZEN : WINDUP) : CHASE;
+      });
+      const counted = (name: string, run: () => void): void => {
+        const n = log.length;
+        run();
+        if (log.length > n) cues[name] = (cues[name] ?? 0) + 1;
+      };
+      counted("ZombieView", () => zombies.update(w, 1));
+      counted("BodiesView", () => bodies.update(w, 1 / 30, me.x, me.y, 0, 0, 48, 32));
+      counted("StalkerSounds", () => stalker.update(w, zombies, 1 / 30, me.x, me.y, true));
+      counted("DustView", () => dust.update(w, 0, 0, 0, 48, 32, 1 / 30));
+      counted("placed loops", () => loops.forEach((l, i) => l?.move(24 + 15 * Math.sin(f / 60 + i), 16)));
+      counted("car alarm", () => sfx.setCarAlarmAt(40, 10));
       fx.update(1000 / 30);
     }
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    // every part was heard
+    for (const name of ["melee.swung", "consumable.used", "molotov.ignited", "weapon.swap_started", "bear_trap.snapped", "ZombieView", "BodiesView", "StalkerSounds", "DustView", "placed loops", "car alarm"]) expect(cues[name] ?? 0, name).toBeGreaterThan(1);
     expect({ numbers: log.length, digest: digest(log) }).toEqual(RECORDED);
   });
 });

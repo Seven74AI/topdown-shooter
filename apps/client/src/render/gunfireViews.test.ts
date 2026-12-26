@@ -461,17 +461,18 @@ describe("Story 9.10a: teammates' gun sounds (designer S3 a)", () => {
         fx.handle({ type: "weapon.reloaded", playerId: id, weapon: "pistol" });
         fx.handle({ type: "weapon.swapped", playerId: id, weapon: "chainsaw" } as SimEvent);
         fx.handle({ type: "building.repaired", playerId: id, x: 11, y: 10 } as SimEvent);
+        fx.handle({ type: "building.upgraded", buildingId: 1, playerId: id, cost: 5, toType: "metal_barricade", x: 11, y: 10 });
         fx.handle({ type: "building.sold", ownerId: id, x: 11, y: 10, buildingType: "wood_barricade", gx: 20, gy: 20, rot: 0 } as unknown as SimEvent);
       }
     };
     const count = (n: string): number => sfx.played.filter((p) => p === n).length;
     sfx.played.length = 0;
     all();
-    for (const n of ["weapon_reload_start", "weapon_reloaded", "weapon_chainsaw_start", "building_repaired", "building_sold"]) expect(count(n), `phone: ${n}`).toBe(0);
+    for (const n of ["weapon_reload_start", "weapon_reloaded", "weapon_chainsaw_start", "building_repaired", "building_upgraded", "building_sold"]) expect(count(n), `phone: ${n}`).toBe(0);
     setTvSound(true);
     all();
     setTvSound(false);
-    for (const n of ["weapon_reload_start", "weapon_reloaded", "weapon_chainsaw_start", "building_repaired", "building_sold"]) expect(count(n), `TV: ${n}`).toBe(3);
+    for (const n of ["weapon_reload_start", "weapon_reloaded", "weapon_chainsaw_start", "building_repaired", "building_upgraded", "building_sold"]) expect(count(n), `TV: ${n}`).toBe(3);
   });
   it("nothing for a teammate not on the drawn world (held: dropped / quiet, 8.1; or gone)", () => {
     const { fx } = fxView(["fx_gunfire"]);
