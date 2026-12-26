@@ -10,7 +10,7 @@ const POLL_MS = 250;
 /** "Bo is back" stays this long (ms). */
 const BACK_TOAST_MS = 3000;
 
-const NONE: ConnectionView = { screen: "none", line: "", resumeIn: 0, chips: [] };
+const NONE: ConnectionView = { screen: "none", line: "", resumeIn: 0, leave: false, chips: [] };
 
 /**
  * Story 8.1 (decisions 8.1 D2, D4; AC 1, 4, 9, 10): the reconnecting panel (the picture behind is
@@ -74,9 +74,11 @@ export function ConnectionOverlay() {
       {panel && (
         <div class="link-panel" role="alertdialog" aria-labelledby="link-panel-text">
           <p id="link-panel-text">{view.line}</p>
-          <button type="button" class="btn link-leave" style={{ width: `${LEAVE_W}px`, height: `${LEAVE_H}px`, right: `calc(env(safe-area-inset-right, 0px) + ${LEAVE_MARGIN}px)`, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${LEAVE_MARGIN}px)` }} onClick={leave}>
-            {CONNECTION_TEXT.leave}
-          </button>
+          {view.leave && (
+            <button type="button" class="btn link-leave" style={{ width: `${LEAVE_W}px`, height: `${LEAVE_H}px`, right: `calc(env(safe-area-inset-right, 0px) + ${LEAVE_MARGIN}px)`, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${LEAVE_MARGIN}px)` }} onClick={leave}>
+              {CONNECTION_TEXT.leave}
+            </button>
+          )}
         </div>
       )}
       {view.screen === "paused" && (
@@ -90,7 +92,7 @@ export function ConnectionOverlay() {
 }
 
 function sameView(a: ConnectionView, b: ConnectionView): boolean {
-  if (a.screen !== b.screen || a.line !== b.line || a.resumeIn !== b.resumeIn || a.chips.length !== b.chips.length) return false;
+  if (a.screen !== b.screen || a.line !== b.line || a.resumeIn !== b.resumeIn || a.leave !== b.leave || a.chips.length !== b.chips.length) return false;
   for (let i = 0; i < a.chips.length; i++) if (a.chips[i]?.text !== b.chips[i]?.text) return false;
   return true;
 }
