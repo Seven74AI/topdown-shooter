@@ -128,6 +128,8 @@ Shifting the 40 ms by ± 15 ms or more matches fewer pictures on the clean line.
 - `overlay.css`: one line changes the phone game's shop too: a weapon's name in a very narrow upgrade column is 14 px ("Flamethrower" was cut at 568 × 320 with a notch).
 - `tools/tv/tvPages.ts`: its set-up moved to `pagesRig.ts` (run again: no errors). `controllersInRun.test.ts`: its phone moved to `controllerPhone.ts`.
 
+- **Test-only, from 16.5's hand-back:** `RunRoom.screenAway.test.ts` "the save fails and the TV is still away" went red when the autosave was stored first (then the last autosave is rightly kept). It now waits for the autosave and lets both writes fail; a new case checks that fallback. Forced order: red on the old test, green on the new one. The file's other tests with a failing save already fail both writes. `RunRoom.ts` unchanged.
+
 ### File List
 
 New: `apps/client/src/controller/{ControllerBuild,ControllerWorld}.ts`, `ControllerBuild.test.ts`; `apps/client/src/net/{tvHands,mirrorPlayer}.ts`, `tvHands.test.ts`; `apps/client/src/render/{PlacementPreview,TvHandsView}.ts`; `apps/client/src/sim/RunRequests.ts`; `apps/client/src/ui/shopFlow.ts`; `apps/server/src/rooms/RunRoom.hand.test.ts`; `tools/bots/{controllerPhone,controllersBuild.test}.ts`; `tools/tv/{pagesRig,tvBuildPages,tvBuildViews,tvHandDelay}.ts`.

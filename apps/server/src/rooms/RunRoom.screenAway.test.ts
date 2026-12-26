@@ -93,6 +93,8 @@ function slowSave() {
   });
   return { calls, writing: () => vi.waitFor(() => expect(gate.open).not.toBeNull(), { timeout: 4000 }), finish: (ok: boolean) => gate.open?.(ok) };
 }
+/** The build phase's autosave is stored: from now on a failed save falls back to it. */
+const autosaved = (t: TvRoom): Promise<void> => vi.waitFor(() => expect((t.room as unknown as { lastSave: RunSave | null }).lastSave).not.toBeNull());
 /** The TV is cut and doesn't come back by itself. */
 async function tvGone(t: TvRoom): Promise<void> {
   autoReconnect(t.tv, false);
@@ -363,12 +365,32 @@ describe("AC 8: the TV gone for good (the 2 minutes, shortened)", () => {
     for (const got of t.inbox) expect(got.shutdown).toEqual([SCREEN_GONE_MESSAGE]);
   });
 
-  it("the save fails and the TV is still away: the run ends as lost instead of hanging", async () => {
+  it("no save can be written and the TV is still away: the run ends as lost instead of hanging", async () => {
     const t = await inBuild();
-    setRoomSaves({ ...saves, saveResumable: () => Promise.reject(new Error("db down")) });
+    await autosaved(t);
+    const down = vi.fn(() => Promise.reject(new Error("db down")));
+    setRoomSaves({ ...saves, saveResumable: down, markSaved: down });
     t.room.holdS = 0.3;
     await tvGone(t);
     await vi.waitFor(() => expect(t.room.state.phase).toBe("results"), { timeout: 8000 });
+    expect(down).toHaveBeenCalledTimes(2); // the save, then the last autosave
+    expect(t.inbox.every((g) => g.saved.length === 0)).toBe(true);
+  });
+
+  it("only the new save fails: the last autosave is kept, and the phones get 'Run saved'", async () => {
+    const t = await inBuild();
+    const id = t.room.bank!.runId;
+    await autosaved(t);
+    const down = vi.fn(() => Promise.reject(new Error("db down")));
+    setRoomSaves({ ...saves, saveResumable: down });
+    t.room.holdS = 0.3;
+    await tvGone(t);
+    for (const got of t.inbox) await vi.waitFor(() => expect(got.closes).toEqual([CLOSE_RUN_SAVED]), { timeout: 4000 });
+    for (const got of t.inbox) expect(got.saved).toHaveLength(1);
+    expect(down).toHaveBeenCalledTimes(1);
+    const row = await rowOf(id);
+    expect(row?.status).toBe("saved");
+    expect(row?.snapshot.seats.map((s) => s.name)).toEqual(["Ana", "Bo"]);
   });
 });
 
