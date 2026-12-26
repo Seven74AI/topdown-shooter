@@ -4,7 +4,7 @@ baseline_commit: f4ef804f
 
 # Story 16.8: The whole run on the TV
 
-Status: review
+Status: done
 
 Read first: `epics.md` › Epic 16, stories `16-2` to `16-7` in this folder, `docs/art/tv-mode/index.html`, Epic 8's save and resume stories (8.3 to 8.6). The designer tests only at the end (16.9), so everything here is checked by us.
 
@@ -202,3 +202,5 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 - 2026-12-26: built (T1 to T5), protocol 20.
 - 2026-12-26: addressed code review findings, 13 items resolved. AC 10 taken out (not met), `who` added to protocol 20.
 - 2026-12-26: re-review round 1 approved; R1 and R2 fixed, AC 10 waived.
+
+Final commit `c4c0612b` (R1, R2, records): read by the main session, nothing else changed; CI `gate` green. Merged as `7960af6b` (PR #109).
