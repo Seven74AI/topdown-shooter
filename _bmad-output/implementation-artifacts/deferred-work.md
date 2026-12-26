@@ -239,3 +239,4 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 ## From Story 16.5 (2026-12-26 re-review)
 
 - **A clear circle in the fog can jump to full in one frame when two views of the TV join** (low, looks only; owner: Epic 16). Measured by the reviewer: 51 times in 40 minutes of random walking, the same before and after the review's fixes. `render/split/lookers.ts › ViewLookers`.
+- **Test that depends on timing (owner: Story 16.7 builder, fix goes into PR #107):** `RunRoom.screenAway.test.ts` "the save fails and the TV is still away". Red once in a local gate; reproduced: when the autosave is stored before the TV goes, the run is rightly kept from it (`markSaved`), and the test waits for Results that never come. Test only; `RunRoom.ts` is right.
