@@ -336,5 +336,5 @@ development_status:
   16-6-tv-display-and-sound: in-progress  # part A done, PR #110; part B (display) branch story-16-6b, picks PL A, TP A, BO A, LN B (2026-12-26)
   16-7-shop-and-building-with-a-phone: done  # PR #107, 2026-12-26, protocol 19
   16-8-the-whole-run-on-the-tv: done  # PR #109, 2026-12-26, protocol 20
-  16-9-game-night-on-a-real-tv: backlog
+  16-9-game-night-on-a-real-tv: backlog  # plan: docs/playtests/tv-game-night.md; waits for 16.6 part B and a deploy
   epic-16-retrospective: optional
