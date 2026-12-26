@@ -86,16 +86,19 @@ As a player, I want to read and hear the TV from the sofa, so that I rarely look
 
 A limiter (`limitMaster` in `audio/buses.ts`) sits on the TV page's output only. It did nothing (0 dB) in every row but the last. No sample above 1 left it.
 
-**Click for sound (AC 6):** shown in the TV's lobby only while the browser holds sound back; any click or key on the page starts the sound and the line was gone at the first look, 150 ms later. With autoplay allowed it never shows.
+**Click for sound (AC 6):** shown in the TV's lobby, and bottom left on its other screens (review M1), only while the browser holds sound back; any click, tap or key on the page starts the sound and the line was gone at the first look, 150 ms later. With autoplay allowed it never shows.
 
 **The leftovers (AC 7 to 10)**
 
-- Controller: "<name> left" then "You are the host now", in its message line. They wait while the vote panel is open.
-- TV: no EXTRACT / STAY buttons (question, chips and ring stay), Results is the outcome and the team only, no ☰ in a run. A keyboard's Esc still opens the menu. The slow-computer note is a message on the screen when it happens.
+- Controller: "<name> left" then "You are now the host" (the phone game's words), in its message line. They wait while the vote panel is open.
+- TV: no EXTRACT / STAY buttons (question, chips and ring stay), Results is the outcome, the team and the run seed (with its city code), no ☰ in a run. A keyboard's Esc still opens the menu. The slow-computer note is a message on the screen when it happens.
 - Film: from one view the camera glides (at most 0.4 px a metre from one drawn frame to the next in the browser). From several views it cuts on purpose: black on the first frame, clear after 0.3 s.
 - Downed name: above the badge, or under the ring where the map's top edge leaves no room; on the TV and on phones. Measured in the browser in 6 places: no overlap with badge or ring.
 
-**A phone game (AC 11):** `phoneSoundRun.test.ts` plays a scripted 60 s run on a fake audio context. Master 6477176 and this branch give the same 8202 numbers (volumes, pans, times); the test pins their digest.
+**A phone game (AC 11):** `phoneSoundRun.test.ts` plays a scripted 60 s run on a fake audio context. Master 6477176 and this branch give the same 18,830 numbers (volumes, pans, times); the test pins their digest, recorded on master.
+
+- In it: shots, melee, throws, molotovs, swaps, reloads, bear traps, zombie hits, turret, building sounds (`FxView`), and the real `ZombieView`, `StalkerSounds`, `BodiesView`, `DustView`, Epic 14's events, the car alarm and the placed loops.
+- Not in it, because `GameScene` can't run there; read in the diff only, each keeps the phone's old call when `tvSound()` is false: my own building placed (`placedFeel`), "can't place there", pings, the boss's rush, "teammate down", loot found and dropped.
 
 **Not verified:** how it sounds. Only ears can judge the balance between guns and crowd, whether sounds a phone plays close-up feel right from one pair of speakers, whether the 0.25 s glide is pleasant, and whether 2 voices a survivor is enough. Not tried on a real TV. "Can't place there" on the TV is tested in units, not heard or seen in the browser.
 
@@ -104,18 +107,37 @@ A limiter (`limitMaster` in `audio/buses.ts`) sits on the TV page's output only.
 - With two views on a small TV (720p) the countdown touches the lower edge of the heart badge. The wave plate also covers a downed survivor at the very top of the map, on the TV and on a phone, as before this story; on a phone the "Reviving" text can then touch the name. Plates decide what lives there.
 - Results on the TV is as high as its content (`.rw--team`), ready for the plates.
 
+## Senior Developer Review (AI)
+
+**Review of ce450766 (2026-12-26, a fresh session): no high, 2 medium, 8 low.** Checked against the code by the builder; all real, with one remark on M2.
+
+| | finding | outcome |
+|---|---|---|
+| M1 | A TV reloaded in a run is silent and nothing says why | Fixed: `ui/SoundNote.tsx`, the same line bottom left while the browser holds sound back. Seen in the browser in a run, the vote, Results, "Paused" and the lost line; it covers no plate or timer. |
+| M2 | The first tap on a touch screen doesn't start the sound | Fixed: `pointerup` and `touchend` too. In the browser with raw touches and no gesture from the test tool: silent with the finger down, running once it is up. Remark: only the TV page has this listener; phone games unlock in `HudScene` and are not changed. Nothing starts twice: once the sound runs, the listener does nothing (tested). |
+| L1 | The film jumps on screens narrower than 16:10 | Fixed: the lowest zoom follows the TV's view until the camera passes it. In the browser at 1024 × 768: 30.1 → 30.5 px a metre on the first frame (was 34.1). |
+| L2 | "Leave" on the TV's lost-connection panel | Fixed for "reconnecting": from there the TV always goes on by itself (back in the room, or at most 130 s later into a new one). "Your seat is kept" keeps Leave; the server never sends it to a TV today. |
+| L3 | "Teammate down" and "bag found" play from the middle at full volume | Fixed: from that survivor on the TV, "down" never below `TEAM_CUE_MIN_VOLUME`. |
+| L4 | A turret is one sound per shot with one volume | Accepted by the main session: as in the phone game. |
+| L5 | The bounty sound is asked for once per paid player | Fixed: once a frame on the TV, with a test. |
+| L6 | A refusal that comes back after the build phase ended makes no buzz on the TV | Accepted by the main session. |
+| L7 | Tests that say more than they cover | Fixed: `phoneSoundRun.test.ts` (list above), an upgrade in `gunfireViews.test.ts`, and `tvLoops.test.ts` reads the glide off the real placed loop and car alarm. |
+| L8 | Wrong words in the notes, a leftover comment | Fixed. |
+
 ### File List
 
 - `apps/client/src/audio/buses.test.ts`
 - `apps/client/src/audio/buses.ts`
 - `apps/client/src/audio/ears.test.ts`
 - `apps/client/src/audio/ears.ts`
+- `apps/client/src/audio/epic14Sounds.test.ts`
 - `apps/client/src/audio/epic14Sounds.ts`
 - `apps/client/src/audio/phoneSoundRun.test.ts`
 - `apps/client/src/audio/placeholderSfx.ts`
 - `apps/client/src/audio/recordedSfx.test.ts`
 - `apps/client/src/audio/recordedSfx.ts`
 - `apps/client/src/audio/soundWaits.ts`
+- `apps/client/src/audio/tvLoops.test.ts`
 - `apps/client/src/controller/ControllerBuild.ts`
 - `apps/client/src/controller/ControllerGame.test.ts`
 - `apps/client/src/controller/ControllerGame.ts`
@@ -137,10 +159,15 @@ A limiter (`limitMaster` in `audio/buses.ts`) sits on the TV page's output only.
 - `apps/client/src/render/statusIconPlan.ts`
 - `apps/client/src/scenes/GameScene.ts`
 - `apps/client/src/scenes/HudScene.ts`
+- `apps/client/src/ui/App.tsx`
+- `apps/client/src/ui/ConnectionOverlay.tsx`
 - `apps/client/src/ui/EvacVote.tsx`
 - `apps/client/src/ui/InRunMenu.tsx`
 - `apps/client/src/ui/ResultsScreen.tsx`
+- `apps/client/src/ui/SoundNote.tsx`
 - `apps/client/src/ui/TvScreen.tsx`
+- `apps/client/src/ui/connectionModel.test.ts`
+- `apps/client/src/ui/connectionModel.ts`
 - `apps/client/src/ui/menuItems.ts`
 - `apps/client/src/ui/overlay.css`
 - `packages/shared/src/index.ts`
@@ -156,3 +183,4 @@ A limiter (`limitMaster` in `audio/buses.ts`) sits on the TV page's output only.
 ### Change Log
 
 - 2026-12-26: part A built (A1 to A4). Part B not started.
+- 2026-12-26: review of part A: 2 medium and 6 low fixed, 2 low accepted.
