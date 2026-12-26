@@ -339,7 +339,7 @@ interface OpenedSave {
 /** The lobby's saved run. Story 16.8: `by` opened it in this lobby (null: the room was made for it), `before` is what the host had picked. */
 interface LobbyRun extends OpenedSave {
   readonly by: Member | null;
-  readonly before: { readonly district: string; readonly difficulty: number } | null;
+  readonly before: { readonly district: string; readonly difficulty: number; readonly cityCode: string } | null;
 }
 type SaveRefusal = Extract<JoinRefusal, "save_busy" | "save_gone" | "save_unavailable" | "save_too_old" | "city_too_old">;
 /** A seat that never joins this room again. `ofSave`: by the resumed run's own list (gone again if the run is given back). */
@@ -3087,7 +3087,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const free = Array.from({ length: MAX_PLAYERS }, (_, slot) => slot).filter((slot) => !kept.includes(slot));
     const over = newcomers[free.length];
     if (over) return { reason: "full", name: over.name };
-    this.resume = { ...run, by, before: { district: this.state.district, difficulty: this.state.difficulty } };
+    this.resume = { ...run, by, before: { district: this.state.district, difficulty: this.state.difficulty, cityCode: this.state.cityCode } };
+    this.state.cityCode = "";
     this.wantedCity = null; // a city code still being checked is not this run's
     this.showResume(save);
     this.reseat(save, newcomers, free);
@@ -3141,6 +3142,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     if (resume.before) {
       this.state.district = resume.before.district;
       this.state.difficulty = resume.before.difficulty;
+      this.state.cityCode = resume.before.cityCode;
       const own = this.bannedSeats.filter((b) => b.ofSave !== true);
       this.bannedSeats.splice(0, this.bannedSeats.length, ...own);
     }

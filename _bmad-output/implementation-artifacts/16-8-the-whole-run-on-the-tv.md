@@ -77,7 +77,7 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 - **`lobby.resume` works in TV rooms only.** The server answers every refused tap (`lobby.resume_refused`).
 - **Nobody is thrown out for a resume:** if a newcomer would have no place, or somebody here was removed from that run, it is refused with their name ("There's no place for Eve in this saved game") and the save is free again.
 - Players take their saved places at the tap (colour and place can change, Ready and host stay; a moved phone gets `run.joined` again). A newcomer keeps their place if no saved seat has it.
-- Taking it back restores the district and difficulty the host had picked and lifts the saved run's own bans; places stay as they are.
+- Taking it back restores the district, city code and difficulty the host had picked and lifts the saved run's own bans; places stay as they are.
 - **The save is freed when the host who opened it leaves before Start**, also with its other owners there (AC 8). In a phone game it stays as it was: when the last of its own seats leaves. New there too: also when the host removes that last one (it stayed claimed until the room closed).
 - Start waits for a save being opened. If the resume goes while Start reads the players' progress, no run starts.
 - A release that fails is tried three times; a claim whose answer was lost is released too. After a crash today's boot rule frees it.
@@ -89,7 +89,7 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 
 ### What was run
 
-- `RunRoom.tvResume.test.ts` (19): AC 7 to 9 and each race with the claim's or the release's answer held back. `RunRoom.tvRunSim.test.ts` (6, slow project): whole runs with 1 to 4 phones to the extraction, Back to lobby, a wipe, rewards once each; tie, stay, one alive before the vote.
+- `RunRoom.tvResume.test.ts` (20): AC 7 to 9 and each race with the claim's or the release's answer held back. `RunRoom.tvRunSim.test.ts` (6, slow project): whole runs with 1 to 4 phones to the extraction, Back to lobby, a wipe, rewards once each; tie, stay, one alive before the vote.
 - `tools/tv/tvWholeRun.ts` (parts `extract,wipe,save,resume,normal,stop`), `tvSurvivors.ts`, `tvMenus.ts`: real pages in Chromium, every picture looked at, 568 × 320 with 44 / 21 insets included.
 - Counted in the browser: a controller asked for 0 of the 10 pictures, the TV and both phones of a phone game for all 10.
 

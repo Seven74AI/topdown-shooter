@@ -1,5 +1,5 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { C2S, CLOSE_REMOVED, CLOSE_RUN_SAVED, S2C, skipWave, type LobbyResumeRefused, type RunStateView } from "@topdown/shared";
+import { C2S, CLOSE_REMOVED, CLOSE_RUN_SAVED, RANDOM_CITY, S2C, cityCode, skipWave, type LobbyResumeRefused, type RunStateView } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { type Database, openPglite } from "../db/client";
 import { savedRunsRepo, type SavedRunsRepo } from "../db/savedRunsRepo";
@@ -169,6 +169,23 @@ describe("a saved run in the TV's lobby", () => {
     tap(t, id, 1); // the next host opens it again
     await resumed(t);
     expect(await statusOf(id)).toBe("open");
+  });
+
+  it("a city code the host typed is not the resumed run's; taking the run back brings it back with the host's district", async () => {
+    const [ana] = (await people("Ana")) as [Player];
+    const id = await savedRun([ana]);
+    const t = await tvWith([ana]);
+    t.phones[0]!.send(C2S.LOBBY_DISTRICT, { id: RANDOM_CITY });
+    await vi.waitFor(() => expect(t.room.state.district).toBe(RANDOM_CITY));
+    const code = cityCode(12345);
+    t.phones[0]!.send(C2S.LOBBY_CITY, { code });
+    await vi.waitFor(() => expect(t.room.state.cityCode).toBe(code), { timeout: 10_000 });
+    tap(t, id);
+    await resumed(t);
+    expect([t.room.state.district, t.room.state.cityCode]).toEqual(["downtown", ""]);
+    tap(t, "");
+    await vi.waitFor(() => expect(t.room.state.resumeWave).toBe(0));
+    expect([t.room.state.district, t.room.state.cityCode]).toEqual([RANDOM_CITY, code]);
   });
 
   it("AC 8: the room closes: free again", async () => {
