@@ -273,7 +273,15 @@ export class ControllerBuild {
 
   private readonly nameOf = (id: string): string => this.host.nameOf(id);
   private readonly refusalText = (e: PlaceError): string => placeRefusalText(e, this.host.world.balance);
-  private readonly refused = (): void => void vibrate(REFUSED_HAPTIC);
+  private readonly refused = (): void => {
+    vibrate(REFUSED_HAPTIC);
+    this.sender.refuse(); // Story 16.6: the buzz is heard on the TV
+  };
+  /** Story 16.6: a line about the room (who left, who is the host now), in the wave line's place like the others. */
+  say(text: string): void {
+    this.toasts.push(text);
+  }
+
   private readonly toast = (text: string): void => this.toasts.pushUnique(text);
 
   /** Before the input is made: the overlays (a page over the sticks closes by itself when I may no longer build). */
@@ -325,7 +333,8 @@ export class ControllerBuild {
     }
     this.spend.watchUsed(host.world, host.localPlayerId);
     this.stepUndo();
-    this.note = this.toasts.current(nowMs);
+    const phase = this.host.state?.phase;
+    this.note = this.toasts.current(nowMs, phase === "vote"); // the vote's panel hides the line: a message waits for it
   }
 
   private readonly sendPlace = (req: PlaceRequest): void => this.host.placeBuilding(req);

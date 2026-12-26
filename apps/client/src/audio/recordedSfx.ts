@@ -17,7 +17,10 @@ import { MAX_PLAYERS } from "@topdown/shared";
 import { BRUTE_KNEES_S, RUNNER_SKID_S } from "../render/zombieAnimPlan";
 import { IMPACT_S } from "./clipImpacts";
 import { getClip, loadClips } from "./clipLoader";
+import { earFollowS, positionalGain, positionalPan } from "./ears";
 import { DONE_ENDING, DONE_SIGNAL, WORK_CLIPS, type WorkClip } from "./objectiveWorkSpec";
+
+export { POS_FULL_M, POS_PAN_M, POS_PAN_MAX, POS_SILENT_M, clearListener, positionalGain, positionalPan, setListener, withinHearing } from "./ears";
 
 type Ctx = BaseAudioContext;
 
@@ -31,48 +34,13 @@ const jit = (amt: number): number => 1 + (rnd() * 2 - 1) * amt;
 
 // ---- positional ---------------------------------------------------------------------------------
 
-/** R1 page rules (AC 5). */
-export const POS_FULL_M = 2;
-export const POS_SILENT_M = 24;
-export const POS_PAN_M = 12;
-export const POS_PAN_MAX = 0.85;
-const listener = { x: 0, y: 0, set: false };
-/** The listening player's position (once per frame, from the Game scene). */
-export function setListener(x: number, y: number): void {
-  listener.x = x;
-  listener.y = y;
-  listener.set = true;
-}
-export function clearListener(): void {
-  listener.set = false;
-}
-/** Volume (0–1) of a sound at world (x, y) for the listener; 1 when no listener is known. */
-export function positionalGain(x: number, y: number): number {
-  if (!listener.set) return 1;
-  const d = Math.hypot(x - listener.x, y - listener.y);
-  const k = Math.max(0, Math.min(1, 1 - (d - POS_FULL_M) / (POS_SILENT_M - POS_FULL_M)));
-  return Math.pow(k, 1.6);
-}
 /** Designer S2 a: a walker or crawler you can't see (fog, blackout) is still heard within this distance of the listener. */
 export const UNSEEN_HEARING_M = 12;
-/** True when (x, y) is within `m` of the listener (false while no listener is known). */
-export function withinHearing(x: number, y: number, m: number): boolean {
-  if (!listener.set) return false;
-  const dx = x - listener.x;
-  const dy = y - listener.y;
-  return dx * dx + dy * dy <= m * m;
-}
 /**
  * Story 9.10: the Behemoth's and the special events' cues (the car alarm loop included, designer S1 a) never drop below
  * this volume: team warnings, audible anywhere.
  */
 export const TEAM_CUE_MIN_VOLUME = 0.5;
-/** Stereo pan (−0.85…0.85) of a sound at world x for the listener; 0 when no listener is known. */
-export function positionalPan(x: number): number {
-  if (!listener.set) return 0;
-  return Math.max(-POS_PAN_MAX, Math.min(POS_PAN_MAX, (x - listener.x) / POS_PAN_M));
-}
-
 /** A place in the world as an output: a distance gain and a panner on `out` that follow the listener. */
 export interface PlacedOutput {
   readonly input: GainNode;
@@ -80,12 +48,11 @@ export interface PlacedOutput {
   move(x: number, y: number): void;
   drop(): void;
 }
-/** A placed loop's volume and pan: smoothing as someone moves (s), and the change that is worth an automation event. */
-const PLACED_FOLLOW_S = 0.05;
+/** The change of a placed loop's volume or pan that is worth an automation event (`earFollowS`: how fast it follows). */
 const PLACED_STEP = 0.01;
 export function placedOutput(c: BaseAudioContext, out: AudioNode, x: number, y: number): PlacedOutput {
   let gain = positionalGain(x, y);
-  let pan = positionalPan(x);
+  let pan = positionalPan(x, y);
   const panner = c.createStereoPanner();
   panner.pan.value = pan;
   panner.connect(out);
@@ -96,14 +63,14 @@ export function placedOutput(c: BaseAudioContext, out: AudioNode, x: number, y: 
     input,
     move(nx: number, ny: number) {
       const g = positionalGain(nx, ny);
-      const p = positionalPan(nx);
+      const p = positionalPan(nx, ny);
       if (Math.abs(g - gain) >= PLACED_STEP || (g === 0) !== (gain === 0)) {
         gain = g;
-        input.gain.setTargetAtTime(g, c.currentTime, PLACED_FOLLOW_S);
+        input.gain.setTargetAtTime(g, c.currentTime, earFollowS());
       }
       if (Math.abs(p - pan) >= PLACED_STEP) {
         pan = p;
-        panner.pan.setTargetAtTime(p, c.currentTime, PLACED_FOLLOW_S);
+        panner.pan.setTargetAtTime(p, c.currentTime, earFollowS());
       }
     },
     drop() {
@@ -145,10 +112,10 @@ export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
 const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event", "mate"]);
 /**
  * Story 9.10a (designer S3 a): a teammate's gun, reload and melee sounds share that teammate's 2 voices (a new one cuts
- * that teammate's oldest); all teammates together hold at most 2 × (MAX_PLAYERS − 1) voices, in their own pool, so they
+ * that teammate's oldest); all together hold at most 2 × MAX_PLAYERS voices (on a TV all four are teammates), in their own pool, so they
  * never take a slot of my own weapon's sounds (gun / melee / reload / throw) nor of any other type.
  */
-export const MATE_POOL_SIZE = VOICE_LIMITS.mate * (MAX_PLAYERS - 1);
+export const MATE_POOL_SIZE = VOICE_LIMITS.mate * MAX_PLAYERS;
 export const WALKER_RETRIGGER_S = 0.08;
 /** The least time between two starts of a type (s): walkers; a Shotgun's pellets on a shield are one sound; Smart
  * turrets: 6 of them in a crowd choose 2 to 3 targets a second, 10 at the worst, so together they tick at most twice a second. */

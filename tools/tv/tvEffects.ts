@@ -160,13 +160,10 @@ if (what === "views") {
     await page.waitForTimeout(250);
   }
   results["steps"] = steps;
-  await page.waitForTimeout(2500);
-  await page.screenshot({ path: `${out}/${tag}-straight.png` });
-  await page.mouse.click(1243, 36);
   await page.waitForTimeout(700);
-  results["menu"] = await page.locator('[data-testid="tv-too-slow"]').textContent({ timeout: 3000 }).catch(() => "missing");
+  results["toast"] = await page.evaluate(() => (globalThis as any).__game.scene.getScene("Game").hudModel.toastText); // Story 16.6: said on the screen
+  await page.screenshot({ path: `${out}/${tag}-straight.png` });
   results["kept"] = await page.evaluate(() => (globalThis as any).localStorage.getItem("topdown.tv.split"));
-  await page.screenshot({ path: `${out}/${tag}-menu.png` });
 } else if (what === "marks") {
   const boss = { x: 24, y: 2.5, kind: 0 };
   let extras = true;

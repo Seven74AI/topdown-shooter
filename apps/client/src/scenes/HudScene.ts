@@ -60,6 +60,10 @@ import { BossHud } from "./BossHud";
 import { MAX_PLAYERS, type Balance } from "@topdown/shared";
 import { COUNTDOWN_LIFT_M, LOW_HP_SHARE, MAX_DOWNED_MARKERS, MAX_RUSH_MARKERS, NAME_LIFT_M, SOLD_POP_QUEUE, hudTierMark, waveLine } from "./hudModel";
 import { SLOT_COLORS, SLOT_COLOR_CSS } from "../render/playerColors";
+import { clientBalance } from "../debug/clientBalance";
+import { REVIVE_RING_OUT_M } from "../render/DownedView";
+import { DOWNED_ROW_TOP_M } from "../render/statusIconPlan";
+import type { SplitMap } from "../render/split/splitMap";
 import { SplitOverlay } from "../render/split/splitOverlay";
 import { EdgeMarkView } from "../render/split/EdgeMarkView";
 import { EdgePlacer } from "../render/split/edgeMarks";
@@ -948,6 +952,7 @@ export class HudScene extends Phaser.Scene {
           .setVisible(false),
       );
     }
+    this.bodyRadiusM = clientBalance().player.radiusM;
     this.splitOverlay = this.tv ? new SplitOverlay(this, this.tv) : null; // Story 16.4
     this.markView = this.tv ? new EdgeMarkView(this, this.tv) : null; // Story 16.5
     this.statusText = this.add.text(0, 0, "", this.outlinedStyle(STATUS_TEXT_PX)).setOrigin(0.5, 0).setVisible(false);
@@ -1383,43 +1388,57 @@ export class HudScene extends Phaser.Scene {
   private readonly placeOut = { x: 0, y: 0 };
 
   /**
-   * Story 16.4: the TV's name and countdown (`countdown` null: they stand) over the body in `slot`, moved together so both stand whole
-   * in its view (at the map's top edge there is no room above it). `placeOut` = the name's middle, `labelBottom` = the
-   * countdown's lower edge. False: no TV view.
+   * Story 16.4: a TV's label (half its size, middle at (cx, cy) on the screen) over the body in `slot`, moved to stand whole in
+   * the body's view (at the map's top edge there is no room above it) → `placeOut`. Returns how far it moved up or down.
    */
-  private placeLabels(slot: number, countdown: Phaser.GameObjects.Text | null): boolean {
-    const split = this.model.split;
-    if (!split || split.layout.count === 0 || !split.here[slot]) return false;
-    const x = split.x[slot] as number;
-    const y = split.y[slot] as number;
-    const name = this.names[slot];
-    const nameH = name?.height ?? 0;
-    split.project(x, y, this.placeOut, slot);
-    const cx = this.placeOut.x;
-    const by = this.placeOut.y;
-    let mid = by - NAME_LIFT_M * split.ppm;
-    let bottom = mid + nameH / 2;
-    let half = (name?.width ?? 0) / 2;
-    if (countdown) {
-      bottom = by - COUNTDOWN_LIFT_M * split.ppm;
-      mid = Math.min(mid, bottom - countdown.height - NAME_GAP_PX * dpr() - nameH / 2);
-      half = Math.max(half, countdown.width / 2);
-    }
-    const top = mid - nameH / 2;
-    split.keepIn(x, y, slot, cx, (top + bottom) / 2, half, (bottom - top) / 2, this.placeOut);
-    this.labelBottom = bottom + this.placeOut.y;
+  private keepLabel(split: SplitMap, slot: number, cx: number, cy: number, halfW: number, halfH: number): number {
+    split.keepIn(split.x[slot] as number, split.y[slot] as number, slot, cx, cy, halfW, halfH, this.placeOut);
+    const moved = Math.abs(this.placeOut.y);
     this.placeOut.x += cx;
-    this.placeOut.y += mid;
+    this.placeOut.y += cy;
+    return moved;
+  }
+
+  /** This body's view on a TV, its middle on the screen in `placeOut`; null: no TV view shows it. */
+  private tvBody(slot: number): SplitMap | null {
+    const split = this.model.split;
+    if (!split || split.layout.count === 0 || !split.here[slot]) return null;
+    split.project(split.x[slot] as number, split.y[slot] as number, this.placeOut, slot);
+    return split;
+  }
+
+  /**
+   * Story 16.6: a downed survivor's name, clear of the heart badge and the revive ring: over the badge's row, or under the ring
+   * where there is no room above (the map's top edge). `by` = the body's middle on the screen; returns the name's middle.
+   */
+  private downedNameY(by: number, ppm: number, nameH: number, above: boolean): number {
+    const gap = NAME_GAP_PX * dpr() + nameH / 2;
+    return above ? by - (this.bodyRadiusM + DOWNED_ROW_TOP_M) * ppm - gap : by + (this.bodyRadiusM + REVIVE_RING_OUT_M) * ppm + gap;
+  }
+  private bodyRadiusM = 0;
+
+  /** The name in `slot` over its body in its TV view → `placeOut`; false: no TV view. */
+  private placeTvName(slot: number, name: Phaser.GameObjects.Text, downed: boolean): boolean {
+    const split = this.tvBody(slot);
+    if (!split) return false;
+    const { x, y } = this.placeOut;
+    const hw = name.width / 2;
+    const hh = name.height / 2;
+    if (!downed) {
+      this.keepLabel(split, slot, x, y - NAME_LIFT_M * split.ppm, hw, hh);
+      return true;
+    }
+    const moved = this.keepLabel(split, slot, x, this.downedNameY(y, split.ppm, name.height, true), hw, hh);
+    if (moved < 1) return true;
+    const ax = this.placeOut.x;
+    const ay = this.placeOut.y;
+    if (this.keepLabel(split, slot, x, this.downedNameY(y, split.ppm, name.height, false), hw, hh) > moved) {
+      this.placeOut.x = ax;
+      this.placeOut.y = ay;
+    }
     return true;
   }
-  private labelBottom = 0;
 
-  /** The countdown of the downed survivor in this slot, or null. */
-  private countdownOf(slot: number): Phaser.GameObjects.Text | null {
-    const m = this.model;
-    for (let i = 0; i < m.downedCount && i < this.countdowns.length; i++) if (m.downedSlot[i] === slot) return this.countdowns[i] as Phaser.GameObjects.Text;
-    return null;
-  }
   private tv: Balance["controls"]["tv"] | null = null;
   private splitOverlay: SplitOverlay | null = null;
   /** Story 16.5: what the TV points at, at the edge of each view; `bossTv`: the boss's panels among them. */
@@ -2774,8 +2793,12 @@ export class HudScene extends Phaser.Scene {
         this.shownSecs[i] = secs;
         t.setText(`${secs} s`);
       }
-      if (this.placeLabels(m.downedSlot[i] as number, t)) {
-        t.setPosition(this.placeOut.x, this.labelBottom).setVisible(true);
+      const slot = m.downedSlot[i] as number;
+      const split = this.tvBody(slot);
+      if (split) {
+        const hh = t.height / 2;
+        this.keepLabel(split, slot, this.placeOut.x, this.placeOut.y - COUNTDOWN_LIFT_M * split.ppm - hh, t.width / 2, hh);
+        t.setPosition(this.placeOut.x, this.placeOut.y + hh).setVisible(true);
         continue;
       }
       const seen = this.toScreen(m.downed[i * 3] as number, m.downed[i * 3 + 1] as number);
@@ -2830,15 +2853,14 @@ export class HudScene extends Phaser.Scene {
       if (!mk.visible) {
         if (arrow.visible) arrow.setVisible(false);
         if (cross.visible) cross.setVisible(false);
-        if (this.placeLabels(slot, mk.downed ? this.countdownOf(slot) : null)) {
+        if (this.placeTvName(slot, name, mk.downed)) {
           name.setPosition(this.placeOut.x, this.placeOut.y).setVisible(label !== "");
           continue;
         }
         let ny = mk.sy - NAME_LIFT_M * m.camZoom;
         if (mk.downed) {
-          // Keep the name above the downed countdown (its bottom edge is COUNTDOWN_LIFT_M up).
-          const countdownTop = mk.sy - COUNTDOWN_LIFT_M * m.camZoom - this.countdownHeight();
-          ny = Math.min(ny, countdownTop - NAME_GAP_PX * k - name.height / 2);
+          ny = this.downedNameY(mk.sy, m.camZoom, name.height, true); // Story 16.6: off the badge and the ring
+          if (ny < name.height / 2) ny = this.downedNameY(mk.sy, m.camZoom, name.height, false);
         }
         name.setPosition(mk.sx, ny).setVisible(label !== "");
         continue;
@@ -2890,11 +2912,6 @@ export class HudScene extends Phaser.Scene {
       if (arrow.visible) arrow.setVisible(false);
       if (cross.visible) cross.setVisible(false);
     }
-  }
-
-  /** Height of the downed countdown text (all share one style). */
-  private countdownHeight(): number {
-    return this.countdowns[0]?.height ?? COUNTDOWN_TEXT_PX * dpr();
   }
 
   /** "Wave 3 · Zombies 47" top-center, and the centered banner fading out. */

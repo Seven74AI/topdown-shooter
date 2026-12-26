@@ -2107,6 +2107,11 @@ button.lobby__district::after {
   border-bottom: 1.5px solid var(--rw-tick);
 }
 
+/* Story 16.6: a TV's plate has the outcome and the team only: as high as they are. */
+.rw--team {
+  align-self: center;
+}
+
 /* The pinned head: kicker, title, wave (RW_HEAD_H − RW_PLATE_PAD = 52 px; "Lost in the city" adds its line). */
 .rw-card__head--outcome {
   flex: none;
@@ -4868,6 +4873,20 @@ button.lobby__district {
   margin: 0;
   font-size: calc(var(--tv-u) * 2);
   color: #f5c542;
+}
+/* Story 16.6: the same line in a run, over the vote, the pause and Results too. */
+.sound-note {
+  position: fixed;
+  left: calc(env(safe-area-inset-left, 0px) + 16px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  z-index: 7;
+  margin: 0;
+  padding: 0.3em 0.7em;
+  font: max(16px, min(2vw, 3.56vh)) / 1.3 Inter, system-ui, sans-serif; /* the lobby's size: --tv-u × 2 */
+  color: #f5c542;
+  background: rgba(14, 17, 19, 0.85);
+  border-radius: 3px;
+  pointer-events: none;
 }
 .tv__who {
   display: flex;

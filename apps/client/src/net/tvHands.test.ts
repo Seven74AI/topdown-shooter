@@ -1,4 +1,4 @@
-import { GHOST_KEEPALIVE_MS, GHOST_TIMEOUT_MS, HAND_MIN_INTERVAL_MS, buildingHandSchema } from "@topdown/shared";
+import { GHOST_KEEPALIVE_MS, GHOST_TIMEOUT_MS, HAND_MIN_INTERVAL_MS, HAND_REFUSED_ID, buildingHandSchema } from "@topdown/shared";
 import { describe, expect, it } from "vitest";
 import { HandSender, TvHands } from "./tvHands";
 
@@ -56,5 +56,24 @@ describe("HandSender (Story 16.7)", () => {
     s.step(now + 50, true, "wood_barricade", 200, 5, 1, 0, 0, 2); // the next one of a chain
     expect(s.shownAt(now + 139, 90)).toBeNull(); // the TV doesn't show it yet
     expect(s.shownAt(now + 140, 90)).toMatchObject({ gx: 200, rot: 1 });
+  });
+
+  it("Story 16.6: a refused Place is told once, also with empty hands or an unchanged one, and never as a building's id", () => {
+    const s = new HandSender();
+    const tv = new TvHands(() => 0);
+    const said: number[] = [];
+    for (let t = 0; t < 3000; t += 10) {
+      const type = t < 2000 ? "wood_barricade" : "";
+      if (t === 700 || t === 2500) s.refuse();
+      if (!s.step(t, true, type, 40, 7, 1, 0, 9, 1)) continue;
+      expect(buildingHandSchema.safeParse(s.out).success).toBe(true);
+      tv.receive([2, type === "" ? -1 : 0, s.out.gx, s.out.gy, s.out.rot, s.out.look, s.out.id]);
+      const r = tv.takeRefused();
+      if (r !== 0) said.push(t, r);
+      expect(tv.live(2)?.id).toBe(9);
+      expect(tv.takeRefused()).toBe(0);
+    }
+    expect(said).toEqual([700, 4, 2500, 4]);
+    expect(HAND_REFUSED_ID).toBeLessThanOrEqual(65535);
   });
 });

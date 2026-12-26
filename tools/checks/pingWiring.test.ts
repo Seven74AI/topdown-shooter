@@ -34,7 +34,7 @@ describe("Story 8.7: pings are wired end to end", () => {
     expect(frame, "the ping step takes 1–4 before the build keys").toBeLessThan(build);
     expect(src).toMatch(/this\.pingView = host\.pings \? new PingView\(this\) : null;/);
     expect(src).toMatch(/this\.updatePings\(host\.pings, ev\.x, ev\.y, ev\.width\)/);
-    expect(src).toMatch(/playSfx\(p\.kind === 0 \? "ping_double" : "ping", pingPan\(sx, sw\), PING_SFX_VOLUME\)/);
+    expect(src).toMatch(/playSfx\(p\.kind === 0 \? "ping_double" : "ping", tvSound\(\) \? positionalPan\(p\.x, p\.y\) : pingPan\(sx, sw\), PING_SFX_VOLUME\)/); // Story 16.6: on a TV, where its view is
     expect(src).toMatch(/if \(menuKey && this\.hudModel\.ping\.open\) \{/); // Esc closes the wheel before the menu
     // B16 (designer 2026-11-25): no HUD control keep-offs — the HUD rects only for the icon check; the other arrows kept off
     // Story 10.2 B4 (D6): + the teammate edge arrows (HudScene's own `teammateMarkers`, same margin) as keep-offs

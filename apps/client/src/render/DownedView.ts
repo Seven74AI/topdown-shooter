@@ -5,6 +5,8 @@ import { REVIVE_ZONE_COLOR, reviveZoneStyle, type ReviveZoneStyle } from "./revi
 /** Ring around a downed survivor, in metres (world space, so it zooms with the camera). */
 const RING_GAP_M = 0.25;
 const RING_WIDTH_M = 0.1;
+/** Story 16.6: the revive ring's outer edge past the body's (m). */
+export const REVIVE_RING_OUT_M = RING_GAP_M + RING_WIDTH_M / 2;
 const TRACK_COLOR = 0x000000;
 const TRACK_ALPHA = 0.55;
 const FILL_COLOR = 0x6ee7a8;

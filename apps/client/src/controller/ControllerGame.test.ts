@@ -492,3 +492,37 @@ describe("the line (AC 5, 9)", () => {
     expect(rig.room.stateListeners.size).toBe(0);
   });
 });
+
+describe("Story 16.6 AC 7: who left, and who is the host now", () => {
+  const note = (r: Rig): string => r.screen?.build?.note ?? "";
+
+  it("says it in the wave line's place, in a wave and in a build, one after the other, in the phone game's words", () => {
+    for (const phase of ["wave", "build"] as const) {
+      const rig = new Rig({}, { phase } as Partial<FakeState>);
+      rig.run(500);
+      expect(note(rig)).toBe("");
+      rig.room.deliver(S2C.PLAYER_LEFT, { playerId: "p0", name: "Ana", reason: "left" });
+      rig.state.hostSlot = 1;
+      rig.run(300);
+      expect(note(rig)).toBe("Ana left");
+      rig.run(3000);
+      expect(note(rig)).toBe("You are now the host");
+      rig.run(3200);
+      expect(note(rig)).toBe("");
+      rig.game.dispose();
+    }
+  });
+
+  it("not for my own seat, nor for the host I was from the start; during the vote it waits for its line", () => {
+    const rig = new Rig({}, { hostSlot: 1, phase: "vote" } as Partial<FakeState>);
+    rig.room.deliver(S2C.PLAYER_LEFT, { playerId: "p1", name: "Me", reason: "left" });
+    rig.run(500);
+    expect(note(rig)).toBe("");
+    rig.room.deliver(S2C.PLAYER_LEFT, { playerId: "p0", name: "Ana", reason: "disconnected" });
+    rig.run(5000);
+    rig.state.phase = "wave";
+    rig.run(300);
+    expect(note(rig)).toBe("Ana lost connection");
+    rig.game.dispose();
+  });
+});

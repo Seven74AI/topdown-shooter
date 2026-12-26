@@ -1,4 +1,5 @@
 import { ZOMBIE_TYPES, isFrozenState, type Balance, type World } from "@topdown/shared";
+import { nearEar } from "../audio/ears";
 import type { MateLoopHandle } from "../audio/mateLoops";
 import { playSfxAt, startStalkerLoop } from "../audio/placeholderSfx";
 
@@ -87,15 +88,14 @@ export class StalkerSounds {
     }
     this.x = x;
     this.y = y;
-    const d = Math.hypot(x - meX, y - meY);
     if (frozen) {
       this.stoodS += dt;
-      if (this.stoodS >= this.breathS && d <= STANDS_M) {
+      if (this.stoodS >= this.breathS && nearEar(x, y, STANDS_M, meX, meY)) {
         this.breathS = this.stoodS + STANDS_EVERY_S;
         playSfxAt("zombie_stalker_stands", x, y);
       }
     }
-    if (!frozen && this.speed > RUNS_MPS && d <= this.feetM + (this.loop ? FEET_MORE_M : 0)) {
+    if (!frozen && this.speed > RUNS_MPS && nearEar(x, y, this.feetM + (this.loop ? FEET_MORE_M : 0), meX, meY)) {
       if (this.loop) this.loop.move(x, y);
       else this.loop = startStalkerLoop(x, y);
     } else this.quiet();

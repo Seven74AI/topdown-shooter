@@ -368,6 +368,7 @@ export {
   buildingGhostSchema,
   buildingHandSchema,
   HAND_LOOK,
+  HAND_REFUSED_ID,
   HAND_MIN_INTERVAL_MS,
   GHOST_MIN_INTERVAL_MS,
   GHOST_KEEPALIVE_MS,

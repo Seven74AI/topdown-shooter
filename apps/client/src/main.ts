@@ -40,6 +40,8 @@ import { isRoomCode, type Result } from "@topdown/shared";
 import { RUN_SAVED_TEXT, SERVER_RESTARTING_TEXT, serverNotice } from "./net/serverNotice";
 import { seatStore, tvSeatStore } from "./net/seatStore";
 import { tvReloadStore } from "./net/tvReloadStore";
+import { startSoundUntouched } from "./audio/placeholderSfx";
+import { soundWaits } from "./audio/soundWaits";
 import { TV_RETRY_MS, TV_TEXT, openTvRoom, tvErrorNote, tvLostNote, tvOnlineUi } from "./net/tvPage";
 import type { TvRoomCard } from "./ui/uiState";
 import { controllerRun, controllerUi } from "./controller/controllerRun";
@@ -381,6 +383,7 @@ const joinCode = parseJoinPath(location.pathname, import.meta.env.BASE_URL);
 // A share link whose code can't exist (e.g. a typo, /j/ABCDE) says so instead of guessing a code.
 if (joinCode !== null && !isRoomCode(joinCode)) uiStore.set({ kind: "start", error: JOIN_ERROR_TEXT.notFound });
 if (ui) render(h(App, { joinCode: joinCode !== null && isRoomCode(joinCode) ? joinCode : null }), ui);
+if (isTvPath(location.pathname, import.meta.env.BASE_URL)) startSoundUntouched(soundWaits.set); // Story 16.6
 if (isTvPath(location.pathname, import.meta.env.BASE_URL)) openTv(tvReloadStore.note()); // Story 16.2: a TV room, or this tab's one after a reload
 else resumeSavedSeat(); // Story 8.1: a reload mid-run takes its seat back
 

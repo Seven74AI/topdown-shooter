@@ -90,14 +90,14 @@ beforeEach(() => {
 describe("positional rule (AC 5)", () => {
   it("full within 2 m, silent at 24 m (curve ^1.6), pan = side offset / 12 m capped at ±0.85; neutral without a listener", () => {
     expect(positionalGain(30, 0)).toBe(1); // no listener yet
-    expect(positionalPan(30)).toBe(0);
+    expect(positionalPan(30, 0)).toBe(0);
     setListener(0, 0);
     expect(positionalGain(1, 0)).toBe(1);
     expect(positionalGain(POS_FULL_M, 0)).toBe(1);
     expect(positionalGain(13, 0)).toBeCloseTo(Math.pow(0.5, 1.6), 6);
     expect(positionalGain(0, POS_SILENT_M)).toBe(0);
-    expect(positionalPan(6)).toBeCloseTo(0.5);
-    expect(positionalPan(-20)).toBe(-0.85);
+    expect(positionalPan(6, 0)).toBeCloseTo(0.5);
+    expect(positionalPan(-20, 0)).toBe(-0.85);
   });
 });
 
@@ -473,7 +473,7 @@ describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
     const f = fakeContext();
     await loadAll();
     expect(VOICE_LIMITS.mate).toBe(2);
-    expect(MATE_POOL_SIZE).toBe(6); // 2 × 3 teammates (MAX_PLAYERS 4)
+    expect(MATE_POOL_SIZE).toBe(8); // 2 × MAX_PLAYERS: on a TV all four (Story 16.6); a phone has three teammates at most
     playRecordedMate(f.ctx, bus, "weapon_pistol_fire", "p1", 0, 0.8);
     f.ctx.currentTime += 0.01;
     playRecordedMate(f.ctx, bus, "weapon_pistol_fire", "p2", 0, 0.8);
@@ -493,16 +493,16 @@ describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
     await loadAll();
     for (let i = 0; i < VOICE_LIMITS.gun; i++) playRecorded(f.ctx, bus, "weapon_smg_fire");
     playRecorded(f.ctx, bus, "reload_pistol", 0, 1, 1.0, 0);
-    for (const id of ["p1", "p2", "p3"]) for (let i = 0; i < 3; i++) playRecordedMate(f.ctx, bus, "weapon_hunting_rifle_fire", id, 0, 1);
+    for (const id of ["p0", "p1", "p2", "p3"]) for (let i = 0; i < 3; i++) playRecordedMate(f.ctx, bus, "weapon_hunting_rifle_fire", id, 0, 1);
     const now = f.ctx.currentTime;
     expect(activeVoices("gun", now)).toBe(VOICE_LIMITS.gun);
     expect(activeVoices("reload", now)).toBe(1);
-    expect(activeVoices("mate", now)).toBe(6);
-    // the global limits still hold: a 4th teammate key finds no free slot (the pool is full) and is skipped
+    expect(activeVoices("mate", now)).toBe(8);
+    // the global limits still hold: a 5th survivor's key finds no free slot (the pool is full) and is skipped
     const skipped = voiceStats.skipped;
     playRecordedMate(f.ctx, bus, "weapon_pistol_fire", "p4", 0, 1);
     expect(voiceStats.skipped).toBe(skipped + 1);
-    expect(activeVoices("mate", now)).toBe(6);
+    expect(activeVoices("mate", now)).toBe(8);
     // my swap cancelling my reload leaves a teammate's reload alone, and their swap leaves mine alone
     resetVoicesForTests();
     playRecorded(f.ctx, bus, "reload_pistol", 0, 1, 1.0, 0);

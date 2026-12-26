@@ -33,6 +33,9 @@ export interface Buses {
   readonly music: GainNode;
   readonly sfx: GainNode;
   readonly ambience: GainNode;
+  /** Story 16.6: the TV's limiter, and what goes to the speakers after it; null on a phone (the master does). */
+  limiter: DynamicsCompressorNode | null;
+  out: GainNode | null;
 }
 
 let current: Buses | null = null;
@@ -69,11 +72,38 @@ export function createBuses(c: BusContext): Buses {
     g.connect(master);
     return g;
   };
-  current = { master, music: make("music"), sfx: make("sfx"), ambience: make("ambience") };
+  current = { master, music: make("music"), sfx: make("sfx"), ambience: make("ambience"), limiter: null, out: null };
   currentCtx = c;
   const b = current;
   unsub = subscribeSettings((next) => applyBusVolumes(c, b, next));
   return current;
+}
+
+/**
+ * Story 16.6: a limiter after the master, on the TV's page only: four players' sounds come out of one pair of speakers. In
+ * play it does nothing (four guns at once peak at 0.65); blasts, roars and shots on one instant summed to twice what a speaker
+ * can play. `knee` 0, so everything under the threshold passes unchanged.
+ */
+export const LIMITER = { thresholdDb: -3, ratio: 20, attackS: 0.002, releaseS: 0.1 } as const;
+/** Undoes the gain a `DynamicsCompressorNode` adds by itself (Web Audio: (1 / what is left of a full-scale sample) ^ 0.6). */
+export const LIMITER_MAKEUP = Math.pow(10, (0.6 * LIMITER.thresholdDb * (1 - 1 / LIMITER.ratio)) / 20);
+
+export function limitMaster(c: BusContext & Pick<BaseAudioContext, "createDynamicsCompressor">, b: Buses): void {
+  if (b.limiter) return;
+  const l = c.createDynamicsCompressor();
+  l.threshold.value = LIMITER.thresholdDb;
+  l.knee.value = 0;
+  l.ratio.value = LIMITER.ratio;
+  l.attack.value = LIMITER.attackS;
+  l.release.value = LIMITER.releaseS;
+  const out = c.createGain();
+  out.gain.value = LIMITER_MAKEUP;
+  b.master.disconnect();
+  b.master.connect(l);
+  l.connect(out);
+  out.connect(c.destination);
+  b.limiter = l;
+  b.out = out;
 }
 
 /** The buses once the shared context exists (after the first gesture), else null. */

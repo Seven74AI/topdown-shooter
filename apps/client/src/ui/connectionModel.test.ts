@@ -26,6 +26,14 @@ describe("Story 8.1 connection overlay model (AC 1, 4, 9, 10; brief 24)", () => 
     expect(connectionView(OK, state({ phase: "lobby", frozen: true }, []), "p0", 0).screen).toBe("none");
   });
 
+  it("Story 16.6: Leave is on a phone's panels; a TV that reconnects by itself has none, one whose seat waits keeps the way out", () => {
+    const lost = { status: "reconnecting" as const, sinceMs: 0 };
+    expect(connectionView(lost, null, "p0", 0).leave).toBe(true);
+    expect(connectionView(lost, null, "p0", 0, true).leave).toBe(true); // a controller
+    expect(connectionView(lost, null, "screen", 0, false, true)).toMatchObject({ screen: "reconnecting", leave: false });
+    expect(connectionView({ status: "seat_kept", sinceMs: 0 }, null, "screen", 0, false, true).leave).toBe(true);
+  });
+
   it("clock is m:ss and never negative", () => {
     expect(clock(120)).toBe("2:00");
     expect(clock(0.2)).toBe("0:01");

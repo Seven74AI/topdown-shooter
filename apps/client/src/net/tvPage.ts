@@ -15,6 +15,8 @@ export const TV_TEXT = {
   takenOver: "This game is open in another tab",
   saved: "Run saved. Here is a new game.",
   lost: "The connection was lost. Here is a new game.",
+  /** Story 16.6: the browser plays nothing before a click or a key. */
+  sound: "Click once for sound",
 } as const;
 
 /** The line over the new room's code, by how the last one ended (the server's own words when it said why). */

@@ -38,7 +38,10 @@ describe("Story 7.12: the loot bag is wired in", () => {
     expect(src.indexOf("this.updateObjective(host, this.localHost")).toBeLessThan(upd);
     expect(src).toContain('e.type === "loot.found" || e.type === "loot.dropped"');
     expect(src).toMatch(/lootCue\(e, localId, this\.lootNameOf, this\.slotOfPlayer/);
-    expect(src).toContain("if (cue.sound !== \"\") playSfx(cue.sound);");
+    // Story 16.6: on a TV from the bag or its finder (on a phone `playSfxHere` is `playSfx`)
+    expect(src).toMatch(/if \(cue\.sound !== ""\) \{\s+const at = e\.type === "loot\.dropped" \? e : tvSound\(\) \? host\.world\.players\.get\(e\.playerId\) : undefined;[^\n]*\s+if \(at\) playSfxHere\(cue\.sound, at\.x, at\.y\);\s+else playSfx\(cue\.sound\);/);
+    // Story 16.6 review L3: "teammate down" from where they lie on a TV, never under the warning's floor; the old call on a phone
+    expect(src).toMatch(/const down = tvSound\(\) \? host\.world\.players\.get\(e\.playerId\) : undefined;\s+if \(down\) playSfxAt\("player_teammate_downed", down\.x, down\.y, TEAM_CUE_MIN_VOLUME\);[^\n]*\s+else playSfx\("player_teammate_downed"\);/);
     expect(src).toContain("this.hudModel.toastLoot = loot;");
     expect(src).toContain("this.lootView?.destroy();");
   });

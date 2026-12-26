@@ -32,6 +32,8 @@ export interface ConnectionView {
   readonly line: string;
   /** The 3-2-1 after a freeze (0 = none). */
   readonly resumeIn: number;
+  /** The panel has Leave. Not on a TV that reconnects: it goes on by itself, back into this room or (at most `giveUpMs` later) into a new one. */
+  readonly leave: boolean;
   /** Teammates on hold (grey chips), slot order. */
   readonly chips: readonly HeldChip[];
 }
@@ -53,15 +55,15 @@ export function connectionView(link: LinkSnapshot, state: RunStateView | null | 
     chips.sort((a, b) => a.slot - b.slot);
   }
   if (link.status === "reconnecting") {
-    return { screen: "reconnecting", line: `${CONNECTION_TEXT.reconnecting} ${clock(HOLD_S - (nowMs - link.sinceMs) / 1000)}`, resumeIn: 0, chips };
+    return { screen: "reconnecting", line: `${CONNECTION_TEXT.reconnecting} ${clock(HOLD_S - (nowMs - link.sinceMs) / 1000)}`, resumeIn: 0, leave: !tv, chips };
   }
-  if (link.status === "seat_kept") return { screen: "seat_kept", line: CONNECTION_TEXT.seatKept, resumeIn: 0, chips: [] };
+  if (link.status === "seat_kept") return { screen: "seat_kept", line: CONNECTION_TEXT.seatKept, resumeIn: 0, leave: true, chips: [] };
   if (state && inRun && state.frozen) {
     // Story 16.2: a phone in a TV room is connected itself, so the room waits for the TV
     const line = (controller || tv) && state.resumeIn > 0 ? CONNECTION_TEXT.back : controller ? CONNECTION_TEXT.pausedNoTv : CONNECTION_TEXT.paused;
-    return { screen: "paused", line, resumeIn: state.resumeIn, chips };
+    return { screen: "paused", line, resumeIn: state.resumeIn, leave: false, chips };
   }
-  return { screen: "none", line: "", resumeIn: 0, chips };
+  return { screen: "none", line: "", resumeIn: 0, leave: false, chips };
 }
 
 /** "Bo is back" (AC 1): ids held in `before` and present (not held) now. */

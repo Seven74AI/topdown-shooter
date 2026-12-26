@@ -1,4 +1,4 @@
-import { offSplit, toMiddle2 } from "./split/offSplit";
+import { toMiddle2, unseenOnSplit } from "./split/offSplit";
 import * as Phaser from "phaser";
 import { BLOATER_SWELL_FRAMES, BRUTE_WINDUP_FRAMES, SPITTER_WINDUP_FRAMES, ZOMBIE_FRAMES, ensureAtlases } from "./city/spriteAtlas";
 import { fuseProgress, swellPulse, swellStage, swellTint } from "./bloaterLook";
@@ -676,7 +676,7 @@ export class ZombieView {
         if (img.alpha !== vis) img.setAlpha(vis);
       }
       const cue = lookOf(type).cue;
-      if (cue) {
+      if (cue && !unseenOnSplit(drawX, drawY)) {
         const pan = this.cues.check(id, gen, drawX, drawY, this.scene.cameras.main.worldView, now / 1000);
         if (!Number.isNaN(pan)) playSfxAt(cue, drawX, drawY); // Story 9.10: positional (volume + pan from my survivor)
       }
@@ -700,7 +700,7 @@ export class ZombieView {
         else if (type === "grabber") playSfxAt("zombie_grabber_warn", drawX, drawY); // Story 15.7 (GR1-B)
         else if (type === "spitter") {
           img.setFrame(SPITTER_WINDUP_FRAMES[(id * 7 + gen) % SPITTER_WINDUP_FRAMES.length] as string);
-          const pan = this.gurgles.windupStarted(drawX, drawY, this.scene.cameras.main.worldView, now / 1000);
+          const pan = unseenOnSplit(drawX, drawY) ? Number.NaN : this.gurgles.windupStarted(drawX, drawY, this.scene.cameras.main.worldView, now / 1000);
           if (!Number.isNaN(pan)) playSfxAt("zombie_spitter_gurgle", drawX, drawY);
         }
       } else if (!winding && since !== 0) {
@@ -1225,7 +1225,7 @@ export class ZombieView {
     if (this.swellSince[id] === 0) {
       this.swellSince[id] = now || 1;
       const v = this.scene.cameras.main.worldView;
-      if (x >= v.x && y >= v.y && x <= v.x + v.width && y <= v.y + v.height && !offSplit(x, y, 0)) {
+      if (x >= v.x && y >= v.y && x <= v.x + v.width && y <= v.y + v.height && !unseenOnSplit(x, y)) {
         playSfxAt("zombie_bloater_swell", x, y); // Story 9.10: positional
       }
     }

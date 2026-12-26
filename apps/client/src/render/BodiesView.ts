@@ -1,3 +1,4 @@
+import { nearEar } from "../audio/ears";
 import type * as Phaser from "phaser";
 import { BODY_LOOKS, MAX_BODIES, PLACE_NEAR_M, ZOMBIE_STATE, isLyingState, lyingHitT, placeNear, type World } from "@topdown/shared";
 import { BODY_SHEET, NEW_ZOMBIE_DRAW_R_M, SLEEPER_PICS } from "./city/newZombieFrames";
@@ -155,7 +156,7 @@ export class BodiesView {
     const v = b.look[i] as number;
     if (t >= RATTLE_AT_S && this.heard[i] !== n) {
       this.heard[i] = n;
-      if (this.clockS - this.rattledS >= RATTLE_GAP_S && (x - meX) ** 2 + (y - meY) ** 2 <= RATTLE_WITHIN_M ** 2) {
+      if (this.clockS - this.rattledS >= RATTLE_GAP_S && nearEar(x, y, RATTLE_WITHIN_M, meX, meY)) {
         this.rattledS = this.clockS;
         this.rattle(x, y);
       }

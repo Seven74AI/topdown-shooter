@@ -13,6 +13,7 @@ import { SettingsScreen } from "./SettingsScreen";
 import { RotateOverlay } from "./RotateOverlay";
 import { ServerNotice } from "./ServerNotice";
 import { ConnectionOverlay } from "./ConnectionOverlay";
+import { SoundNote } from "./SoundNote";
 import { GfxNotice } from "./GfxNotice";
 import { TuningPanel } from "../debug/TuningPanel";
 import { urlOptions } from "../debug/urlOptions";
@@ -44,6 +45,7 @@ export function App({ joinCode = null }: AppProps) {
       <StressResults />
       <NetResults />
       <ConnectionOverlay />
+      <SoundNote />
       <ServerNotice />
       <GfxNotice />
       <RotateOverlay />
