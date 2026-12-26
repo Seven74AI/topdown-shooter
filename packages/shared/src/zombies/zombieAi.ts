@@ -65,12 +65,15 @@ const swellDone = new Int32Array(ZOMBIE_POOL_CAPACITY);
 /**
  * `steerByField` result (synchronous, one record). Story 6.13: `fieldEnd` — on a wide grid, the field
  * gave no next cell (the body stands at the field's end or in a grown wall cell with no reached cell
- * leading on); read only by `wideStall`. `offGrid`: a wide body stands in a grown wall cell; read only by `wideWedge`.
+ * leading on); read only by `wideStall`. `offGrid`: a wide body stands in a grown wall cell; `atEnd`: its own way ends
+ * where it stands, so it has nowhere to back out to; both read only by `wideWedge`.
  */
-const steer = { x: 0, y: 0, fieldEnd: false, offGrid: false };
+const steer = { x: 0, y: 0, fieldEnd: false, offGrid: false, atEnd: false };
 /** Wide bodies backing out of a gap this tick (`wideWedge`), listed before pass 1. */
 const backers = new Int32Array(ZOMBIE_POOL_CAPACITY);
 let backerCount = 0;
+/** 1: it backs out this tick (`collectBackers`), the same for every pass. */
+const backing = new Uint8Array(ZOMBIE_POOL_CAPACITY);
 /**
  * Story 6.10 (S3, DD2): what a zombie chases — a standing player or the survivor NPC (not a player:
  * it joins only this list, the chase seeding and the Spitters' list). Both have x, y, radiusM, status.
@@ -193,7 +196,7 @@ function lureSteer(world: World, id: number, x: number, y: number, speedMps: num
   const wide = isWideType(world, world.zombies.type[id] as number);
   let tx = (car.minX + car.maxX) / 2;
   let ty = (car.minY + car.maxY) / 2;
-  if (steerByField(world, wide ? pa.lureWide : pa.lure, wide ? pa.wide : pa.nav, x, y, id, pa.lure)) {
+  if (steerByField(world, wide ? pa.lureWide : pa.lure, wide ? pa.wide : pa.nav, x, y, id)) {
     fieldMode[id] = 1;
     tx = steer.x;
     ty = steer.y;
@@ -240,6 +243,7 @@ export const wideStallStats = { fired: 0 };
 function steerByField(world: World, field: FlowField, nav: NavGrid, x: number, y: number, id: number, narrow: FlowField | null = null): boolean {
   steer.fieldEnd = false;
   steer.offGrid = false;
+  steer.atEnd = false;
   if (field.sourceTick < 0) return false;
   let here = flowCellAt(nav, x, y);
   if (nav.inflateM > 0) {
@@ -261,7 +265,8 @@ function steerByField(world: World, field: FlowField, nav: NavGrid, x: number, y
     if (near !== here) {
       const next = flowNextCell(field, nav, near);
       steer.fieldEnd = next < 0; // Story 6.13: steered back onto the field's end (the M1 shuttle)
-      const to = next >= 0 && flowStepBuilding(nav, near, next) === 0 ? next : near;
+      steer.atEnd = next < 0;
+      const to = next >= 0 && flowStepBuilding(nav, near, next) === 0 && (!isWedged(world, id) || wideCanWalkTo(world, nav, id, x, y, next)) ? next : near;
       steer.x = flowCellCenterX(nav, to);
       steer.y = flowCellCenterY(nav, to);
       return true;
@@ -270,6 +275,7 @@ function steerByField(world: World, field: FlowField, nav: NavGrid, x: number, y
   }
   const first = flowNextCell(field, nav, here);
   if (first < 0) {
+    steer.atEnd = true;
     steer.fieldEnd = nav.inflateM > 0; // Story 6.13: at the wide field's end (a seed cell) with the line still blocked
     return false;
   }
@@ -350,11 +356,23 @@ function wideHeldBy(world: World, id: number, x: number, y: number, dx: number, 
   return by;
 }
 
+/** The narrow bodies' way from (x, y) goes against (dx, dy): they lead a wide one there into a gap it wants out of. */
+function waysPart(world: World, x: number, y: number, dx: number, dy: number): boolean {
+  const nav = world.pathing.nav;
+  const f = world.pathing.chase;
+  if (f.sourceTick < 0) return false;
+  const next = flowNextCell(f, nav, flowCellAt(nav, x, y));
+  return next >= 0 && (flowCellCenterX(nav, next) - x) * dx + (flowCellCenterY(nav, next) - y) * dy < 0;
+}
+
 /**
- * A wide body off its grid that stands still for `wideWedgeS` is wedged: it plugs a gap, and the others, whose way leads through it,
+ * A wide body that stands still for `wideWedgeS` off its grid is wedged: it plugs a gap, and the others, whose way leads through it,
  * push it back in for ever, or it presses towards a cell it can't get to. From then on, until it is on its grid again, it heads only for
- * cells it can walk to, and held in by narrow bodies, it first backs out: for `wideBackS` the crowd can't move it and everyone
- * near steps away (`giveWay`). Not while it waits behind another wide body, hits a building or has just hit someone. True: its record is kept.
+ * cells it can walk to, and held in by narrow bodies, it first backs out: for `wideBackS` the crowd can't move it and those near
+ * step away (`giveWay`). On its grid (they hold it at the gap's edge) only after `wideStuckS`
+ * and where their way goes against its own: in any crowd it is held for a moment. `wideBackTries` times
+ * within `wideGiveWayM`, then never again there: it does as without this rule, so it can't keep a crowd off for good.
+ * Not where its own way ends (the mouth of a lane the player stands in), while it waits behind another wide body, hits a building or has just hit someone. True: its record is kept.
  */
 function wideWedge(world: World, id: number, x: number, y: number, dx: number, dy: number): boolean {
   const pr = world.pathing.progress;
@@ -366,34 +384,50 @@ function wideWedge(world: World, id: number, x: number, y: number, dx: number, d
     pr.wedgeTicks[id] = 0;
     pr.backTicks[id] = 0;
     pr.wedged[id] = 0;
+    pr.backs[id] = 0;
   }
   if ((pr.backTicks[id] as number) > 0) {
     pr.backTicks[id] = (pr.backTicks[id] as number) - 1; // to its end, also on its grid again: a step out, and they would push it back in
     return true;
   }
-  if (!steer.offGrid) return false; // on its grid: its record is cleared
+  if (!steer.offGrid) pr.wedged[id] = 0;
   const mx = x - (pr.wedgeX[id] as number);
   const my = y - (pr.wedgeY[id] as number);
   if (pr.wedgeTicks[id] === 0 || mx * mx + my * my >= pa.wideStuckProgressM * pa.wideStuckProgressM) {
     pr.wedgeX[id] = x;
     pr.wedgeY[id] = y;
     pr.wedgeTicks[id] = 1;
-  } else if ((pr.wedgeTicks[id] as number) < ticksFor(pa.wideWedgeS)) {
-    pr.wedgeTicks[id] = (pr.wedgeTicks[id] as number) + 1;
-  } else {
-    pr.wedgeTicks[id] = 0;
-    const by = wideHeldBy(world, id, x, y, dx, dy);
-    if (by === QUEUED) return true;
-    pr.wedged[id] = 1;
-    wideWedgeStats.wedged++;
-    if (by === HELD) {
-      pr.backTicks[id] = ticksFor(pa.wideBackS);
-      wideWedgeStats.backs++;
-    }
+    return true;
   }
+  if ((pr.wedgeTicks[id] as number) < ticksFor(steer.offGrid ? pa.wideWedgeS : pa.wideStuckS)) {
+    pr.wedgeTicks[id] = (pr.wedgeTicks[id] as number) + 1;
+    return true;
+  }
+  pr.wedgeTicks[id] = 0;
+  const by = wideHeldBy(world, id, x, y, dx, dy);
+  if (by === QUEUED || (by === HELD && steer.atEnd) || (!steer.offGrid && (by !== HELD || !waysPart(world, x, y, dx, dy)))) return true;
+  if (by === HELD) {
+    const bx = x - (pr.backX[id] as number);
+    const by0 = y - (pr.backY[id] as number);
+    if (pr.backs[id] === 0 || bx * bx + by0 * by0 > pa.wideGiveWayM * pa.wideGiveWayM) {
+      pr.backs[id] = 0;
+      pr.backX[id] = x;
+      pr.backY[id] = y;
+    }
+    if ((pr.backs[id] as number) >= pa.wideBackTries) {
+      pr.wedged[id] = 0;
+      return true;
+    }
+    pr.backs[id] = (pr.backs[id] as number) + 1;
+    pr.backTicks[id] = ticksFor(pa.wideBackS);
+    wideWedgeStats.backs++;
+  }
+  pr.wedged[id] = 1;
+  wideWedgeStats.wedged++;
   return true;
 }
 
+/** Its record but for the count of its back-outs, which only another place or another body clears. */
 function wideWedgeClear(world: World, id: number): void {
   const pr = world.pathing.progress;
   if (id >= pr.wedgeTicks.length || (pr.wedgeTicks[id] === 0 && pr.backTicks[id] === 0 && pr.wedged[id] === 0)) return;
@@ -408,14 +442,19 @@ const isBackingOut = (world: World, id: number): boolean => (world.pathing.progr
 
 /** Lists who backs out, from the last tick's records, so pass 1 doesn't depend on its order. */
 function collectBackers(world: World): void {
+  for (let k = 0; k < backerCount; k++) backing[backers[k] as number] = 0;
   backerCount = 0;
   if (!world.pathing.wideActive) return;
   const pool = world.zombies;
   for (let i = 0; i < pool.aliveCount; i++) {
     const id = pool.aliveIds[i] as number;
-    if (isBackingOut(world, id)) backers[backerCount++] = id;
+    if (!isBackingOut(world, id)) continue;
+    backers[backerCount++] = id;
+    backing[id] = 1;
   }
 }
+
+const touches = (x: number, y: number, r: number, t: { readonly x: number; readonly y: number; readonly radiusM: number }): boolean => Math.hypot(t.x - x, t.y - y) <= r + t.radiusM + CONTACT_EPS_M;
 
 /** `giveWay`'s result: the direction away from the nearest body backing out. */
 const away = { x: 0, y: 0 };
@@ -428,7 +467,7 @@ function giveWay(world: World, x: number, y: number): boolean {
     const dx = x - (pool.x[b] as number);
     const dy = y - (pool.y[b] as number);
     const d = Math.sqrt(dx * dx + dy * dy);
-    if (d >= best || d < COINCIDENT_M) continue;
+    if (d >= best || d < COINCIDENT_M || segmentHitsBuildings(world, pool.x[b] as number, pool.y[b] as number, x, y, 0)) continue; // no wall between them
     best = d;
     away.x = dx / d;
     away.y = dy / d;
@@ -518,6 +557,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
       pool.vx[id] = 0;
       pool.vy[id] = 0;
       if (stats.shield) turnToTarget(world, id, x, y, stats.shield, dtS);
+      wideWedgeClear(world, id); // it attacks or swells: nobody waits for it
       continue;
     }
     // Story 6.8 (F6): a stampede Runner runs its lane (no target, no field, no flanking).
@@ -627,8 +667,13 @@ export const updateZombies: SystemFn = (world, dtS) => {
     }
     if (!wideCounted) wideStallClear(world, id); // Story 6.13: no-op unless a record is running
     if (!wedgeCounted) wideWedgeClear(world, id);
-    const backs = backerCount > 0 && isBackingOut(world, id);
-    if (backerCount > 0 && !backs && !stampede && !holds && !flees && giveWay(world, x, y)) {
+    const backs = backing[id] === 1;
+    // Who has something of its own to do stays at it: at a player or a building, lured, a Looter, a Stalker's reach, the Chained, a rush.
+    if (
+      backerCount > 0 && !backs && !stampede && !holds && !flees && !lureWalk && !runsOn && !goal && !stats.steal && !isRushState(pool.state[id] as number) &&
+      targetBuilding[id] === 0 && (pool.attackCooldownTicks[id] as number) === 0 && !isWideType(world, pool.type[id] as number) &&
+      !(target && touches(x, y, stats.radiusM, target)) && giveWay(world, x, y)
+    ) {
       vx = away.x * speedMps;
       vy = away.y * speedMps;
     }
@@ -1151,9 +1196,9 @@ function resolveOverlaps(world: World): void {
       // Story 5.8 (FR-A): a swelling Bloater is not pushed by the crowd: the other body moves it all.
       // Story 5.14 (AC 3): nor is a zombie held in a bear trap (two pinned bodies: neither moves).
       // Story 15.2: nor a Sleeper getting up. Story 15.4: nor a frozen Stalker.
-      const fi = pool.state[id] === ZOMBIE_STATE.SWELL || pool.state[id] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[id] as number) || (pool.holdTicks[id] as number) > 0 || isGrabState(pool.state[id] as number) || (backerCount > 0 && isBackingOut(world, id)); // Story 15.7
-      const fj = pool.state[j] === ZOMBIE_STATE.SWELL || pool.state[j] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[j] as number) || (pool.holdTicks[j] as number) > 0 || isGrabState(pool.state[j] as number) || (backerCount > 0 && isBackingOut(world, j));
-      if (fi && fj) {
+      const fi = pool.state[id] === ZOMBIE_STATE.SWELL || pool.state[id] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[id] as number) || (pool.holdTicks[id] as number) > 0 || isGrabState(pool.state[id] as number) || backing[id] === 1; // Story 15.7
+      const fj = pool.state[j] === ZOMBIE_STATE.SWELL || pool.state[j] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[j] as number) || (pool.holdTicks[j] as number) > 0 || isGrabState(pool.state[j] as number) || backing[j] === 1;
+      if (fi && fj && !(backing[id] === 1 && backing[j] === 1)) { // two that back out push each other as ever
         hi = 0;
         hj = 0;
       } else if (fi !== fj) {

@@ -570,9 +570,11 @@ export const pathingSchema = z
      * it heads only for cells it can walk to. Held in by narrow bodies, it first backs out for `wideBackS`, unmoved by the crowd, and
      * everyone within `wideGiveWayM` steps away from it.
      */
-    wideWedgeS: z.number().positive().refine(wholeTickS, "pathing.wideWedgeS must be whole ticks").default(1),
-    wideBackS: z.number().positive().refine(wholeTickS, "pathing.wideBackS must be whole ticks").default(1.5),
+    wideWedgeS: z.number().positive().max(60).refine(wholeTickS, "pathing.wideWedgeS must be whole ticks").default(1),
+    wideBackS: z.number().positive().max(60).refine(wholeTickS, "pathing.wideBackS must be whole ticks").default(1.5),
     wideGiveWayM: z.number().positive().max(4).default(2),
+    /** Back-outs within `wideGiveWayM` of the first one before it stops trying there. */
+    wideBackTries: z.number().int().min(1).max(20).default(2),
   })
   .strict();
 

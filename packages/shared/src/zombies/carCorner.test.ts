@@ -349,7 +349,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Its re-review: re-pinned (was 4275957006) only for `evenFps` and `evenMs` there (checked the same way).
  * Story 16.7: re-pinned (was 2808503807) only because `controls.json › build.nearReachM`, `nearKeepM`, `tv.handGlideS`,
  * `handShowMs` and `handTvLagMaxMs` change `balance.version` (checked: without them 2808503807 comes back).
- * Wide-body steering: re-pinned (was 4034404209) only because `zombies.json › pathing.wideWedgeS`, `wideBackS` and `wideGiveWayM`
- * change `balance.version` and the wedge records join `progressHash` (checked: without both 4034404209 comes back, with the rule on).
+ * Wide-body steering: re-pinned (was 4034404209) only because `zombies.json › pathing.wideWedgeS`, `wideBackS`, `wideGiveWayM`
+ * and `wideBackTries` change `balance.version` and the wedge records join `progressHash` (checked: without both 4034404209 comes back, with the rule on).
  */
-const GOLDEN_DIGEST = 4271496178;
+const GOLDEN_DIGEST = 406767955;

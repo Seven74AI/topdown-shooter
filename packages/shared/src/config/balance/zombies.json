@@ -296,7 +296,8 @@
     "wideStuckReachM": 2.5,
     "wideWedgeS": 1,
     "wideBackS": 1.5,
-    "wideGiveWayM": 2
+    "wideGiveWayM": 2,
+    "wideBackTries": 2
   },
   "flank": {
     "coneHalfAngleDeg": 45,
