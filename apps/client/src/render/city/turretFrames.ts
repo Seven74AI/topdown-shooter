@@ -146,7 +146,7 @@ export function* turretPictureSteps(code: TurretSheetCode, name: string, make: M
 /**
  * What stands there until a turret's sheet is baked (a turret is solid: it must never be invisible): the same shapes at one angle,
  * turned by the view, as dark as the baked ones and with their dark edges and grooves, so that the change to the real one hardly
- * shows. What turns has no light side: the light would turn with it. Drawn once, on the main thread: under 2 ms, pixels included.
+ * shows. What turns has no light side: the light would turn with it. Drawn on the main thread, about 2 ms, once.
  */
 export const PLAIN_KEY = "turret_plain";
 const PLAIN_PX = 72;
@@ -161,7 +161,7 @@ export function plainFrames(): { readonly name: string; readonly x: number; read
 }
 /** Matched by eye and by measure to the baked pictures (`docs/art/fix-turret/compare.mts`). */
 const PLAIN_LOOK = {
-  dark: "rgba(4,5,8,0.8)", groove: "rgba(6,8,12,0.75)", night: "rgba(8,12,21,0.57)",
+  dark: "rgba(4,5,8,0.8)", groove: "rgba(6,8,12,0.75)", night: "rgba(8,12,21,0.57)", bowl: "rgba(4,5,8,0.2)",
   edge: [[-0.016, -0.014], [0.016, 0.014]], fall: [[LIGHT_DIR.x * 0.03, LIGHT_DIR.y * 0.03]],
 } as const;
 export function paintPlain(g: CanvasRenderingContext2D): void {
@@ -191,6 +191,11 @@ export function paintPlain(g: CanvasRenderingContext2D): void {
         g.fillStyle = g.strokeStyle = L.groove;
         d.engrave(g);
       }
+    }
+    if (r === 1 && c === 3) { // the dish is a bowl: the light doesn't reach into it
+      g.globalCompositeOperation = "source-atop";
+      g.fillStyle = L.bowl;
+      g.fillRect(-1, -1, 2, 2);
     }
     g.restore();
   }
