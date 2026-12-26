@@ -1,6 +1,6 @@
 # Wide bodies get out of gaps they don't fit through
 
-Status: review
+Status: done
 Branch: `fix-wide-steering`, from master `7602ef1`
 Asked by the designer, 2026-12-26 ("yes fix the 2 small thing", then "I think fixing steer would be better" instead of changing Downtown's map).
 
@@ -126,6 +126,16 @@ The waves don't get harder: a body was wedged 33 times in those 136 runs. No run
 | Lows | Fixed: `wedgeGen` in the hash, upper limits for the two times, the lure's unused argument, the next cell is checked too, two that back out push each other, one list of who backs out per tick. Left: the step of up to 14.5 cm in one tick when a back-out starts. Other steps stay within twice the walking speed, the crowd's usual limit. |
 
 **In a browser** (the ten bodies in the sandbags' corner, a frame every 0.3 s): the crowd turns and opens, the Bloater shuffles back about a metre, and they walk on through the gap. No jump could be seen in the frames; they are stills, not a phone at full speed.
+
+## Re-review round 1 (2026-12-26, narrow, on c55ce4c8) and the merge
+
+Clean: no high or medium. The reviewer's own probes on the head: the six lane cases are tick for tick as on master; the 144-case lane sweep is identical to master line by line (no back-out fires in it); Brute + Riot leaves the corner (1 back-out); 45 pairs of wide bodies in the corner, 120 s: master 29 stuck, head 0. The cap can't be farmed: a spot is the place of the first back-out and resets only more than 2 m away. Door, breach and barricade crowds (36 cases) are identical to master and the rule never fires there. Player held near the corner (324 cases): no place where the head keeps a crowd off. M2 confirmed by probe (a Bloater that swells stops its back-out on that tick). The branch changes no client code, so nothing in it can move `survivorPoseAlloc`.
+
+Left, logged in `deferred-work.md`: a jittered corner crowd with three wide bodies (stage 5) stays stuck on master and on the head; ordinary bot runs differ a little more often (averages unchanged); the 14.6 cm first step of a back-out; `giveWay`'s line check per nearby body (cost not measured again in the re-review).
+
+Not checked in the re-review: the new pinned digest, the builder's new sweep tables, cities, 1-player bots, cost, the look, special zombies, Riot and Brute windups by probe.
+
+Merged as 909198ad (PR #113) on a green `gate` for c55ce4c8, 2026-12-26.
 
 ## Not checked
 
