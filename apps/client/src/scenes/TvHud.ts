@@ -317,6 +317,7 @@ export class TvHud {
     s.attack = m.bossVisible && boss?.attackShows(m) === true;
     this.words(m, nowMs);
     s.cardH = this.card?.h ?? 0;
+    this.layout.card = this.card;
     this.layout.update(width, height, s);
     this.tagsAt(m);
     this.place(m, nowMs, dt);

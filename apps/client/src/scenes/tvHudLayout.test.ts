@@ -166,6 +166,34 @@ describe("Story 16.6 part B AC 3: survivors at every edge, views that split and 
     expect(counts.size).toBeGreaterThan(1);
   });
 
+  it("a survivor just under the new zombie's card: the name goes under them and the card stays whole; under the card it gives way", () => {
+    const map = new SplitMap(new ScreenLayout(balance.controls.tv));
+    const l = new TvLayout();
+    const tags = newTvTags();
+    const at = { x: 0, y: 0 };
+    map.screenW = 1920;
+    map.screenH = 1080;
+    map.here[0] = 1;
+    map.x[0] = 24;
+    map.y[0] = 16;
+    for (let k = 0; k < 200; k++) map.layout.update(0.05, map.x, map.y, map.here, 1920 / 1080, 48, 32, "diagonal");
+    map.on = true;
+    map.ppm = 1920 / map.layout.widthM;
+    l.update(1920, 1080, shownFor(1920, 1080, l, 1, {}));
+    const ring = TV.RING_M * map.ppm;
+    placeTag(l, map, 0, 80, false, 1, tags[0]!, at);
+    const t = { ...tags[0]! };
+    expect(t.below).toBe(false);
+    l.card = { x: t.bx - 200, y: t.y - 150, w: 400, h: 150 }; // its foot reaches the name, not the ring
+    expect(overSurvivor(l.card, tags, ring)).toBe(true); // before: the name alone faded it
+    placeTag(l, map, 0, 80, false, 1, tags[0]!, at);
+    expect(tags[0]!.below).toBe(true);
+    expect(overSurvivor(l.card, tags, ring)).toBe(false);
+    l.card = { x: t.bx - 200, y: t.by - 100, w: 400, h: 150 };
+    placeTag(l, map, 0, 80, false, 1, tags[0]!, at);
+    expect(overSurvivor(l.card, tags, ring)).toBe(true);
+  });
+
   it("review M1: four survivors at the map's top middle stand under the arrival banner: it gives way within the fade, and comes back", () => {
     const map = new SplitMap(new ScreenLayout(balance.controls.tv));
     const l = new TvLayout();

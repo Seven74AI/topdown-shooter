@@ -104,6 +104,8 @@ export class TvLayout {
   readonly rects: readonly HudRect[] = Array.from({ length: BLOCK.N }, rect);
   /** The top of what stands under the wave plate. */
   signY = 0;
+  /** The new zombie's card there (null: none): a name steps aside for it as for a plate. */
+  card: Readonly<HudRect> | null = null;
 
   update(w: number, h: number, s: Readonly<TvShown>): void {
     const u = (this.u = tvUnit(w, h));
@@ -148,7 +150,7 @@ export class TvLayout {
   /** A plate stands within `pad` px of the box round (x, y). */
   hits(x: number, y: number, halfW: number, halfH: number, pad = 0): boolean {
     for (const r of this.rects) if (r.w > 0 && over(r, x, y, halfW + pad, halfH + pad)) return true;
-    return false;
+    return this.card !== null && over(this.card, x, y, halfW + pad, halfH + pad);
   }
 
   /** Moves a label (its middle in `at`) off the plates and onto the screen: under what stands at the top, over what stands at the foot. */
