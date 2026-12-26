@@ -9,6 +9,16 @@ const CUT_DEPTH = -1e6;
 const UNCUT_DEPTH = 1e6;
 /** How far the marks reach past a side of the shape (m): past any view's box. */
 const OUT_M = 200;
+/** A view's camera: `before` gets that view's darkness, rain and marks ready, before Phaser asks which objects it shows. */
+class ViewCamera extends Phaser.Cameras.Scene2D.Camera {
+  constructor(private readonly before: () => void) {
+    super(0, 0, 1, 1);
+  }
+  override preRender(): void {
+    super.preRender();
+    this.before();
+  }
+}
 /** A side this level or upright is a side of the box itself. */
 const LEVEL_M = 1e-6;
 
@@ -21,6 +31,9 @@ export class SplitCameras {
   readonly map: SplitMap;
   private readonly layout: ScreenLayout;
   private readonly cams: Phaser.Cameras.Scene2D.Camera[] = [];
+  /** Story 16.5: view `i` is drawn next; `box` is what its camera covers (m, without the shake). */
+  beforeView: ((i: number, box: Phaser.Geom.Rectangle) => void) | null = null;
+  private readonly kick = new Phaser.Math.Vector2();
   /** What lies outside the shape of the view being drawn. */
   private readonly outside: Phaser.GameObjects.Graphics;
   /** In drawing order: mark the outside; the last one, over everything, wipes the marks. */
@@ -37,7 +50,10 @@ export class SplitCameras {
     this.map = new SplitMap(this.layout);
     const main = scene.cameras.main;
     for (let i = 0; i < MAX_CELLS; i++) {
-      const c = scene.cameras.add(0, 0, 1, 1).setVisible(false).setRoundPixels(main.roundPixels);
+      const c = new ViewCamera(() => this.beforeView?.(i, c.worldView));
+      scene.cameras.addExisting(c);
+      c.setScene(scene);
+      c.setVisible(false).setRoundPixels(main.roundPixels);
       c.inputEnabled = false;
       this.cams.push(c);
     }
@@ -113,8 +129,26 @@ export class SplitCameras {
     this.layout.reset();
   }
 
-  shake(ms: number, intensity: number): void {
-    for (const c of this.cams) if (c.visible) c.shake(ms, intensity);
+  /**
+   * Story 16.5: shakes each view by its survivor nearest to world point (x, y): `strength(m away)` is a share of the whole
+   * screen, as on a phone. A view with nobody in range stays still.
+   */
+  shake(ms: number, x: number, y: number, strength: (distM: number) => number, intensityFor: (fraction: number, zoom: number) => number): void {
+    const m = this.map;
+    for (let i = 0; i < this.layout.count; i++) {
+      const c = m.on ? (this.cams[i] as Phaser.Cameras.Scene2D.Camera) : this.scene.cameras.main;
+      const d = m.nearestOf((this.layout.views[i] as LayoutView).mask, x, y);
+      const k = d < Infinity && c.visible ? strength(d) : 0;
+      if (k <= 0) continue;
+      const amount = intensityFor(k, m.ppm);
+      // Phaser shakes by a share of the camera's own box: a small view moves as far as the whole screen would
+      c.shake(ms, this.kick.set((amount * m.screenW) / c.width, (amount * m.screenH) / c.height) as unknown as number);
+    }
+  }
+
+  /** The pause: no view goes on shaking. */
+  stopShake(): void {
+    for (const c of this.cams) c.shakeEffect.reset();
   }
 
   private show(on: boolean): void {

@@ -48,6 +48,8 @@ interface DarkImage {
   setVisible(v: boolean): DarkImage;
   setPosition(x: number, y: number): DarkImage;
   setDisplaySize(w: number, h: number): DarkImage;
+  setCrop(x?: number, y?: number, w?: number, h?: number): DarkImage;
+  isCropped: boolean;
   destroy(): void;
   visible: boolean;
 }
@@ -68,6 +70,8 @@ interface DarkImage {
 /** Story 12.3 (AC 6): how much of the darkness the dawn lifts east of its line (1 = all), and the ramp strip's width (px). */
 export const DAWN_LIFT = 0.9;
 const DAWN_RAMP_PX = 64;
+/** The fog layer's size for a darkness layer of `px`. */
+const fogPx = (px: number): number => Math.max(1, Math.ceil(px * FOG_GL_RES));
 
 export class DarknessView {
   private canvas: HTMLCanvasElement | null = null;
@@ -84,6 +88,9 @@ export class DarknessView {
   private image: DarkImage | null = null;
   private w = 0;
   private h = 0;
+  /** The size of the whole layer: more than `w` × `h` while it draws one view of several (Story 16.5). */
+  private fullW = 0;
+  private fullH = 0;
   private readonly stamps: LightStampSet;
   /** What the last paint drew (the registry's repaint draws it again). */
   private alpha = 0;
@@ -100,6 +107,8 @@ export class DarknessView {
    * warm tints (fires still glow through it), so a blackout + fog frame is one full-screen layer.
    */
   fog: {
+    /** Story 16.5: a TV's fog with the lights on: painted here with no darkness under it. */
+    readonly alone?: boolean;
     paintInto(g: CanvasRenderingContext2D, w: number, h: number, k: number, vx: number, vy: number): void;
     /** Story 10.2 (B8): the same fog drawn on the GPU into `target`, built in `scratch` (a layer of the same size). */
     paintGl(target: GlLayer, scratch: () => GlLayer | null, w: number, h: number, k: number, vx: number, vy: number): void;
@@ -134,24 +143,47 @@ export class DarknessView {
    * is this frame's `planDarkness`.
    */
   update(world: World, plan: DarknessPlan, viewX: number, viewY: number, viewW: number, viewH: number, zoom: number, gameW: number, gameH: number): void {
-    if (!isBlackout(world)) {
+    const k2 = 1 + 2 * DARKNESS_PAD;
+    const w = Math.max(1, Math.ceil(gameW * k2 * DARKNESS_RES));
+    const h = Math.max(1, Math.ceil(gameH * k2 * DARKNESS_RES));
+    this.draw(world, plan, viewX - viewW * DARKNESS_PAD, viewY - viewH * DARKNESS_PAD, viewW * k2, viewH * k2, w, h, w, h, zoom);
+  }
+
+  /**
+   * Story 16.5: one view of a split TV, right before its camera draws: (x, y, w, h) what it covers (m, its margin against the
+   * shake included), `screenW` × `screenH` the whole screen (px). All views share the one layer of the screen's size, one after
+   * the other: the same memory as one view, and never made anew while the views change size.
+   */
+  updateView(world: World, plan: DarknessPlan, x: number, y: number, w: number, h: number, zoom: number, screenW: number, screenH: number): void {
+    const k = zoom * DARKNESS_RES;
+    const k2 = 1 + 2 * DARKNESS_PAD;
+    const fullW = Math.max(1, Math.ceil(screenW * k2 * DARKNESS_RES));
+    const fullH = Math.max(1, Math.ceil(screenH * k2 * DARKNESS_RES));
+    const pw = Math.min(fullW, Math.max(1, Math.ceil(w * k)));
+    const ph = Math.min(fullH, Math.max(1, Math.ceil(h * k)));
+    this.draw(world, plan, x, y, pw / k, ph / k, pw, ph, fullW, fullH, zoom);
+  }
+
+  /** Story 16.5: a TV's fog with the lights on: no darkness under it. */
+  private fogOnly = false;
+
+  private draw(world: World, plan: DarknessPlan, px: number, py: number, dw: number, dh: number, w: number, h: number, fullW: number, fullH: number, zoom: number): void {
+    this.fogOnly = !isBlackout(world) && this.fog?.alone === true;
+    if (!isBlackout(world) && !this.fogOnly) {
       if (this.image?.visible) this.image.setVisible(false);
       if (this.glImage?.visible) this.glImage.setVisible(false);
       return;
     }
-    const k2 = 1 + 2 * DARKNESS_PAD;
-    const w = Math.max(1, Math.ceil(gameW * k2 * DARKNESS_RES));
-    const h = Math.max(1, Math.ceil(gameH * k2 * DARKNESS_RES));
-    const px = viewX - viewW * DARKNESS_PAD;
-    const py = viewY - viewH * DARKNESS_PAD;
-    if (this.gl && this.glFrame(world, plan, px, py, viewW * k2, viewH * k2, w, h, zoom)) return;
+    if (this.gl && this.glFrame(world, plan, px, py, dw, dh, w, h, fullW, fullH, zoom)) return;
     if (this.glImage?.visible) {
       // review L5: the GPU layer couldn't be made this frame: hide its image, and make the 2D canvas afresh (the GPU
       // frames set w / h without a canvas of that size)
       this.glImage.setVisible(false);
-      this.w = this.h = 0;
+      this.fullW = this.fullH = 0;
     }
-    if (w !== this.w || h !== this.h || !this.image) this.make(w, h);
+    if (fullW !== this.fullW || fullH !== this.fullH || !this.image) this.make(fullW, fullH);
+    this.w = w;
+    this.h = h;
     this.alpha = darknessAlpha(world);
     this.look = darkLookFor(world.lights.blackoutPct);
     this.plan = plan;
@@ -162,8 +194,17 @@ export class DarknessView {
     if (g) this.paint(g);
     this.tex?.refresh();
     this.uploads++;
-    const img = this.image as DarkImage;
-    img.setPosition(px, py).setDisplaySize(viewW * k2, viewH * k2);
+    this.place(this.image as DarkImage, px, py, dw, dh);
+  }
+
+  /** The used part of the layer over (px, py, dw, dh). */
+  private place(img: DarkImage, px: number, py: number, dw: number, dh: number): void {
+    const { w, h, fullW, fullH } = this;
+    if (w !== fullW || h !== fullH) img.setPosition(px, py).setDisplaySize((dw * fullW) / w, (dh * fullH) / h).setCrop(0, 0, w, h);
+    else {
+      if (img.isCropped) img.isCropped = false;
+      img.setPosition(px, py).setDisplaySize(dw, dh);
+    }
     if (!img.visible) img.setVisible(true);
   }
 
@@ -171,8 +212,8 @@ export class DarknessView {
    * Story 10.2 (B8): the frame on the GPU (`GlLayer`, no canvas paint, no upload). False when the layer can't be made
    * (then the 2D path draws this frame).
    */
-  private glFrame(world: World, plan: DarknessPlan, px: number, py: number, dw: number, dh: number, w: number, h: number, zoom: number): boolean {
-    const l = (this.gl as GlLayers).get(DARKNESS_GL_KEY, w, h);
+  private glFrame(world: World, plan: DarknessPlan, px: number, py: number, dw: number, dh: number, w: number, h: number, fullW: number, fullH: number, zoom: number): boolean {
+    const l = (this.gl as GlLayers).get(DARKNESS_GL_KEY, w, h, fullW, fullH);
     if (!l) return false;
     if (l !== this.glLayer || !this.glImage) {
       this.glLayer = l;
@@ -181,6 +222,8 @@ export class DarknessView {
     }
     this.w = w;
     this.h = h;
+    this.fullW = fullW;
+    this.fullH = fullH;
     this.alpha = darknessAlpha(world);
     this.look = darkLookFor(world.lights.blackoutPct);
     if (this.look !== this.lookRgbOf) {
@@ -193,20 +236,19 @@ export class DarknessView {
     this.vy = py;
     this.paintGl(l);
     l.flush();
-    const img = this.glImage as DarkImage;
-    img.setPosition(px, py).setDisplaySize(dw, dh);
-    if (!img.visible) img.setVisible(true);
+    this.place(this.glImage as DarkImage, px, py, dw, dh);
     if (this.image?.visible) this.image.setVisible(false);
     return true;
   }
 
-  private readonly fogScratch = (): GlLayer | null => (this.gl ? this.gl.get(DARKNESS_GL_FOG_KEY, Math.max(1, Math.ceil(this.w * FOG_GL_RES)), Math.max(1, Math.ceil(this.h * FOG_GL_RES))) : null);
+  private readonly fogScratch = (): GlLayer | null => (this.gl ? this.gl.get(DARKNESS_GL_FOG_KEY, fogPx(this.w), fogPx(this.h), fogPx(this.fullW), fogPx(this.fullH)) : null);
 
   /** `paint` on the GPU: the same steps (fill, stamps cut out, dawn, fog, warm tints), as `GlLayer` commands. */
   private paintGl(l: GlLayer): void {
     this.paints++;
     l.clear();
-    if (this.alpha <= 0) return;
+    if (this.fogOnly) this.fog?.paintGl(l, this.fogScratch, this.w, this.h, this.k, this.vx, this.vy);
+    if (this.fogOnly || this.alpha <= 0) return;
     const look = this.look;
     l.fill(this.lookRgb, this.alpha);
     const plan = this.plan;
@@ -258,8 +300,8 @@ export class DarknessView {
   /** (Re)makes the canvas texture at w × h (first blackout frame, or the game canvas resized). */
   private make(w: number, h: number): void {
     this.dropTexture();
-    this.w = w;
-    this.h = h;
+    this.fullW = w;
+    this.fullH = h;
     const c = this.makeCanvas();
     c.width = w;
     c.height = h;
@@ -275,8 +317,9 @@ export class DarknessView {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = "source-over";
     g.globalAlpha = 1;
-    if (this.alpha <= 0) {
+    if (this.fogOnly || this.alpha <= 0) {
       g.clearRect(0, 0, this.w, this.h);
+      if (this.fogOnly) this.fog?.paintInto(g, this.w, this.h, this.k, this.vx, this.vy);
       return;
     }
     const look = this.look;

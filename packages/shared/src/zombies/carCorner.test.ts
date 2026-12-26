@@ -322,7 +322,10 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Its part B: re-pinned (was 314969581) only for the dog's numbers in that version and a 16th place (checked: without them 314969581 comes back).
  * Story 16.4: re-pinned (was 2187501549) only because the TV's numbers (`controls.json › tv`) change `balance.version` (checked: without
  * them in the version 2187501549 comes back). Its review: re-pinned (was 321197478) only for more of those numbers (checked the same way).
- * Story 16.7: re-pinned (was 3155549059) only because `controls.json › build.nearReachM`, `nearKeepM`, `tv.handGlideS` and `handShowMs`
- * change `balance.version` (checked: without them in the version 3155549059 comes back).
+ * Story 16.5: re-pinned (was 3155549059) only for ten more numbers there (checked: with the files before them 3155549059 comes back).
+ * Its review: re-pinned (was 3186720969) only for `slowFps` and `fastFps` there (checked the same way).
+ * Its re-review: re-pinned (was 4275957006) only for `evenFps` and `evenMs` there (checked the same way).
+ * Story 16.7: re-pinned (was 2808503807) only because `controls.json › build.nearReachM`, `nearKeepM`, `tv.handGlideS` and `handShowMs`
+ * change `balance.version` (checked: without them 2808503807 comes back).
  */
-const GOLDEN_DIGEST = 747444363;
+const GOLDEN_DIGEST = 377338303;

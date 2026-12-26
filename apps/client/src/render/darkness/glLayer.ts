@@ -13,6 +13,7 @@ import { addFrameTexture, addMirrorTexture, removeFrameTexture, removeMirror } f
  * queue is the engine's).
  */
 export interface GlLayer {
+  /** The part in use, from the top left corner (the whole layer, unless `GlLayers.get` was asked for less). */
   readonly w: number;
   readonly h: number;
   /** Everything transparent. */
@@ -71,16 +72,18 @@ class DynamicLayer implements GlLayer {
     private readonly kit: GlKit,
     readonly key: string,
     readonly dt: Phaser.Textures.DynamicTexture,
-    readonly w: number,
-    readonly h: number,
+    readonly fullW: number,
+    readonly fullH: number,
   ) {}
+  w = 0;
+  h = 0;
 
   clear(): void {
     this.dt.clear();
   }
 
   fill(rgb: number, alpha: number, x?: number, y?: number, w?: number, h?: number): void {
-    this.dt.fill(rgb, alpha, x, y, w, h);
+    this.dt.fill(rgb, alpha, x ?? 0, y ?? 0, w ?? this.w, h ?? this.h);
   }
 
   stamp(src: HTMLCanvasElement, x: number, y: number, sx: number, sy: number, rot: number, ox: number, oy: number, alpha: number, erase: boolean): void {
@@ -148,10 +151,18 @@ export class GlLayers {
     return r?.gl != null && typeof scene.textures?.addDynamicTexture === "function";
   }
 
-  /** The layer `key` at w × h (made, or re-made when the size changed). */
-  get(key: string, w: number, h: number): GlLayer | null {
+  /** The layer `key` at w × h (made, or re-made when the size changed). Story 16.5: of a layer of `fullW` × `fullH`, only w × h is used. */
+  get(key: string, w: number, h: number, fullW = w, fullH = h): GlLayer | null {
+    const l = this.full(key, fullW, fullH);
+    if (!l) return null;
+    l.w = w;
+    l.h = h;
+    return l;
+  }
+
+  private full(key: string, w: number, h: number): DynamicLayer | null {
     const old = this.layers.get(key);
-    if (old && old.w === w && old.h === h) return old;
+    if (old && old.fullW === w && old.fullH === h) return old;
     this.kit ??= new GlKit(this.scene);
     if (old) removeFrameTexture(this.scene, key);
     const dt = addFrameTexture(this.scene, key, w, h);

@@ -1,3 +1,4 @@
+import { offSplit } from "./split/offSplit";
 import * as Phaser from "phaser";
 import {
   BOSS_TARGET,
@@ -302,7 +303,7 @@ export class TurretView {
       if (!t) continue;
       const s = this.take(n, b, t.smart !== undefined);
       n++;
-      const seen = !view || view.width <= 0 || (s.x > view.x - SEEN_MARGIN_M && s.x < view.right + SEEN_MARGIN_M && s.y > view.y - SEEN_MARGIN_M && s.y < view.bottom + SEEN_MARGIN_M);
+      const seen = !view || view.width <= 0 || (s.x > view.x - SEEN_MARGIN_M && s.x < view.right + SEEN_MARGIN_M && s.y > view.y - SEEN_MARGIN_M && s.y < view.bottom + SEEN_MARGIN_M && !offSplit(s.x, s.y, SEEN_MARGIN_M));
       this.health(s, b, world, seen);
       const ax = b.aimX;
       const ay = b.aimY;

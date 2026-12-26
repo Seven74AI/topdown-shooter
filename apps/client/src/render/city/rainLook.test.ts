@@ -35,7 +35,7 @@ describe("Story 9.20 rain (AC 6, 7)", () => {
   });
 
   it("?fx=low halves the hits too (RainView: 16 × level × the setting × 0.5)", () => {
-    expect(rainSrc).toMatch(/Math\.round\(SPLASH_POOL \* Math\.min\(1, level \* rk\) \* \(this\.lowFx \? 0\.5 : 1\)\)/);
+    expect(rainSrc).toMatch(/Math\.round\(this\.maxHits \* Math\.min\(1, level \* rk\) \* \(this\.lowFx \? 0\.5 : 1\)\)/);
   });
 
   it("B1: the rain sits at street level, under every hazard and body, over the street and the wet patches", () => {

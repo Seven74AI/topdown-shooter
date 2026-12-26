@@ -123,7 +123,7 @@ Shifting the 40 ms by ± 15 ms or more matches fewer pictures on the clean line.
 - **`GameScene.ts` (near 16.5):** the field, creation, destruction and one update line of `handsView` (on the TV it runs in place of `ghostView.update`), and the shop's open/close/feed moved to `ui/shopFlow.ts`. No camera, darkness or effect line.
 - **`BuildingView.ts`:** the preview's drawing moved to `PlacementPreview.ts`, unchanged. Depth 13, as today.
 - `NetSimHost.ts`: now extends `RunRequests`; `applyPlayer` calls `mirrorPlayer`.
-- **`controls.json`:** 4 numbers. The digest in `carCorner.test.ts` moved 3155549059 → 747444363 (checked: without them the old one comes back). Whichever of 16.5 and 16.7 lands second re-pins it.
+- **`controls.json`:** 4 numbers. The digest in `carCorner.test.ts` moved 2808503807 (16.5) → 377338303 on the tree merged with 16.5 (checked: with master's two balance files 2808503807 comes back).
 - **Protocol 19**; next free 20.
 - `overlay.css`: one line changes the phone game's shop too: a weapon's name in a very narrow upgrade column is 14 px ("Flamethrower" was cut at 568 × 320 with a notch).
 - `tools/tv/tvPages.ts`: its set-up moved to `pagesRig.ts` (run again: no errors). `controllersInRun.test.ts`: its phone moved to `controllerPhone.ts`.
@@ -138,6 +138,7 @@ Changed: `apps/client/src/controller/{ControllerGame,ControllerHost,controllerLa
 
 - 2026-12-25: built.
 - 2026-12-26: review findings fixed (4 medium, 11 low).
+- 2026-12-26: merged master with 16.5; digest re-pinned. Looked at again with 16.5's darkness: `8b-dark-and-split`, three views, the dividing line. Both carried buildings stay clear in the dark.
 
 ## Senior Developer Review (AI)
 

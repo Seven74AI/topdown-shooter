@@ -1,3 +1,4 @@
+import type { EdgeMarks } from "./split/edgeMarks";
 import type * as Phaser from "phaser";
 import type { World } from "@topdown/shared";
 import { EVENT_ATLAS, EVENT_FRAMES, ensureEventTextures } from "./city/eventArt";
@@ -22,6 +23,8 @@ import { guardTextures } from "./city/canvasTexture";
 const BADGE_RING_W_CSS_PX = 2.5;
 
 export class LootBagView {
+  /** Story 16.5 (a TV): this frame's marks go here, and nothing is drawn at the edge; null: today's edge arrow. */
+  marks: EdgeMarks | null = null;
   private readonly ring: Phaser.GameObjects.Image;
   private readonly bag: Phaser.GameObjects.Image;
   private readonly glint: Phaser.GameObjects.Image;
@@ -93,7 +96,8 @@ export class LootBagView {
     // OA2: the off-screen badge (D5).
     const pxPerM = vw > 0 ? sw / vw : 1;
     const sizePx = EVENT_ARROW_CSS_PX * k;
-    const onEdge = look.visible && placeSecondEventArrow((look.x - vx) * pxPerM, (look.y - vy) * pxPerM, sw, sh, insets, k, sizePx, controls, eventArrow, this.badgeAt, this.badgeHold);
+    if (this.marks && look.visible) this.marks.add(look.x, look.y, LOOT_ATLAS, LOOT_BADGE_FRAME, EVENT_ATLAS, EVENT_FRAMES.arrowTipWhite).arc = look.left;
+    const onEdge = look.visible && !this.marks && placeSecondEventArrow((look.x - vx) * pxPerM, (look.y - vy) * pxPerM, sw, sh, insets, k, sizePx, controls, eventArrow, this.badgeAt, this.badgeHold);
     if (!look.visible) {
       this.badgeAt.side = 0;
       this.badgeHold.side = 0;

@@ -35,4 +35,19 @@ describe("Story 16.4 (AC 5): how the TV splits its screen", () => {
     tvSettingsStore.setSplit("straight");
     expect(tvSettingsStore.split).toBe("straight");
   });
+  it("Story 16.5: a slow computer gets straight lines in its run, says so, and the choice stays; straight by choice says nothing", () => {
+    const kept = disk();
+    const told: string[] = [];
+    const off = tvSettingsStore.subscribe((s) => told.push(s));
+    tvSettingsStore.setTooSlow(true);
+    tvSettingsStore.setTooSlow(true);
+    expect([tvSettingsStore.inRun, tvSettingsStore.split, tvSettingsStore.tooSlow]).toEqual(["straight", "diagonal", true]);
+    expect([told.length, kept.size]).toEqual([1, 0]); // the menu hears it once; nothing is kept for the next run
+    tvSettingsStore.setTooSlow(false);
+    expect([tvSettingsStore.inRun, tvSettingsStore.tooSlow]).toEqual(["diagonal", false]);
+    tvSettingsStore.setSplit("straight");
+    tvSettingsStore.setTooSlow(true);
+    expect(tvSettingsStore.tooSlow).toBe(false);
+    off();
+  });
 });

@@ -239,3 +239,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 ## From Story 16.4 (2026-12-25)
 
 - **A downed survivor's name covers part of the heart badge on the TV** (low, looks only; owner: Story 16.6). Same height formula as the phone game: check it on a phone too.
+
+## From Story 16.5 (2026-12-26 re-review)
+
+- **A clear circle in the fog can jump to full in one frame when two views of the TV join** (low, looks only; owner: Epic 16). Measured by the reviewer: 51 times in 40 minutes of random walking, the same before and after the review's fixes. `render/split/lookers.ts › ViewLookers`.

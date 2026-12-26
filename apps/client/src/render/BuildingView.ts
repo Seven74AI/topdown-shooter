@@ -1,3 +1,4 @@
+import { offSplit } from "./split/offSplit";
 import * as Phaser from "phaser";
 import { MAX_PLAYERS, buildingStats, turretStats, type Balance, type Box, type Building, type World } from "@topdown/shared";
 import type { Placement } from "../scenes/placement";
@@ -209,7 +210,7 @@ export class BuildingView {
       const fh = img.frame.height;
       // review L6: the shared glints go to buildings on screen (with a 2 m margin), not to the first in the list
       const view = this.scene.cameras?.main?.worldView;
-      if (view && (xf.x < view.x - 2 || xf.x > view.right + 2 || xf.y < view.y - 2 || xf.y > view.bottom + 2)) continue;
+      if (view && (xf.x < view.x - 2 || xf.x > view.right + 2 || xf.y < view.y - 2 || xf.y > view.bottom + 2 || offSplit(xf.x, xf.y, 2))) continue;
       for (let k = 0; k < fx.spots.length && g < this.glints.length; k++) {
         const a = glintAlpha(t, k, seed);
         if (a <= 0.01) continue;

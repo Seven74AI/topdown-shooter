@@ -1,3 +1,4 @@
+import { offSplit, toMiddle2 } from "./split/offSplit";
 import * as Phaser from "phaser";
 import { BLOATER_SWELL_FRAMES, BRUTE_WINDUP_FRAMES, SPITTER_WINDUP_FRAMES, ZOMBIE_FRAMES, ensureAtlases } from "./city/spriteAtlas";
 import { fuseProgress, swellPulse, swellStage, swellTint } from "./bloaterLook";
@@ -1126,7 +1127,7 @@ export class ZombieView {
 
   /**
    * Story 9.13 (B4, AC 4): who gets the full animation, every `CAP_EVERY_FRAMES` frames: the zombies nearest the
-   * camera's centre, up to `caps.anim` (of those the first `caps.sheen` also get the sheen); the nearest
+   * camera's centre (Story 16.5: the middle of a TV's views), up to `caps.anim` (of those the first `caps.sheen` also get the sheen); the nearest
    * `caps.bloater` Bloaters and `caps.spitter` Spitters among them get their FX slot (a slot kept stays the same).
    */
   private capPass(world: Readonly<World>): void {
@@ -1138,10 +1139,8 @@ export class ZombieView {
     for (let i = 0; i < z.aliveCount; i++) {
       const id = z.aliveIds[i] as number;
       if (isLyingState(z.state[id] as number)) continue;
-      const dx = (z.x[id] as number) - ccx;
-      const dy = (z.y[id] as number) - ccy;
       // the key sorts by distance (cm²) and carries the slot id in its low bits
-      this.capKeys[n++] = Math.min(4e9, Math.floor((dx * dx + dy * dy) * 100)) * 65536 + id;
+      this.capKeys[n++] = Math.min(4e9, Math.floor(toMiddle2(z.x[id] as number, z.y[id] as number, ccx, ccy) * 100)) * 65536 + id;
     }
     const keys = this.capKeys.subarray(0, n);
     keys.sort();
@@ -1226,7 +1225,7 @@ export class ZombieView {
     if (this.swellSince[id] === 0) {
       this.swellSince[id] = now || 1;
       const v = this.scene.cameras.main.worldView;
-      if (x >= v.x && y >= v.y && x <= v.x + v.width && y <= v.y + v.height) {
+      if (x >= v.x && y >= v.y && x <= v.x + v.width && y <= v.y + v.height && !offSplit(x, y, 0)) {
         playSfxAt("zombie_bloater_swell", x, y); // Story 9.10: positional
       }
     }
