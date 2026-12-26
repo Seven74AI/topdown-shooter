@@ -1,6 +1,7 @@
 import { packAtlas, type FrameSpec } from "./atlasLayout";
 import { ctx, withLootCanvas } from "./lootObjects";
 import { groupShadow, renderGroup, type Group } from "./objectiveKit";
+import { LIGHT_DIR } from "./palette";
 import { NIGHT_DARKEN } from "./raisedLook";
 import type { Make, SheetPicture, SheetSpec } from "./sheetBake";
 import { TURRET_BOXES, TURRET_PX_PER_M, type PicBox } from "./turretBoxes";
@@ -143,12 +144,13 @@ export function* turretPictureSteps(code: TurretSheetCode, name: string, make: M
 /* ------------------------------------------------------------------ the plain turret */
 
 /**
- * What stands there until a turret's sheet is baked (a turret is solid: it must never be invisible): the same shapes in flat colours,
- * at one angle, turned by the view. Drawn on the main thread at once: well under a millisecond each.
+ * What stands there until a turret's sheet is baked (a turret is solid: it must never be invisible): the same shapes at one angle,
+ * turned by the view, as dark as the baked ones and with their dark edges and grooves, so that the change to the real one hardly
+ * shows. What turns has no light side: the light would turn with it. Drawn once, on the main thread: under 2 ms, pixels included.
  */
 export const PLAIN_KEY = "turret_plain";
-const PLAIN_PX = 48;
-const PLAIN_CELL = 80;
+const PLAIN_PX = 72;
+const PLAIN_CELL = 120;
 export const PLAIN_W = PLAIN_CELL * 4;
 export const PLAIN_H = PLAIN_CELL * 2;
 export const PLAIN_SCALE = 1 / PLAIN_PX;
@@ -157,7 +159,13 @@ export const plainFrame = (row: number, col: 0 | 1 | 2 | 3): string => `turret_p
 export function plainFrames(): { readonly name: string; readonly x: number; readonly y: number; readonly s: number }[] {
   return [0, 1].flatMap((row) => ([0, 1, 2, 3] as const).map((col) => ({ name: plainFrame(row, col), x: col * PLAIN_CELL, y: row * PLAIN_CELL, s: PLAIN_CELL })));
 }
+/** Matched by eye and by measure to the baked pictures (`docs/art/fix-turret/compare.mts`). */
+const PLAIN_LOOK = {
+  dark: "rgba(4,5,8,0.8)", groove: "rgba(6,8,12,0.75)", night: "rgba(8,12,21,0.57)",
+  edge: [[-0.016, -0.014], [0.016, 0.014]], fall: [[LIGHT_DIR.x * 0.03, LIGHT_DIR.y * 0.03]],
+} as const;
 export function paintPlain(g: CanvasRenderingContext2D): void {
+  const L = PLAIN_LOOK;
   for (const r of [0, 1] as const) for (const c of [0, 1, 2, 3] as const) {
     const groups = c === 3 ? partGroups(r, 0, 0) : STACK[r].filter((l) => (c === 0 ? l === "base" : c === 1 ? l === "gun" || l === "mount" : l === "arm" || l === "cable")).flatMap((l) => layerGroups(r, l, 0, 0));
     g.save();
@@ -166,15 +174,29 @@ export function paintPlain(g: CanvasRenderingContext2D): void {
     g.clip();
     g.translate((c + 0.5) * PLAIN_CELL, (r + 0.5) * PLAIN_CELL);
     g.scale(PLAIN_PX, PLAIN_PX);
-    for (const d of groups) for (const p of d.parts) {
-      g.fillStyle = g.strokeStyle = p.col;
-      p.shape(g);
+    for (const d of groups) {
+      // a dark edge, then the group's parts. The foot never turns: its edge is a shadow, where the light sends it
+      g.fillStyle = g.strokeStyle = L.dark;
+      for (const [x, y] of c === 0 ? L.fall : L.edge) {
+        g.save();
+        g.translate(x, y);
+        for (const p of d.parts) p.shape(g);
+        g.restore();
+      }
+      for (const p of d.parts) {
+        g.fillStyle = g.strokeStyle = p.col;
+        p.shape(g);
+      }
+      if (d.engrave) {
+        g.fillStyle = g.strokeStyle = L.groove;
+        d.engrave(g);
+      }
     }
     g.restore();
   }
   g.save();
   g.globalCompositeOperation = "source-atop";
-  g.fillStyle = `rgba(14,18,30,${NIGHT_DARKEN})`;
+  g.fillStyle = L.night;
   g.fillRect(0, 0, PLAIN_W, PLAIN_H);
   g.restore();
 }
