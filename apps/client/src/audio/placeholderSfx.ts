@@ -276,7 +276,8 @@ export function startSoundUntouched(waiting: (on: boolean) => void): void {
     tell();
   }, AUTOPLAY_GRACE_MS);
   void c.resume().catch(() => {});
-  for (const e of ["pointerdown", "keydown"]) document.addEventListener(e, unlockAudio);
+  // a mouse counts as it goes down, a finger only as it goes up (review M2); while the context runs, `unlockAudio` does nothing
+  for (const e of ["pointerdown", "pointerup", "touchend", "keydown"]) document.addEventListener(e, unlockAudio);
 }
 const AUTOPLAY_GRACE_MS = 600;
 
