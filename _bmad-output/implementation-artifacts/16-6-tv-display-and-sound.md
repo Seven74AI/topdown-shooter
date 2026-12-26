@@ -4,7 +4,7 @@ baseline_commit: 7960af6b
 
 # Story 16.6: TV display and sound
 
-Status: in progress (part A built, in review); part B waits for the designer's four picks (PL, TP, BO, LN)
+Status: in progress (part A done, PR #110); part B waits for the designer's four picks (PL, TP, BO, LN)
 
 Read first: `epics.md` › Epic 16, stories `16-2` to `16-8` in this folder (`16-8` › Notes for Story 16.6 above all), `docs/art/tv-display/README.md` (the proposal page). The designer tests only at the end (16.9).
 
@@ -20,7 +20,7 @@ As a player, I want to read and hear the TV from the sofa, so that I rarely look
 4. **Every player's own sounds** are on the TV: shots, reload, empty weapon, hurt, down, out, revive, purchase, placing, "can't place there". Four at once stay clear: nothing distorts, and no survivor sounds like "me" while the others are quiet.
 5. The phones in a TV room stay silent, as today; vibration unchanged.
 6. **Sound on the TV without a touch:** a browser may keep a page silent until somebody clicks or presses a key on it. The TV page says so in its lobby while that is so ("Click once for sound") and stops saying it at once after. It never blocks the game.
-7. The controller says "You are the host now" and "<name> left" as the phone game does.
+7. The controller says "You are now the host" and "<name> left" as the phone game does.
 8. On the TV nothing waits for a press that can't come: no "RUN REWARDS / Saving…", no "Report a problem", no ☰ in a run, no dead vote buttons. The menu's note for a slow computer is shown another way.
 9. The scale doesn't jump when the extraction film starts: the views join into the film smoothly, or cut on purpose, whichever looks right in motion.
 10. A downed survivor's name doesn't cover the heart badge or the revive ring, on the TV and on a phone if it happens there too.
@@ -184,3 +184,11 @@ A limiter (`limitMaster` in `audio/buses.ts`) sits on the TV page's output only.
 
 - 2026-12-26: part A built (A1 to A4). Part B not started.
 - 2026-12-26: review of part A: 2 medium and 6 low fixed, 2 low accepted.
+
+### Re-review, round 1 (head `3977023a`): APPROVE
+
+M1, M2, L1, L2, L3, L5, L7, L8 fixed; nothing high or medium. Two new lows:
+- N1: the last three lines of the L1 test in `render/cameraDirector.test.ts` can't fail (in `deferred-work.md`).
+- N2: "Click once for sound" covers a bit of the ground at the bottom left until the click. Accepted by the main session.
+
+Part A merged as `46ac1e00` (PR #110), CI `gate` green. Part B waits for the four picks.

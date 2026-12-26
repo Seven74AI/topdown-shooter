@@ -232,17 +232,17 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 ## From Story 16.3 (2026-12-25)
 
 - **A phone that opens a TV room's link still downloads the start page's city, street and effect pictures** (low; owner: Story 16.8). The page fetches them in the background before it knows which room it joins; a controller never uses them. `/j/<code>` could ask first and skip them. Tried in 16.8 and taken out (review M1): a run decides at its start which pictures it uses, so a phone game's page that waits for its room loses them for that run. It needs a cheap question to the server (is this code a TV room?) before the page opens the game.
-- **A controller doesn't say "you are the host now" or "X left"** (low; owner: Story 16.6; review L8 of 16.3). The phone game shows them in its HUD, which a controller doesn't start; the host's choices themselves are in the lobby and work.
+- ~~**A controller doesn't say "you are the host now" or "X left"**~~ **done in Story 16.6 part A (PR #110)** (low; owner: Story 16.6; review L8 of 16.3). The phone game shows them in its HUD, which a controller doesn't start; the host's choices themselves are in the lobby and work.
 
 ## From Story 16.2 (2026-12-25)
 
 - **Fixed in Story 16.3 (the server sets the clock again while frozen).** A dropped player's "reconnecting m:ss" stands still while a TV room is frozen (low, looks only; owner: Story 16.3, which builds the phones' screens; review L8). `heldUntilTick` is counted against `state.tick`, which doesn't move in a freeze, while the server's hold runs on the real clock. The seat can therefore end before the shown time does.
-- **The TV's Results keeps "RUN REWARDS / Saving…" for ever** (low, looks only; owner: Story 16.6; re-review N1). `run.rewards` goes only to seats; `ResultsScreen.tsx:189` shouldn't draw the card when `screen.tv`.
+- ~~**The TV's Results keeps "RUN REWARDS / Saving…" for ever**~~ **done in Story 16.6 part A (PR #110)** (low, looks only; owner: Story 16.6; re-review N1). `run.rewards` goes only to seats; `ResultsScreen.tsx:189` shouldn't draw the card when `screen.tv`.
 - **A run's row can stay `open` until the server's next start** (low, older than 16.2; owner: main session). A normal room where only a waiting late joiner is left, the Save and quit write fails, and that joiner goes back to the lobby. Found with a simulated joiner in the 16.2 re-review.
 
 ## From Story 16.4 (2026-12-25)
 
-- **A downed survivor's name covers part of the heart badge on the TV** (low, looks only; owner: Story 16.6). Same height formula as the phone game: check it on a phone too.
+- ~~**A downed survivor's name covers part of the heart badge on the TV**~~ **done in Story 16.6 part A (PR #110), on phones too** (low, looks only; owner: Story 16.6). Same height formula as the phone game: check it on a phone too.
 
 ## From Story 16.5 (2026-12-26 re-review)
 
@@ -253,3 +253,4 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 
 - **In a TV room's lobby, Remove does nothing and says nothing while a saved game is being opened** (nit; owner: Epic 16). The server refuses it on purpose (`opening_save`); greying the ✕ meanwhile would do.
 - **A throw in the middle of `RunRoom.reseat()` leaves the players already moved in their new seats** (nit; owner: Epic 16). The save is given back and the host told; only the places differ from before. No known way to get there.
+- **The film test's "never back under it later" can't fail** (low, test only; owner: Story 16.6 part B; re-review N1 of part A). `render/cameraDirector.test.ts`, "review L1": deleting `if (this.camZoom >= low) this.lowZoom = low` leaves it green. No wrong picture today: the film's target never goes under 0.6.
