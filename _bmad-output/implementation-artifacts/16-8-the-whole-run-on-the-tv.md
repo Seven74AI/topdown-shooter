@@ -151,6 +151,7 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 - `docs/native/protocol-log.md`
 - `packages/shared/src/index.ts`
 - `packages/shared/src/net/messages.ts`
+- `tools/checks/controllerDomLayout.test.ts`
 - `tools/checks/reconnectWiring.test.ts`
 - `tools/ci/timings.json`
 - `tools/tv/pagesRig.ts`

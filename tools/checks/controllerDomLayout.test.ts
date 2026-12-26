@@ -125,11 +125,13 @@ const STATES: readonly { name: string; js: string; text: readonly (string | RegE
   { name: "longest-name-build", js: "T.set({ weapon1: 'grenade_launcher', ammo1: 6, level1: 3 }, { phase: 'build' })", text: ["GRENADE LAUNCHER"] },
   { name: "full-rifle", js: "T.set({ weapon0: 'grenade_launcher', ammo0: 6, weapon1: 'assault_rifle', ammo1: 30, level1: 3 })", text: ["GRENADE LAUNCHER III", "30 / 30"] },
   { name: "low-hp", js: "T.set({ hp: 31 })", text: ["31 / 125"] },
+  // before the states without the button (frozen, vote, film): one that isn't drawn takes no press
+  { name: "ping", js: "T.set({}, {}, 0); T.controllerRun.current().press('ping')", text: ["Help!", "Over here", "Big one!"], after: "T.controllerRun.current().press('ping')" },
   { name: "get-ready", js: "T.set({}, { frozen: true, resumeIn: 3 })", text: ["Get ready", "3"] },
   { name: "reconnecting", js: "T.set({}, {}, 0, 'reconnecting')", text: [/reconnecting… 1:5\d|reconnecting… 2:00/, "Leave"] },
   { name: "vote", js: "T.set({}, { phase: 'vote' })", text: [/EVAC IS HERE/i, /EXTRACT/i, /STAY/i] },
-  { name: "extract", js: "T.set({}, { phase: 'extract' })", text: ["You're flying out", "Watch the TV"] },
-  { name: "ping", js: "T.set({}, {}, 0); T.controllerRun.current().press('ping')", text: ["Help!", "Over here", "Big one!"], after: "T.controllerRun.current().press('ping')" },
+  // Story 16.8 (AC 4): nothing asks for a tap during the film.
+  { name: "extract", js: "T.set({}, { phase: 'extract' })", text: ["You're flying out", "Watch the TV", /^(?![\s\S]*(Swap|Molotovs|FLAMETHROWER|Help!))/i] },
   { name: "menu", js: "T.set(); T.uiStore.request('menu', 'toggle')", text: ["Resume", "Leave game"], after: "T.uiStore.request('menu', 'toggle')" },
   { name: "three-gone", js: "T.set({}, {}, 3)", text: [/Christophe · reconnecting 1:4\d/, /Bartholome · reconnecting/] },
   { name: "revived", js: "T.set({ status: 'downed', downedTicksLeft: 380, reviveProgress: 128, reviveNeed: 60, hp: 0 }, {}, 3)", text: ["Being revived", "Downed · 19 s left"] },
