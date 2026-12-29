@@ -211,7 +211,13 @@ describe.skipIf(!pw)("Story 17.1: a controller in a fight (Chromium, stubbed nav
     await tap(0, 9);
     await until(`!!document.querySelector(".in-run-menu")`);
     expect((await seen()).menu).toBe("open");
-    expect(await run(`return !!document.querySelector('[data-testid="pad-lost-note"]')`)).toBe(false); // review L1: only when a disconnect opened it
+    expect(await run(`return !!document.querySelector('[data-testid="pad-lost-note"]')`)).toBe(false); // review L1: only while my controller is gone
+    // re-review L-e: it dies under the menu I opened myself: the note shows too; back, the note goes and the menu stays
+    await run(`window.__keep = window.__pads[0]; window.__pads[0] = null;`);
+    await until(`!!document.querySelector('.in-run-menu [data-testid="pad-lost-note"][role="alert"]')`);
+    await run(`window.__pads[0] = window.__keep;`);
+    await until(`!document.querySelector('[data-testid="pad-lost-note"]')`);
+    expect((await seen()).menu).toBe("open");
     await tap(0, 9);
     await until(`!document.querySelector(".in-run-menu")`);
     expect((await seen()).menu).toBe("closed");

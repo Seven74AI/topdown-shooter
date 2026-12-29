@@ -65,6 +65,8 @@ export interface PadConfig {
   readonly aimDeadZone: number;
   readonly fireThreshold: number;
   readonly triggerHold: number;
+  /** A held trigger lets go only under this (re-review L-c: no flicker at the hold point). Absent = `triggerHold`. */
+  readonly triggerRelease?: number;
 }
 
 /** One controller's input, refreshed by `GamepadReader.poll`. */
@@ -200,7 +202,7 @@ export class GamepadReader {
       st.connected = true;
       st.id = pad.id;
       st.family = padFamily(pad.id);
-      st.held = this.heldBits(pad);
+      st.held = this.heldBits(pad, 0);
       st.raw = pad;
       this.sticks(st, pad);
       st.moveOut = st.moveTilt >= c.fireThreshold;
@@ -211,7 +213,7 @@ export class GamepadReader {
       return;
     }
     st.raw = pad;
-    const held = this.heldBits(pad);
+    const held = this.heldBits(pad, st.held);
     const down = held & ~st.held;
     st.released = st.held & ~held;
     st.down = down;
@@ -226,16 +228,18 @@ export class GamepadReader {
     st.aimOut = aimOut;
   }
 
-  private heldBits(pad: GamepadLike): number {
+  private heldBits(pad: GamepadLike, was: number): number {
     const b = pad.buttons;
     const n = Math.min(b.length, BUTTONS);
     const hold = this.cfg.triggerHold;
+    const release = this.cfg.triggerRelease ?? hold;
     let bits = 0;
     for (let i = 0; i < n; i++) {
       const btn = b[i];
       if (!btn) continue;
       // the two triggers are analogue: held from `triggerHold` of their travel (a pad that only says "pressed" counts too)
-      const on = i === PAD.lt || i === PAD.rt ? btn.value >= hold || (btn.pressed && !(btn.value > 0)) : btn.pressed;
+      // re-review L-c: once held it lets go only under `triggerRelease` (a trigger resting at the hold point does not flicker)
+      const on = i === PAD.lt || i === PAD.rt ? btn.value >= (was & (1 << i) ? release : hold) || (btn.pressed && !(btn.value > 0)) : btn.pressed;
       if (on) bits |= 1 << i;
     }
     return bits;
