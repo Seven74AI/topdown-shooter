@@ -4,7 +4,7 @@ baseline_commit: 77d39f3
 
 # Story 17.5a: Sign-in ticket and the phone's side
 
-Status: review
+Status: done
 
 Read first: `AGENTS.md` (§2, §5, §6, §7), `epics.md` › Epic 17 (picks AC A, RM A, GU A; Story 17.5), `sprint-change-proposal-2026-12-29-controllers.md`, stories `7-1`, `7-2`, `7-6` and `10-1` in this folder.
 
@@ -200,3 +200,7 @@ Independent review on PR #114 (2026-12-29): changes needed, 1 medium, no high. F
 - 2026-12-29: Story 17.5a built: sign-in tickets, play-only TV tokens, "My TVs", the guest claim, the client store and the phone's screens (B1–B19).
 - 2026-12-29: Review fixes (M1, L1, L2, L3, L5, L7; notes for 17.5b from L4, L6).
 - 2026-12-29: Re-review fix (L-a / L-b): the claim reports the account's real gain.
+
+## Main session close-out
+
+PR #114 merged as ffaa35c9 on 2026-12-29 after the full review, one narrow re-review (clean) and the main session's check of 4a721c0 (diff read: the result is after − before of the scanning account, a display number only).

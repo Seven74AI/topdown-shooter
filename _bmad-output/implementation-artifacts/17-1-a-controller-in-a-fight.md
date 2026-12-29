@@ -4,7 +4,7 @@ baseline_commit: 77d39f39a93da17e43041e61d859ed7c4ce7d32e
 
 # Story 17.1: A controller in a fight
 
-Status: review
+Status: done
 
 ## Story
 
@@ -29,7 +29,7 @@ so that I can play from the sofa.
 | B1 | Only controllers the browser reports with the **standard** layout are read; others are ignored | Xbox and PlayStation pads are "standard" in Chrome, Edge, Safari; a guessed layout would press the wrong buttons |
 | B2 | Family: PlayStation when the controller's name says Sony (vendor `054c`, DualSense, DualShock, PlayStation, "Wireless Controller"); everything else gets the Xbox names | A B X Y is the common layout of other pads |
 | B3 | Right stick: under 15 % nothing (stick drift), 15–35 % aims without firing, from 35 % fires. A launcher's or throw's distance grows from 35 % to 100 % as on touch | Touch has the same three zones (5 % / 30 %) |
-| B4 | The controller takes over on a button press or when a stick leaves its dead zone; a key, a mouse button, a mouse move over 4 px or a touch takes over again. Start switches too (Esc does not switch from touch today; kept) | AC 1, 2 |
+| B4 | The controller takes over on a button press or when a stick leaves its dead zone; a key, a mouse button, a mouse move over 4 px or a touch takes over again. Start switches too (Esc does not switch from touch today; kept). After the review (M2, accepted in the re-review as L-b): a stick takes over only from 35 %, so with keyboard / mouse as the source a push under 35 % does nothing until the controller takes over | AC 1, 2 |
 | B5 | Ping: holding LT / L2 opens today's four chips; pushing the right stick ▲ ▶ ▼ ◀ sends chip 1 / 2 / 3 / 4 at once; letting go of LT closes. While LT is held, and until the stick comes back under 35 %, the right stick does not fire | The chips are a column or a 2 × 2 block, not a circle; each chip shows its arrow |
 | B6 | No key hint is shown in play today (desktop has none). New small labels on the HUD buttons while the controller is my input: swap `RB` / `R1`, quick-use `LB` / `L1`, ping `LT` / `L2`, menu `MENU` / `OPTIONS`; the arrows on the ping chips | AC 2 needs something to follow the family |
 | B7 | Disconnect: only when the controller is my current input and a run is on screen. The in-run menu opens (solo pauses, online my survivor stands still) and a notice says "Controller disconnected". When it is back the menu closes by itself only if the disconnect opened it and it is still on its first page | AC 3 |
@@ -186,3 +186,8 @@ Checks after the fixes: `apps/client/src/input`, `pingFrame`, `ui` unit tests gr
 
 - 2026-12-29: Story 17.1 built (controller reader, router source, prompts, ping, disconnect, rumble, browser check, delay report).
 - 2026-12-29: Review fixes (H1, M1–M3, L1–L3, L5–L8); L4 left as an open item for the designer.
+
+## Main session close-out
+
+PR #115 merged as eac2a189 on 2026-12-29 after the full review and one narrow re-review (clean). Re-review lows L-c (trigger hysteresis), L-d (schema refine for moveDeadZone), L-e (notice when the controller dies in an open menu) go to a small follow-up; L-a and L-b are accepted (judge in play).
+- 2026-12-29: Follow-up after the re-review (branch `story-17-1-lows`): L-c a held trigger lets go only under `controls.json › pad.triggerRelease` 0.4 (`PadConfig.triggerRelease` is optional: absent = `triggerHold`; the carCorner golden digest is re-pinned 3507199046 → 4280750095 only because the new number changes `balance.version`); L-d the schema also refuses `moveDeadZone > fireThreshold` (and `triggerRelease > triggerHold`); L-e the menu's "Controller disconnected" line also shows when the controller dies under a menu that was already open (`padLostNote`); L-b one line in B4. gate:fast green (8154 passed); browser check 7 / 7.

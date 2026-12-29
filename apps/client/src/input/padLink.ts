@@ -41,6 +41,12 @@ export function padLink(s: PadLink, isPad: boolean, padLost: boolean, playing: b
 }
 
 /**
+ * Re-review L-e: the in-run menu shows the notice while my controller is gone, whether the disconnect opened the menu
+ * or the menu was already open when it died (`lost` is only ever set with a run on screen and the controller my input).
+ */
+export const padLostNote = (s: Readonly<PadLink>): boolean => s.lost;
+
+/**
  * Review L1: whether the in-run menu shows the notice (the disconnect opened it and my controller is still gone). A
  * tiny store the menu subscribes to; the Game scene sets it each frame (listeners run only on a change).
  */
