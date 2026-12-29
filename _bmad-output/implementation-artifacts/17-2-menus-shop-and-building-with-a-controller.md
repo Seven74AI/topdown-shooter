@@ -1,0 +1,158 @@
+---
+baseline_commit: ab60118e
+---
+
+# Story 17.2: Menus, shop and building with a controller
+
+Status: review
+
+## Story
+
+As a player,
+I want to do everything with the controller,
+so that I never reach for the mouse.
+
+## Acceptance Criteria
+
+1. With a controller as my input on a computer (alone or online), on every screen — start screen, lobby (the host's choices too: difficulty, map, Random city code, Start), the shop and its cards, the Build panel, the vote, Results, Settings, Account, Report a problem, the in-run menu, the unlock / training / survivor editor screens — the d-pad or the left stick moves a visible focus, A / ✕ confirms and B / ○ goes back.
+2. It is ONE focus system (no per-screen code): spatial navigation over the focusable controls, a ring readable on the dark menus, hold-to-repeat (first repeat 400 ms, then every 120 ms; numbers in `controls.json`), the focus kept when a screen is redrawn and given back when a panel closes. Sliders and switches work with ◀ ▶.
+3. Text fields (name, room code, city code, account forms, the report note) take the focus from the controller and are typed on the keyboard (no on-screen keyboard).
+4. Building uses Story 5.23's no-pointer path: the building is carried in front of my survivor; A places, B puts away, X / □ rotates, or picks up a building with empty hands, Y / △ undoes, d-pad ◀ ▶ previous / next build tile, d-pad ▲ opens my shop. In the build phase the fight buttons of 17.1 do not fire by accident (see "How the two button sets switch").
+5. Every button hint a screen shows follows the controller's family (17.1's `padPrompts`) while the controller is the input.
+6. 17.1's B10 ends: the in-run menu and the "Controller disconnected" notice are fully usable by controller.
+7. The focus system can run up to four focuses at once, each driven by its own controller inside its own panel (Story 17.4). The TV part is not built.
+8. Every action is reachable; a test walks each screen by controller only (a real browser, at 1280 × 720 and 1920 × 1080), and building by controller is tested end to end.
+9. No protocol change. `input/gamepads.ts` and `InputRouter.ts` are not changed.
+
+## Builder's choices (B-codes; the designer was not asked, the recommendation is taken)
+
+| Code | Choice taken | Why |
+| --- | --- | --- |
+| B1 | The ring: a 3 px yellow line (`#ffd84a`) outside the control, a dark gap inside it and a soft glow; the same yellow ring on HUD buttons. **A new look the designer has not picked**: one CSS rule and three HUD constants to change | Readable on the dark menus and the light buttons; not red (red = danger) |
+| B2 | The first press of a controller only takes over: the ring appears, nothing is pressed or moved | As in a fight (17.1): the player must see where the focus is before A acts |
+| B3 | The mouse (a move over 4 px, a button, the wheel), a touch or a key hands the menus back: the ring and the prompt strip hide, the focus stays where it was. Typing in a text field does not hand back | 17.1-B4's rule; fields are typed on the keyboard as part of the controller's flow |
+| B4 | B / ○ presses the screen's own Back / Cancel / Close (`data-pad-back`). Lobby: B closes the districts sheet, **never leaves the room** (Leave is a button). Start screen, Results, the recovery-code card: B does nothing. Shop and screens with no marked button: B is Esc | An accidental B must not drop a player out of a room or past a code they must save |
+| B5 | Slider: ◀ ▶ change it by its own step (5). Switch: ▶ on, ◀ off, A flips. A 2–3 choice row: ◀ ▶ move between the choices, A picks | AC 2 |
+| B6 | A text field gets the keyboard's focus as soon as the ring lands on it; the d-pad and the stick move on to the next control; A does nothing more there. The prompt strip says "Type on the keyboard" | AC 3 |
+| B7 | The survivor editor's free colour picker (the browser's own colour window) is skipped by the controller; the colour swatches are buttons and reachable | No controller can drive the system colour window |
+| B8 | Hands empty in a build phase: **A is Ready** (the epic's map), but not in the 300 ms after the hand emptied (`barQuietMs`) | The last A of a chain of placements must not also press Ready |
+| B9 | **d-pad ▼ selects the nearest building** within 3 m (any owner: a teammate's can be repaired): the action bar opens with the ring on it; ◀ ▶ move the ring, A presses, B closes, ▼ again goes to the next building in reach, X is Move | The epic's map has no button for Repair / Upgrade / Sell; ▼ was free |
+| B10 | X / □ with empty hands picks up **my nearest building within 3 m**, carried at once (a pick-up by tap stays pinned where it stands) | No pointer can drag a pinned building |
+| B11 | d-pad ◀ ▶ with empty hands puts the ring on the build tiles (the Build panel opens when there is one); the d-pad moves the ring, A takes the tile, B closes. With a building in my hands ◀ ▶ swap it for the previous / next tile I can take (cap and money as the bar judges; tiles I can't take are skipped) | The panel shows prices and "too dear" before a pick; in the hand the swap is instant |
+| B12 | d-pad ▲ with a building in my hands (or a building selected) puts it away / closes the bar and opens the shop when the build bar is back (within 1 s) | "▲ opens my shop" from every build state |
+| B13 | Start / Options is not a menu button: in a run it opens and closes the in-run menu (17.1), elsewhere it does nothing | One meaning |
+| B14 | The left stick is a four-way switch in menus: on from 50 % of its tilt, off under 35 % (balance) | No flicker on a diagonal |
+| B15 | The prompt strip (bottom left, small): "A Select · B Back" in the family's names; on a slider "◀ ▶ Change"; on a field "Type on the keyboard". On the HUD each build button shows its controller button (A on Place and Ready, B on ✕, X on ⟳ and Move, Y on ↶, ◀ ▶ on Build, ▲ on the Shop chip). The shop's two hint lines say "press ▼" instead of "tap" | AC 5 |
+| B16 | Not started on the TV page (`/tv`): 17.3 / 17.4 own it | Scope |
+| B17 | The dev-only panels (⚙ cheats, tuning) and the new-zombie card (it closes by itself) are not controller-driven | Not player screens / no action lost |
+
+### How the two button sets switch (AC 4)
+
+The fight set (17.1) is the two sticks, RB / R1, LB / L1, LT / L2 and Start. The build set is A, B, X, Y and the d-pad. They share no button, so nothing is switched by hand:
+
+- The build set acts only in a build phase while placing is possible (my survivor standing, no menu, shop or dialog up). In a wave those eight buttons do nothing. Behind a menu they are dropped: they are taken every frame, so a press never acts later (an A that closed a menu cannot place a building; the menu driver also keeps them dropped for 150 ms after the last dialog closed).
+- The fight set works in a build phase as it does on touch. While a building is in my hands the right stick neither aims nor fires (Story 5.15's `holdBuildingInput`, unchanged); the left stick always walks (it carries the building).
+- While a menu, the shop or the vote is up the left stick and the d-pad move the focus; my survivor already stands still there (Story 2.11 / 3.3 / 6.11 rules, unchanged).
+
+## Tasks / Subtasks
+
+- [x] T1 Balance: `controls.json › pad.menu` (`repeatFirstMs` 400, `repeatMs` 120, `stickThreshold` 0.5, `stickRelease` 0.35) and `pad.build` (`reachM` 3, `shopWaitMs` 1000), schema defaults (AC 2)
+- [x] T2 `input/focusNav.ts` (pure): `nextFocus` (spatial navigation), `nearestFocus`, `NavRepeat`, `padNavDir` (AC 1, 2)
+- [x] T3 `input/focusScope.ts`: `FocusScope<T>` over a `FocusHost<T>` — layer follow, kept on redraw, memory per layer, `padIndex` (AC 2, 7)
+- [x] T4 `ui/domFocus.ts`: the DOM host (top dialog, focusables, ring attribute, activate / adjust / back) (AC 1–3)
+- [x] T5 `ui/padMenu.ts`: the menu driver (its own `GamepadReader`, take-over, hand-back, `captured`), `ui/PadHints.tsx`, CSS, `main.ts` (AC 1, 5)
+- [x] T6 Screens: `data-pad-back` on Back / Cancel / Close, the shop's default card and hints, the dawn's skip, the graphics banner (AC 1, 6)
+- [x] T7 `scenes/padBuild.ts` (pure: `routePadBuild`, `nearBuilding`, `cycleTile`), `scenes/hudPadFocus.ts` (the HUD host), GameScene `padBuild` / `padCycle`, HudScene ring + build prompts, `HudButtons.press` (AC 4, 5)
+- [x] T8 Unit tests: navigation geometry, repeat timing, scopes, restore, the build routing, the HUD host
+- [x] T9 Browser tests: every screen by controller only at both sizes; building end to end
+- [x] T10 gate:fast, PR, CI (results in the hand-back message)
+
+## Dev Notes
+
+### Today's code (read before changing)
+
+- **Every overlay screen is a Preact `role="dialog"` / `"alertdialog"` element under `#ui`** (`ui/App.tsx`): Start, Lobby (+ its remove confirm, nested), Progress hub, Account, Survivor editor, Settings (+ delete / report cards), EvacVote, Results (+ report card; Results is `inert` under it), Shop, InRunMenu (every page), ConnectionOverlay's panel, ServerNotice, GfxNotice (reset). That is why one DOM host needs no per-screen code. Not dialogs: the dawn (`role="presentation"`, now `data-pad-layer`), the graphics banner (`role="status"`, now `data-pad-float`).
+- Controls are real `<button>`s, `<input>`s (text, password, range, color), a `<textarea>`, `role="switch"` buttons (`SettingsPanel`), `role="tab"` buttons, and my lobby card (`role="button" tabindex=0`). EvacVote's buttons answer `pointerdown`, not `click`: the host sends both.
+- Preact rewrites a control's `class` on redraw: the ring is an **attribute** (`data-pad-ring`), never a class.
+- `input/gamepads.ts › GamepadReader`: per-controller latches (`take(i, PAD.a)`), `clearPressed`, `activeIndex`. Each reader has its own latches: the menu driver has its own reader, the Game scene's `InputRouter.pads` keeps the fight and build latches. **Not changed.**
+- `GameScene.update` (~2700–2760): `router.pollPads` → `router.build` → `takeMenu` (Start: the Esc path) → `padLinkFrame` → `updateShop` → `standsStill` → `pingFrame` → `buildKeys` → **`padBuild` (new)** → `runPendingFrame` …
+- The HUD's build controls are Phaser, driven by press flags on `HudModel` (`confirmPressed`, `cancelPressed`, `rotatePressed`, `undoPressed`, `readyPressed`, `shopPressed`, `movePressed`, `repairClosePressed`, `buildPick`) set by `HudButtons` handlers; the GameScene consumes them. The controller sets the same flags, or presses a HUD button through `HudButtons.press(id)`.
+- `stepBuildBar` takes a pick only if the bar was on screen last frame and not in the quiet window; `updateShop` opens the shop only with the bar on screen: hence B12's short wait.
+- `GameScene.pickUp(host, id)` pins the building where it stands; `Placement.unpin(true)` carries it.
+- 5.23's carry: with a source that is not the mouse the ghost is carried in front of the survivor (walk direction): the controller gets this path as it is.
+
+### Design
+
+- **One system, two hosts.** `FocusScope<T>` knows nothing of the DOM or Phaser. `DomFocusHost` (menus) and `HudPadFocus` (the Build tiles, the action bar) implement `FocusHost<T>`. Both use `nextFocus` and the same memory / restore rules.
+- **Layers.** The DOM layer is the last shown dialog in document order inside the host's container (a nested or later card wins; `inert` subtrees are skipped). Its name is test id + label text, so a menu and its confirm step are two layers and each remembers its place; when a panel closes the layer under it gets its focus back.
+- **Kept on redraw.** The focused control is found again by key (test id, id, or tag + label); when it is gone the layer's default (`data-pad-default`, `autofocus`) or the control nearest to where it was.
+- **Story 17.4.** A scope has no global state: `new FocusScope(new DomFocusHost(() => seatPanelEl, { domFocus: false }), padIndex)` per seat, stepped with `frameScope(scope, reader, padIndex, …)` (exported from `ui/padMenu.ts`). The ring is an attribute on the seat's own control, so four rings can show at once; `domFocus: false` because four players cannot share the page's one keyboard focus. The HUD host takes any `HudButtons`.
+- **No allocation per frame in a run:** `routePadBuild`, `takePadBuild`, `HudPadFocus.frame` and the scope's `sync` reuse their objects; the DOM host queries the page only when the focus moves or its control is gone. With no controller plugged in the browser's list is read every 30th frame.
+- NR-1: nothing saved. NR-2: `navigator.getGamepads` is guarded (`browserGamepads`); no Gamepad API = nothing happens. NR-3: no protocol change.
+- §5: no new texture (the HUD ring is a `Graphics`, the prompts are Phaser texts); no gameplay number inline (`controls.pad.menu`, `controls.pad.build`); menu timers are wall-clock ms (menus are not the simulation).
+
+### Testing
+
+- Unit (`unit` project): `focusNav.test.ts`, `focusScope.test.ts`, `padBuild.test.ts`, `hudPadFocus.test.ts`, `padHints.test.ts`.
+- Browser (`slow`, DOM checks): `tools/checks/padMenusDomLayout.test.ts` (every screen by controller only, 1280 × 720 and 1920 × 1080) and `tools/checks/padBuildDomLayout.test.ts` (place, rotate, pick up, undo, change tile, open the shop, buy a card), Chromium with a stubbed `navigator.getGamepads` as in 17.1's check.
+
+### References
+
+- `_bmad-output/planning-artifacts/epics.md` › Epic 17 (button map, Story 17.2)
+- `_bmad-output/implementation-artifacts/17-1-a-controller-in-a-fight.md` (B-codes, Notes for the merge)
+- `_bmad-output/implementation-artifacts/5-23-placement-feel-and-owner-marks.md` (BX-11, D12–D16)
+- `AGENTS.md` §2, §5, §6, §7
+
+## Dev Agent Record
+
+### Agent Model Used
+
+Claude (Claude Code cloud session)
+
+### Debug Log References
+
+- The ring was first a CSS class: it vanished when a screen redrew the control (Preact rewrites `class`). It is the attribute `data-pad-ring` now.
+- `NavRepeat` after one long frame fired a burst of repeats: it now restarts its clock from that frame.
+- A screen that opens puts the keyboard in its first field by itself; the ring could be on another field (the place remembered from the last visit). The ring now follows the field that has the keyboard (`DomFocusHost.typingIn`). Found by the every-screen walk at its second size.
+- The press that makes the controller my input in a build phase could also have been Ready: `GameScene.padBuild` now ignores the buttons of that first frame, and tells the menu driver (`PadMenu.adopt`) so the shop opened with ▲ has the ring at once.
+- With one or two buildings there is no Build button (BU-3): the ◀ ▶ prompt then shows over the first tile.
+
+### Completion Notes List
+
+- ONE focus system: `input/focusNav.ts` (pure geometry, repeat, stick) + `input/focusScope.ts` (`FocusScope<T>` over a `FocusHost<T>`). Two hosts: `ui/domFocus.ts` (every dialog of the overlay; no per-screen code, only `data-pad-*` marks) and `scenes/hudPadFocus.ts` (the HUD's build tiles and action bar).
+- Menus: `ui/padMenu.ts` reads the controllers with its own `GamepadReader` (the fight's router keeps its own latches), one animation-frame loop, started in `main.ts` except on `/tv`.
+- Building: `scenes/padBuild.ts › routePadBuild` (pure, table-tested) sets the same `HudModel` press flags the mouse, touch and keys set; nothing new in the simulation, no net message, no protocol change.
+- Tests: 5 unit files (focusNav 16, focusScope, padBuild, hudPadFocus, padHints: 47 tests); `tools/checks/padMenusDomLayout.test.ts` (27 screens × 2 sizes + 5 step tests = 59) and `tools/checks/padBuildDomLayout.test.ts` (5) in Chromium; 17.1's `gamepadDomLayout.test.ts` still green (7).
+- `carCorner.test.ts` golden digest re-pinned (3507199046 → 685862899): only `balance.version` changed (checked: without the two new keys the old digest comes back).
+
+**Not verified**
+
+- A real controller (Xbox, DualSense, Switch): everything ran on a stubbed `navigator.getGamepads` in headless Chromium. Safari and Firefox not run.
+- The ring's look (B1) is a builder's choice, not a designer pick.
+- Online: the lobby, the account forms, the vote and the in-run menu were walked with the page's stores faked (every control reached, A and B checked); no real server answered. Building by controller ran in a Practice solo run only.
+- The walk asks the focus system's own list for "every control": a control that the list's rule misses (not a button, link, input, `role=button`, `tabindex`) would not be noticed.
+- The every-screen walk drives one poll per button change; the 60 Hz loop with real repeat timing is covered by unit tests and by the build test only.
+- Screens not walked: the TV page (17.3 / 17.4), the admin panel, the dev panels, the connection overlay and the server notice (no buttons, or dev only), the new-zombie card (B17), the install hint.
+- Up to four focus scopes at once (17.4) is unit-tested on `FocusScope` only; no page uses it yet.
+
+### Notes for the merge (files 17.3 / 17.4 also touch)
+
+- `input/gamepads.ts` and `input/InputRouter.ts`: **not changed**.
+- No net message, no server file, no `NET_PROTOCOL_VERSION` change; nothing under the TV page, `TvScreen`, `NetSimHost`, `RunRoom`.
+- `scenes/GameScene.ts`: one call `this.padBuild(host, router, menuOpen || shopOpen)` after `this.buildKeys(...)` in `update`, new private fields and methods `padBuild` / `padCycle` next to `buildKeys`, two imports. 17.3 may touch `update`: keep both.
+- `scenes/HudScene.ts`: `drawPadBuild()` called after `drawPadPrompts()`, fields created in `create` next to 17.1's `shownPadFamily`, constants `PAD_RING_*`, `PAD_PANEL_IDS`.
+- `scenes/hudModel.ts`: `padGroup`, `padNav`, `padPress`. `input/HudButtons.ts`: `press(id)`. `input/padPrompts.ts`: `BUILD_PROMPTS`, `buildPrompt`, `MENU_BUTTONS` (appended).
+- `packages/shared/src/config/balanceSchema.ts` + `balance/controls.json`: `pad.menu`, `pad.build` (both `.prefault({})`). `carCorner.test.ts`: the golden digest: **whoever merges second re-pins it** (17.3 if it adds balance keys).
+- `main.ts`: `if (!tvPage) padMenu().start();`. `ui/App.tsx`: `<PadHints />`. `ui/overlay.css`: rules appended at the end.
+- `data-pad-back` / `data-pad-default` / `data-pad-focus` / `data-pad-layer` / `data-pad-float` attributes on: AccountScreen, ProgressScreen, SurvivorEditor, SettingsScreen, ReportScreen, InRunMenu, LobbyScreen, ShopScreen, ResultsScreen, GfxNotice. A new screen needs none to work (B then sends Esc); a Back button should get `data-pad-back`.
+- For 17.4: one `FocusScope` + `new DomFocusHost(() => seatPanel, { domFocus: false })` per seat, `scope.padIndex` = the seat's controller, stepped with `ui/padMenu.ts › frameScope(scope, reader, index, repeat, dirState, nowMs, cfg, input)`; the ring CSS works on any element (`[data-pad-ring]`). `tools/checks/padStub.ts` is the gamepad stub for browser checks.
+
+### File List
+
+New: `apps/client/src/input/focusNav.ts`, `focusNav.test.ts`, `focusScope.ts`, `focusScope.test.ts`; `apps/client/src/ui/domFocus.ts`, `padMenu.ts`, `PadHints.tsx`, `padHints.test.ts`; `apps/client/src/scenes/padBuild.ts`, `padBuild.test.ts`, `hudPadFocus.ts`, `hudPadFocus.test.ts`; `tools/checks/padMenusDomLayout.test.ts`, `padBuildDomLayout.test.ts`, `padStub.ts`.
+
+Changed: `packages/shared/src/config/balanceSchema.ts`, `packages/shared/src/config/balance/controls.json`, `packages/shared/src/zombies/carCorner.test.ts`, `tools/checks/progressionWiring.test.ts` (one count: a third `buildBarItems(…, localUnlocks(host))` use); `apps/client/src/main.ts`; `apps/client/src/input/HudButtons.ts`, `padPrompts.ts`; `apps/client/src/scenes/GameScene.ts`, `HudScene.ts`, `hudModel.ts`; `apps/client/src/ui/App.tsx`, `overlay.css`, `shopStore.ts`, `AccountScreen.tsx`, `GfxNotice.tsx`, `InRunMenu.tsx`, `LobbyScreen.tsx`, `ProgressScreen.tsx`, `ReportScreen.tsx`, `ResultsScreen.tsx`, `SettingsScreen.tsx`, `ShopScreen.tsx`, `SurvivorEditor.tsx`.
+
+## Change Log
+
+- 2026-12-29: Story written from the code and built (branch `story-17-2` on `story-17-1`): the focus system, the menus' driver, building by controller, tests. Status → review.

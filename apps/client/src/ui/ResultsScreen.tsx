@@ -82,10 +82,14 @@ export function ResultsScreen() {
   if (progress < 1) {
     // The dawn over the live map (the helicopter lifts off underneath): darkness lifting + the look's light.
     return (
-      <div class={`dawn dawn--${look}`} role="presentation" onPointerDown={() => setSkipped(true)} data-testid="dawn">
+      <div class={`dawn dawn--${look}`} role="presentation" data-pad-layer="dawn" onPointerDown={() => setSkipped(true)} data-testid="dawn">
         <div class="dawn__dark" style={{ opacity: String(1 - progress * (look === "dw2" ? 0.75 : 0.82)) }} />
         <div class="dawn__light" style={{ opacity: String(progress) }} />
-        {!screen.tv && <p class="dawn__hint">Tap to skip</p>}
+        {!screen.tv && (
+          <p class="dawn__hint" data-pad-focus>
+            Tap to skip
+          </p>
+        )}
       </div>
     );
   }

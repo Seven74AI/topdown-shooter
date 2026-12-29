@@ -5618,3 +5618,53 @@ button.lobby__district {
 .tv-page .rw-cue {
   display: none; /* four players always fit, and nobody scrolls a TV */
 }
+
+/*
+ * Story 17.2: the controller's focus. One ring on the control the controller is on (`data-pad-ring`, set by
+ * `ui/domFocus.ts`), drawn outside the control so no layout moves: a yellow line, a dark gap inside it and a soft
+ * glow, readable on the dark menus and on the light buttons alike. Not red (red stays danger).
+ */
+[data-pad-ring] {
+  outline: 3px solid #ffd84a !important;
+  outline-offset: 3px !important;
+  box-shadow:
+    0 0 0 3px rgba(8, 10, 14, 0.9),
+    0 0 14px 6px rgba(255, 216, 74, 0.45) !important;
+}
+
+/* the dawn's "skip" line is as wide as the screen: the ring is the line itself */
+.dawn__hint[data-pad-ring] {
+  outline: 0 !important;
+  box-shadow: none !important;
+  color: #ffd84a;
+}
+
+/* The prompt strip: what A and B do here, in the controller's own names (bottom left, over every screen, never pressed). */
+.pad-hints {
+  position: fixed;
+  left: calc(env(safe-area-inset-left, 0px) + 10px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  z-index: 9;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(8, 10, 14, 0.82);
+  color: #e8e4da;
+  font: 500 13px/1 Oswald, system-ui, sans-serif;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+
+.pad-hints__key {
+  display: inline-block;
+  min-width: 20px;
+  margin-right: 5px;
+  padding: 3px 5px;
+  border: 1px solid rgba(232, 228, 218, 0.7);
+  border-radius: 10px;
+  color: #ffd84a;
+  font-weight: 600;
+  text-align: center;
+}

@@ -71,6 +71,14 @@ export interface HudModel {
   pingArrowSlots: number;
   /** Story 17.1 (AC 2): a controller is my input: its prompt family ("" = none: no controller prompts). Set by the GameScene. */
   padFamily: "" | "xbox" | "playstation";
+  /**
+   * Story 17.2: the controller's ring on the HUD (`hudPadFocus.ts`): the group it is in ("" none; the Build panel's
+   * tiles, the action bar), this frame's move (0 up, 1 right, 2 down, 3 left; −1 none) and A. Set by the GameScene
+   * (`routePadBuild`), consumed by the HUD.
+   */
+  padGroup: "" | "panel" | "action";
+  padNav: number;
+  padPress: boolean;
   /** The in-run menu is open (the HUD drops held sticks and buttons when it opens). */
   menuOpen: boolean;
   /** Story 2.11: the toast line under the wave text ("Bo left"), "" when none. */
@@ -404,6 +412,9 @@ export const createHudModel = (): HudModel => ({
   pingArrowSlots: 0,
   pingWheelColumn: false,
   padFamily: "",
+  padGroup: "",
+  padNav: -1,
+  padPress: false,
   menuOpen: false,
   toastText: "",
   toastLoot: false,

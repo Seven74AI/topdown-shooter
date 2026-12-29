@@ -1,0 +1,335 @@
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { GAMEPAD_STUB } from "./padStub";
+
+/**
+ * Story 17.2 (AC 5, 6, 8): building with a controller from end to end, in a REAL browser (Chromium + the Vite dev
+ * client), a Practice solo run's first build phase, `navigator.getGamepads` stubbed. Every step is a press on the
+ * stubbed controller seen by the game's own 60 Hz loop; the test reads the game's own state.
+ *
+ * - the press that makes the controller my input places nothing and starts no wave;
+ * - ◀ ▶ puts the ring on the build tiles (opening the panel when there is one), A takes it (carried in front of the survivor), X turns it, A places
+ *   it, ◀ ▶ changes the tile in hand, B puts it away, Y undoes the last one;
+ * - X with empty hands picks up my nearest building, A puts it down; ▼ selects a building (its action bar under the
+ *   ring), B closes it;
+ * - ▲ opens my shop (also with a building in hand: it is put away first), the ring starts on the first card, a card is
+ *   bought with A (the money goes down), B closes the shop and places nothing;
+ * - Start opens the in-run menu under the ring, B resumes; the build prompts show in the controller's names;
+ * - at the end A with empty hands is Ready: the wave starts, and in the wave the build buttons do nothing.
+ *
+ * The build phase's countdown is pushed back by the test (its steps take longer than 30 s in a slow browser).
+ * NOT checked here: a real controller, an online run (the same client code, the server's answers are not exercised),
+ * Safari and Firefox. Skipped (never failed) where Chromium + Playwright are not installed.
+ */
+const CLIENT = join(__dirname, "..", "..", "apps", "client");
+const WAIT = { timeout: 20_000, polling: 50 };
+
+type Pw = { chromium: { launch(): Promise<Browser> } };
+type Browser = { newPage(o: object): Promise<Page>; close(): Promise<void> };
+type Page = {
+  goto(u: string): Promise<unknown>;
+  addInitScript(script: { content: string }): Promise<void>;
+  waitForFunction(src: string, arg: undefined, o: object): Promise<unknown>;
+  evaluate(src: string): Promise<unknown>;
+  on(ev: "pageerror", fn: (e: Error) => void): void;
+  close(): Promise<void>;
+};
+
+let pw: Pw | null = null;
+try {
+  pw = createRequire(__filename)("playwright") as Pw;
+} catch {
+  pw = null;
+}
+
+const XBOX = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";
+const BTN = { a: 0, b: 1, x: 2, y: 3, start: 9, up: 12, down: 13, left: 14, right: 15 } as const;
+
+interface Seen {
+  phase: string;
+  source: string;
+  holding: boolean;
+  type: string;
+  rot: number;
+  moving: boolean;
+  panel: boolean;
+  group: string;
+  ring: string | null;
+  ringShown: boolean;
+  selected: number;
+  count: number;
+  wallet: number;
+  shop: boolean;
+  shopRing: string;
+  menu: string;
+  prompts: string;
+  mine: Array<{ id: number; x: number; y: number; rot: number }>;
+}
+
+/** `g`, `s`, `hud`, `h`, `p`, `m` in scope. */
+const SCOPE = `const g = window.__game; const s = g.scene.getScene("Game"); const hud = g.scene.getScene("Hud"); const h = s.host; const w = h.world; const p = w.players.get(h.localPlayerId); const m = s.hudModel;`;
+const SEEN = `(async () => {
+  ${SCOPE}
+  const ui = (await import("/src/ui/uiState.ts")).uiStore.get();
+  const r = document.querySelector("[data-pad-ring]");
+  return {
+    phase: w.run.phase, source: s.router.source,
+    holding: s.placement.active, type: s.placement.active ? s.placement.type : "", rot: s.placement.active ? s.placement.rot : -1, moving: s.placement.active && s.placement.moveId !== 0,
+    panel: m.buildPanelOpen, group: m.padGroup, ring: hud.padFocus.scope.current, ringShown: hud.padFocus.ringOn,
+    selected: s.repairPanel.open ? s.repairPanel.id : 0,
+    count: w.buildings.list.length, wallet: s.shownWallet(h),
+    shop: !!document.querySelector(".shop"), shopRing: r ? (r.getAttribute("data-testid") || r.className) : "",
+    menu: ui.kind === "playing" ? ui.menu : ui.kind,
+    prompts: hud.padBuildTexts.filter((t) => t.visible).map((t) => t.text).join(","),
+    mine: w.buildings.list.filter((b) => b.ownerId === h.localPlayerId).map((b) => ({ id: b.id, x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2, rot: b.rot })),
+  };
+})()`;
+
+const READY = `(() => {
+  const g = window.__game;
+  const s = g && g.scene.isActive("Game") && g.scene.getScene("Game");
+  const hud = g && g.scene.isActive("Hud") && g.scene.getScene("Hud");
+  return !!(s && hud && hud.padFocus && s.running && s.host && s.host.world.tick > 20 && s.host.world.run.phase === "build" && s.hudModel.buildBar);
+})()`;
+
+let server: { listen(): Promise<unknown>; close(): Promise<void>; resolvedUrls: { local: string[] } | null } | null = null;
+let browser: Browser | null = null;
+let page: Page | null = null;
+const errors: string[] = [];
+
+const seen = async (): Promise<Seen> => (await page!.evaluate(SEEN)) as Seen;
+const run = (js: string): Promise<unknown> => page!.evaluate(`(() => { ${js} })()`);
+const until = (cond: string): Promise<unknown> => page!.waitForFunction(`(() => { ${SCOPE} return ${cond}; })()`, undefined, WAIT);
+const frames = async (n: number): Promise<void> => {
+  await run(`window.__f0 = window.__game.loop.frame;`);
+  await until(`g.loop.frame >= window.__f0 + ${n}`);
+};
+/** One press: down, seen by a few frames, up, seen by a few frames. */
+const tap = async (b: number): Promise<void> => {
+  await run(`window.__btn(0, ${b}, true);`);
+  await frames(3);
+  await run(`window.__btn(0, ${b}, false);`);
+  await frames(3);
+};
+/** The build phase's 30 s countdown is pushed back (the steps here take longer than that in a slow CI browser). */
+const holdBuild = (): Promise<unknown> => page!.evaluate(`(() => { ${SCOPE} if (w.run.phase === "build") w.run.buildTicksLeft = 36000; })()`);
+/** The build bar takes presses again (it is quiet for a moment after a hand empties). */
+const settled = async (): Promise<void> => {
+  await until(`m.buildBar && !s.barQuiet(h)`);
+  await frames(2);
+};
+
+describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed navigator.getGamepads)", () => {
+  beforeAll(async () => {
+    const { createServer } = await import("vite");
+    server = (await createServer({ root: CLIENT, configFile: join(CLIENT, "vite.config.ts"), logLevel: "silent", server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false } })) as unknown as typeof server;
+    await server!.listen();
+    try {
+      browser = await pw!.chromium.launch();
+    } catch {
+      browser = null;
+      return;
+    }
+    page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    page.on("pageerror", (e) => errors.push(String(e?.message ?? e)));
+    await page.addInitScript({ content: GAMEPAD_STUB });
+    await page.goto(`${server!.resolvedUrls!.local[0] as string}?solo&loadout=pistol,smg&wallet=2000&zdmg=0`);
+    await page.waitForFunction(READY, undefined, { timeout: 60_000, polling: 250 });
+  }, 90_000);
+  afterAll(async () => {
+    await page?.close();
+    await browser?.close();
+    await server?.close();
+  });
+
+  it("the press that makes the controller my input places nothing and starts no wave; the build prompts show", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    await run(`window.__pad(0, ${JSON.stringify(XBOX)})`);
+    await until(`s.router.pads.count === 1`);
+    const before = await seen();
+    expect(before.source).not.toBe("pad");
+    await tap(BTN.a);
+    await until(`s.router.source === "pad"`);
+    await frames(20);
+    const a = await seen();
+    expect([a.phase, a.holding, a.count, a.group]).toEqual(["build", false, before.count, ""]);
+    expect(a.prompts).toContain("◀ ▶"); // the Build button's prompt
+    expect(a.prompts).toContain("▲"); // my shop
+    expect(a.prompts).toContain("A"); // Ready
+  }, 30_000);
+
+  it("◀ ▶ opens the tiles under the ring, A takes one, X turns it, A places it, ◀ ▶ changes the tile, B puts it away, Y undoes", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    const start = await seen();
+    await tap(BTN.right);
+    await until(`m.padGroup === "panel" && hud.padFocus.ringOn`);
+    const open = await seen();
+    expect(open.ring).toMatch(/^(ptile|quick)/); // a panel tile, or the short list's tile (one or two buildings: no panel)
+    await tap(BTN.a);
+    await until(`s.placement.active`);
+    const held = await seen();
+    expect(held.type).not.toBe("");
+    expect(held.prompts).toContain("X"); // rotate
+    expect(held.prompts).toContain("B"); // put away
+    await tap(BTN.x);
+    await until(`s.placement.rot !== ${held.rot}`);
+    const turned = await seen();
+    await tap(BTN.a);
+    await until(`w.buildings.list.length === ${start.count + 1}`);
+    const placed = await seen();
+    expect(placed.wallet).toBeLessThan(start.wallet);
+    expect(placed.mine.at(-1)?.rot).toBe(turned.rot);
+    expect(placed.holding).toBe(true); // still carrying the next one (Story 5.23)
+    await tap(BTN.right);
+    await until(`s.placement.active && s.placement.type !== ${JSON.stringify(held.type)}`);
+    const next = await seen();
+    expect(next.count).toBe(placed.count); // changing the tile placed nothing
+    await tap(BTN.left);
+    await until(`s.placement.active && s.placement.type === ${JSON.stringify(held.type)}`);
+    await tap(BTN.b);
+    await until(`!s.placement.active`);
+    expect((await seen()).count).toBe(placed.count);
+    await settled();
+    await tap(BTN.y);
+    await until(`w.buildings.list.length === ${start.count}`);
+    const undone = await seen();
+    expect(undone.wallet).toBe(start.wallet); // the money is back
+    expect(undone.phase).toBe("build");
+  }, 40_000);
+
+  it("X with empty hands picks up my nearest building and A puts it down; ▼ selects one (action bar under the ring), B closes", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    const start = await seen();
+    await settled();
+    await tap(BTN.right);
+    await until(`m.padGroup === "panel" && hud.padFocus.ringOn`);
+    await tap(BTN.a);
+    await until(`s.placement.active`);
+    await tap(BTN.a);
+    await until(`w.buildings.list.length === ${start.count + 1}`);
+    await tap(BTN.b);
+    await until(`!s.placement.active`);
+    await settled();
+    const one = await seen();
+    const mineId = one.mine.at(-1)!.id;
+    await tap(BTN.x);
+    await until(`s.placement.active && s.placement.moveId === ${mineId}`);
+    const moving = await seen();
+    expect(moving.moving).toBe(true);
+    await tap(BTN.a);
+    await until(`!s.placement.active || s.placement.moveId === 0`);
+    await frames(10);
+    const down = await seen();
+    expect(down.count).toBe(one.count); // moved, not copied
+    if (down.holding) {
+      await tap(BTN.b);
+      await until(`!s.placement.active`);
+    }
+    await settled();
+    await tap(BTN.down);
+    await until(`s.repairPanel.open && m.padGroup === "action" && hud.padFocus.ringOn`);
+    const sel = await seen();
+    expect(sel.selected).toBe(mineId);
+    const firstRing = sel.ring;
+    await tap(BTN.right);
+    await until(`hud.padFocus.scope.current !== ${JSON.stringify(firstRing)}`);
+    expect((await seen()).selected).toBe(mineId); // ◀ ▶ moved the ring, pressed nothing
+    await tap(BTN.b);
+    await until(`!s.repairPanel.open`);
+    const closed = await seen();
+    expect([closed.count, closed.holding]).toEqual([one.count, false]);
+  }, 40_000);
+
+  it("▲ opens my shop on its first card (with a building in hand: put away first); A buys a card; B closes and places nothing", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    await settled();
+    // with a building in hand
+    await tap(BTN.right);
+    await until(`m.padGroup === "panel" && hud.padFocus.ringOn`);
+    await tap(BTN.a);
+    await until(`s.placement.active`);
+    const before = await seen();
+    await tap(BTN.up);
+    await until(`!!document.querySelector(".shop") && !!document.querySelector(".shop [data-pad-ring]")`);
+    const shop = await seen();
+    expect(shop.holding).toBe(false);
+    expect(shop.count).toBe(before.count);
+    const first = (await page.evaluate(`(() => { const r = document.querySelector(".shop [data-pad-ring]"); const cards = [...document.querySelectorAll(".shop-card")]; return { onFirstCard: cards[0] === r || cards[0].contains(r) || r.contains(cards[0]), cards: cards.length }; })()`)) as { onFirstCard: boolean; cards: number };
+    expect(first.cards).toBeGreaterThan(0);
+    expect(first.onFirstCard).toBe(true);
+    // buy: A on a card selects it (its price turns into "Buy $…"), A again buys; a weapon then asks which slot it
+    // replaces, with the ring on the first slot: A again
+    const ringText = `(() => { const r = document.querySelector(".shop [data-pad-ring]"); return r ? (r.textContent || "").trim() : ""; })()`;
+    const after0 = await seen();
+    expect(after0.wallet).toBeGreaterThan(0);
+    await tap(BTN.a);
+    await frames(6);
+    expect((await page.evaluate(ringText)) as string).toMatch(/Buy \$/);
+    expect((await seen()).wallet).toBe(after0.wallet); // selecting a card buys nothing
+    await tap(BTN.a);
+    await frames(8);
+    if ((await seen()).wallet === after0.wallet) {
+      expect((await page.evaluate(ringText)) as string).toMatch(/^1\./); // the slot step, the ring on slot 1
+      await tap(BTN.a);
+    }
+    await until(`s.shownWallet(h) < ${after0.wallet}`);
+    const after = await seen();
+    expect(after.wallet).toBeLessThan(after0.wallet);
+    expect(after.shop).toBe(true);
+    await frames(10);
+    // a weapon card may ask which slot: B cancels that step first; then B closes the shop
+    for (let i = 0; i < 3 && (await seen()).shop; i++) {
+      await tap(BTN.b);
+      await frames(10);
+    }
+    const closed = await seen();
+    expect(closed.shop).toBe(false);
+    await frames(30);
+    const later = await seen();
+    expect([later.phase, later.holding, later.count]).toEqual(["build", false, before.count]); // the B and A of the shop built nothing, started nothing
+  }, 60_000);
+
+  it("Start opens the in-run menu under the ring, the d-pad moves it, B resumes; then A with empty hands is Ready and the wave's build buttons do nothing", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    const before = await seen();
+    await tap(BTN.start);
+    await until(`!!document.querySelector(".in-run-menu [data-pad-ring]")`);
+    const ring1 = (await seen()).shopRing;
+    await tap(BTN.down);
+    await frames(4);
+    const ring2 = (await seen()).shopRing;
+    const text = (await page.evaluate(`(() => [...document.querySelectorAll(".in-run-menu [data-pad-ring]")].map((e) => (e.textContent || "").trim()).join("|"))()`)) as string;
+    expect(text).not.toBe("");
+    expect(`${ring1}/${text}`).not.toBe(`${ring2}/`);
+    await tap(BTN.a); // whatever it is on opens a view or resumes; B from there comes back or resumes
+    await frames(10);
+    for (let i = 0; i < 4 && (await seen()).menu !== "closed"; i++) {
+      await tap(BTN.b);
+      await frames(10);
+    }
+    const resumed = await seen();
+    expect(resumed.menu).toBe("closed");
+    await frames(30);
+    const quiet = await seen();
+    expect([quiet.phase, quiet.holding, quiet.count]).toEqual(["build", false, before.count]);
+    await settled();
+    await tap(BTN.a); // Ready
+    await until(`w.run.phase !== "build"`);
+    const wave = await seen();
+    await tap(BTN.right);
+    await tap(BTN.a);
+    await tap(BTN.up);
+    await tap(BTN.x);
+    await frames(20);
+    const inWave = await seen();
+    expect([inWave.holding, inWave.panel, inWave.shop, inWave.count]).toEqual([false, false, false, wave.count]);
+    expect(inWave.prompts).toBe(""); // no build prompt in a wave
+    expect(errors).toEqual([]);
+  }, 60_000);
+});

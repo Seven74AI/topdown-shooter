@@ -243,7 +243,7 @@ export function SurvivorEditor() {
       <div class="se-frame">
         <section class="se-left" aria-label="Preview">
           <header class="se-head">
-            <button type="button" class="se-back" aria-label={EDITOR_TEXT.back} onClick={close}>
+            <button type="button" class="se-back" data-pad-back aria-label={EDITOR_TEXT.back} onClick={close}>
               <span aria-hidden="true">‹</span>
             </button>
             <span class="se-sw">

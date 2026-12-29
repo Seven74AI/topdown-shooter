@@ -104,6 +104,16 @@
     "triggerHold": 0.5,
     "rumbleMs": 80,
     "rumbleStrong": 0.6,
-    "rumbleWeak": 0.4
+    "rumbleWeak": 0.4,
+    "menu": {
+      "repeatFirstMs": 400,
+      "repeatMs": 120,
+      "stickThreshold": 0.5,
+      "stickRelease": 0.35
+    },
+    "build": {
+      "reachM": 3,
+      "shopWaitMs": 1000
+    }
   }
 }

@@ -109,7 +109,7 @@ export function AccountScreen() {
             </p>
           ) : null}
           <div class="ac-card__row">
-            <button type="button" class="ac-link" onClick={goBack}>
+            <button type="button" class="ac-link" data-pad-back onClick={goBack}>
               {ACCOUNT_TEXT.cancel}
             </button>
             <button type="button" class="ph-btn ph-btn--confirm ac-btn" disabled={busy} aria-busy={busy} onClick={doLogOut}>
@@ -145,7 +145,7 @@ export function AccountScreen() {
     <div class="menu ph ac" role="dialog" aria-labelledby="ac-title" data-testid={`account-${form}`}>
       <div class="ph-frame">
         <header class="ph-head ac-head">
-          <button type="button" class="ph-back" aria-label={ACCOUNT_TEXT.back} onClick={goBack} data-testid="ac-back">
+          <button type="button" class="ph-back" data-pad-back aria-label={ACCOUNT_TEXT.back} onClick={goBack} data-testid="ac-back">
             <span aria-hidden="true">‹</span>
           </button>
           <h1 id="ac-title" class="ph-title ac-title">

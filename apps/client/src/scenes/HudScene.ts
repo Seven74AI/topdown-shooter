@@ -73,7 +73,8 @@ import { PerfOverlay } from "../debug/PerfOverlay";
 import { FIRE_POP_POOL, FIRE_POP_RISE_PX, PopPool, fireDamageLabel } from "../render/burnCue";
 import { ATLAS_FX, FX_EDGE, ensureAtlases } from "../render/city/spriteAtlas";
 import { ensureGearIcons, gearIconFramesFor } from "../render/city/gearIcons";
-import { fightPrompt } from "../input/padPrompts";
+import { BUILD_PROMPTS, buildPrompt, fightPrompt } from "../input/padPrompts";
+import { HudPadFocus } from "./hudPadFocus";
 import { RIGHT_BUTTON_CSS_PX, layoutRightButtons, layoutRowAboveCluster, newRightButtonsLayout } from "./consumableButton";
 import { CONSUMABLE_ICON_CSS_PX, ensureConsumableIcons } from "../render/city/consumableIcons";
 import { HUD_CONS_PHOTO_CSS_PX, fitIcon, hudItemArt, type HudItemArt } from "../render/city/shopItemArt";
@@ -100,6 +101,13 @@ const MENU_DEPTH = 1001;
 /** Story 17.1 (B6): a controller prompt's text size and its gap to the button (CSS px). */
 const PAD_PROMPT_CSS_PX = 12;
 const PAD_PROMPT_GAP_CSS_PX = 2;
+/** Story 17.2: the controller's ring on a HUD button (the menus' ring colour; CSS px) and the groups it moves in. */
+const PAD_RING_COLOR = 0xffd84a;
+const PAD_RING_DARK = 0x080a0e;
+const PAD_RING_PX = 3;
+const PAD_RING_GAP_PX = 3;
+const PAD_RING_RADIUS_PX = 8;
+const PAD_RING_DEPTH = 1005;
 /** Health bar size and placement in CSS px (× dpr). */
 const HP_BG = 0x000000;
 const HP_HIGH = 0x4caf50;
@@ -274,6 +282,9 @@ const SOLD_POP_COLOR = "#f2c94c";
  */
 const TILE_IDS = ["ptile0", "ptile1", "ptile2", "ptile3", "ptile4", "ptile5", "ptile6", "ptile7", "quick", "quick2"] as const;
 const TILE_COUNT = TILE_IDS.length;
+/** Story 17.2: the buttons the controller's ring moves over while the Build tiles have it (the tiles, Build / Close, the Shop chip). */
+const PAD_PANEL_IDS: readonly string[] = [...TILE_IDS, "build", "shopchip"];
+const NO_IDS: readonly string[] = [];
 const T_QUICK = 8;
 const T_SHORT2 = 9;
 /** Story 10.10: what the build tiles show — hidden, BU-3's short list, the closed cluster, the open panel. */
@@ -396,6 +407,12 @@ export class HudScene extends Phaser.Scene {
   private padCons!: Phaser.GameObjects.Text;
   private padMenu!: Phaser.GameObjects.Text;
   private shownPadFamily = "";
+  /** Story 17.2: the controller's focus on the HUD (the Build panel's tiles, the action bar), its ring and the build prompts. */
+  private padFocus!: HudPadFocus;
+  private padRing!: Phaser.GameObjects.Graphics;
+  private readonly padRingShown = { x: -1, y: -1, w: -1, h: -1, on: false };
+  private readonly padBuildTexts: Phaser.GameObjects.Text[] = [];
+  private shownBuildFamily = "";
   /** Story 5.12 (AC 1): the consumable button (pooled circle + CI4 icon + count badge; redrawn on change only). */
   private consBtn!: Phaser.GameObjects.Image;
   private consBadge!: PlateView;
@@ -827,6 +844,14 @@ export class HudScene extends Phaser.Scene {
     this.padCons = this.add.text(0, 0, "", this.outlinedStyle(PAD_PROMPT_CSS_PX)).setOrigin(0.5, 1).setDepth(1003).setVisible(false);
     this.padMenu = this.add.text(0, 0, "", this.outlinedStyle(PAD_PROMPT_CSS_PX)).setOrigin(1, 0).setDepth(MENU_DEPTH + 1).setVisible(false);
     this.shownPadFamily = "";
+    // Story 17.2: the ring and the build buttons' prompts (the tiles + Build / Close + the Shop chip; the action bar)
+    this.padFocus = new HudPadFocus(this.buttons);
+    this.padRing = this.add.graphics().setDepth(PAD_RING_DEPTH).setVisible(false);
+    this.padRingShown.on = false;
+    this.padRingShown.w = -1;
+    this.padBuildTexts.length = 0;
+    for (let i = 0; i < BUILD_PROMPTS.length; i++) this.padBuildTexts.push(this.add.text(0, 0, "", this.outlinedStyle(PAD_PROMPT_CSS_PX)).setOrigin(0.5, 1).setDepth(1004).setVisible(false));
+    this.shownBuildFamily = "";
     // Story 3.1: Ready, bottom centre (a touch on it never starts a stick). Story 5.16: Shop is a build-bar tile.
     this.readyBtn = this.add.image(0, 0, HUD_PLATES, FIXED_READY).setOrigin(0, 0).setDepth(1001).setVisible(false);
     this.readyLabel = this.h1Text(READY_TEXT_PX, "600", H1.white, 3).setOrigin(0.5).setDepth(1002).setVisible(false);
@@ -2365,6 +2390,65 @@ export class HudScene extends Phaser.Scene {
     if (this.padMenu.visible !== menu) this.padMenu.setVisible(menu);
   }
 
+  /**
+   * Story 17.2: the controller in a build phase. The ring: the GameScene says which group has it, a move and A
+   * (`padGroup`, `padNav`, `padPress`); `HudPadFocus` (the menus' focus system over the HUD's buttons) keeps it on a
+   * shown button and presses it. The prompts: each build button shows the controller's name for it while the
+   * controller is my input (A on Place, B on ✕, X on ⟳, Y on ↶, A on Ready, ◀ ▶ on Build, ▲ on the Shop chip, X on
+   * Move, B on the action bar's ✕). Redrawn only when something changed.
+   */
+  private drawPadBuild(): void {
+    const m = this.model;
+    const group = m.padFamily === "" ? "" : m.padGroup;
+    this.padFocus.frame(group, group === "panel" ? PAD_PANEL_IDS : group === "action" ? ACTION_BUTTON_IDS : NO_IDS, group === "panel" ? "ptile0" : "", m.padNav, m.padPress);
+    m.padNav = -1;
+    m.padPress = false;
+    const f = this.padFocus;
+    const sh = this.padRingShown;
+    const r = f.ring;
+    if (f.ringOn !== sh.on || (f.ringOn && (r.x !== sh.x || r.y !== sh.y || r.w !== sh.w || r.h !== sh.h))) {
+      sh.on = f.ringOn;
+      sh.x = r.x;
+      sh.y = r.y;
+      sh.w = r.w;
+      sh.h = r.h;
+      const g = this.padRing;
+      g.clear();
+      g.setVisible(f.ringOn);
+      if (f.ringOn) {
+        const k = dpr();
+        const gap = PAD_RING_GAP_PX * k;
+        const rad = PAD_RING_RADIUS_PX * k;
+        g.lineStyle((PAD_RING_PX + 2) * k, PAD_RING_DARK, 0.9);
+        g.strokeRoundedRect(r.x - gap, r.y - gap, r.w + 2 * gap, r.h + 2 * gap, rad);
+        g.lineStyle(PAD_RING_PX * k, PAD_RING_COLOR, 1);
+        g.strokeRoundedRect(r.x - gap, r.y - gap, r.w + 2 * gap, r.h + 2 * gap, rad);
+      }
+    }
+    const fam = m.padFamily;
+    if (fam !== this.shownBuildFamily) {
+      this.shownBuildFamily = fam;
+      if (fam !== "") for (let i = 0; i < BUILD_PROMPTS.length; i++) (this.padBuildTexts[i] as Phaser.GameObjects.Text).setText(buildPrompt(fam, i));
+    }
+    const k = dpr();
+    const size = Math.round(PAD_PROMPT_CSS_PX * k);
+    for (let i = 0; i < BUILD_PROMPTS.length; i++) {
+      const p = BUILD_PROMPTS[i] as (typeof BUILD_PROMPTS)[number];
+      const t = this.padBuildTexts[i] as Phaser.GameObjects.Text;
+      let b = fam === "" ? undefined : this.buttons.get(p.id);
+      // with one or two buildings there is no Build button (BU-3): ◀ ▶ shows over the first tile
+      if (p.id === "build" && b !== undefined && !(b.visible && b.w > 0)) b = this.buttons.get("quick");
+      // Ready answers A, and ◀ ▶ goes to the tiles, only while the ring is on no group (there A presses the ringed button and ◀ ▶ moves the ring)
+      const on = b !== undefined && b.visible && b.w > 0 && ((p.id !== "ready" && p.id !== "build") || group === "") && !(this.model.cinemaOn === true);
+      if (t.visible !== on) t.setVisible(on);
+      if (!on || !b) continue;
+      const x = b.x + b.w / 2;
+      const y = b.y - PAD_PROMPT_GAP_CSS_PX * k;
+      if (t.x !== x || t.y !== y) t.setPosition(x, y);
+      if (t.style.fontSize !== `${size}px`) t.setFontSize(size);
+    }
+  }
+
   private onResize(): void {
     this.insets = { ...safeArea() };
     const r = this.stickRadiusCss * dpr();
@@ -2594,6 +2678,7 @@ export class HudScene extends Phaser.Scene {
     this.drawUndo(); // Story 5.20
     this.drawSoldPops(); // Story 5.20
     this.drawPadPrompts(); // Story 17.1: after the buttons' own visibility
+    this.drawPadBuild(); // Story 17.2: the ring and the build prompts, after the buttons were placed and shown
     this.drawCinema(); // Story 12.3: after every draw (they may set objects visible: the camera filter hides them)
     this.perfOverlay?.update();
   }

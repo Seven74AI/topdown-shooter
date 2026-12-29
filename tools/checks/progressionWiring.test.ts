@@ -80,7 +80,7 @@ describe("Stories 7.4 + 7.5 wiring (R2)", () => {
   it("GameScene: practice solo starts from my cached progress; the build bar and the shop consumables use my unlocks", () => {
     const g = client("scenes", "GameScene.ts");
     expect(g).toContain("practiceInit(opts, progressStore.get().progress ?? cachedProgress())");
-    expect(g.match(/buildBarItems\((host\.)?world\.balance, localUnlocks\(host\)\)/g)?.length).toBe(2);
+    expect(g.match(/buildBarItems\((host\.)?world\.balance, localUnlocks\(host\)\)/g)?.length).toBe(3); // Story 17.2: + the controller's ◀ ▶ tile change (`padCycle`)
     expect(client("ui", "shopFlow.ts")).toContain("consumables: inPoolOnly(shopConsumables(balance), localUnlocks(host))");
     expect(g).toMatch(/rows: \[\{ slot: 0, name: SOLO_NAME, kills: this\.kills, earned, training \}\]/);
     expect(client("net", "onlineFlow.ts")).toContain("training: { maxHp: p.trainHp ?? 0");
