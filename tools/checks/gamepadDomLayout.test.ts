@@ -211,6 +211,7 @@ describe.skipIf(!pw)("Story 17.1: a controller in a fight (Chromium, stubbed nav
     await tap(0, 9);
     await until(`!!document.querySelector(".in-run-menu")`);
     expect((await seen()).menu).toBe("open");
+    expect(await run(`return !!document.querySelector('[data-testid="pad-lost-note"]')`)).toBe(false); // review L1: only when a disconnect opened it
     await tap(0, 9);
     await until(`!document.querySelector(".in-run-menu")`);
     expect((await seen()).menu).toBe("closed");
@@ -225,6 +226,9 @@ describe.skipIf(!pw)("Story 17.1: a controller in a fight (Chromium, stubbed nav
     await until(`!!document.querySelector(".in-run-menu")`);
     const lost = await seen();
     expect([lost.menu, lost.source]).toEqual(["open", "pad"]);
+    // review L1: the menu itself says why it opened (an alert line), not only a toast
+    await until(`!!document.querySelector('.in-run-menu [data-testid="pad-lost-note"][role="alert"]')`);
+    expect(await run(`return document.querySelector('[data-testid="pad-lost-note"]').textContent.trim()`)).toBe("Controller disconnected");
     await run(`window.__f0 = window.__game.loop.frame`);
     await until(`g.loop.frame >= window.__f0 + 30`);
     const still = await seen();

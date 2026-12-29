@@ -93,21 +93,34 @@ export class PadState {
   pressed = 0;
   /** Buttons released at the last poll (this poll only). */
   released = 0;
-  /** This poll saw a new button press or a stick leaving its dead zone: the player is using this controller. */
+  /** Buttons that went down at the last poll (this poll only). */
+  down = 0;
+  /** Left stick's raw tilt (0–1), before the dead zone. */
+  moveTilt = 0;
+  /**
+   * This poll saw a new button press or a stick pushed to the fire threshold: the player is using this controller.
+   * (Review M2: a stick resting at its dead-zone edge is not "using it".)
+   */
   activity = false;
-  /** @internal last poll's "stick is out of its dead zone" flags (activity edges). */
+  /**
+   * @internal "this stick is in use" flags (activity edges), with hysteresis: set at the fire threshold, cleared only
+   * back under the stick's dead zone, so a stick resting at either edge gives one edge, not one per wobble.
+   */
   moveOut = false;
   aimOut = false;
+  /** @internal read as neutral at the last poll (page not focused): the next real read starts fresh, pressing nothing. */
+  stale = false;
 
   /** Everything neutral (a disconnect: no input is left behind). Name and family are kept. */
   reset(): void {
     this.raw = null;
-    this.moveX = this.moveY = this.moveMag = 0;
+    this.moveX = this.moveY = this.moveMag = this.moveTilt = 0;
     this.aimX = this.aimY = this.aimTilt = 0;
     this.fire = false;
-    this.held = this.pressed = this.released = 0;
+    this.held = this.pressed = this.released = this.down = 0;
     this.activity = false;
     this.moveOut = this.aimOut = false;
+    this.stale = false;
   }
 }
 
@@ -121,12 +134,13 @@ export function padFamily(id: string): PadFamily {
 
 /** Whether the reader takes this controller (decision 17.1-B1). */
 export function padUsable(pad: GamepadLike | null | undefined): pad is GamepadLike {
-  return pad !== null && pad !== undefined && pad.connected && pad.mapping === "standard" && pad.index >= 0 && pad.index < MAX_PADS;
+  // review L3: a half-made object (no axes or buttons list) is not read
+  return pad !== null && pad !== undefined && pad.connected && pad.mapping === "standard" && pad.index >= 0 && pad.index < MAX_PADS && Boolean(pad.axes) && Boolean(pad.buttons);
 }
 
 const axis = (axes: ArrayLike<number>, i: number): number => {
   const v = axes[i];
-  return typeof v === "number" && v === v ? v : 0; // a missing axis or NaN reads as centred
+  return Number.isFinite(v) ? (v as number) : 0; // a missing axis, NaN or ±Infinity reads as centred (review L3)
 };
 
 export class GamepadReader {
@@ -144,8 +158,10 @@ export class GamepadReader {
   /**
    * Reads every controller of the browser's list (`navigator.getGamepads()`; null = no Gamepad API: all disconnected).
    * A slot that is missing, unplugged or not standard becomes neutral and `connected = false`.
+   * `neutral` (review L6: the page is not focused): every controller stays connected but reads as untouched; what was
+   * held counts as let go, and when the focus is back a button still down presses nothing.
    */
-  poll(list: ArrayLike<GamepadLike | null | undefined> | null | undefined): void {
+  poll(list: ArrayLike<GamepadLike | null | undefined> | null | undefined, neutral = false): void {
     let seen = 0;
     const n = list ? list.length : 0;
     for (let i = 0; i < n; i++) {
@@ -154,7 +170,15 @@ export class GamepadReader {
       const bit = 1 << pad.index;
       if (seen & bit) continue; // one state per index
       seen |= bit;
-      this.read(this.states[pad.index] as PadState, pad);
+      const st = this.states[pad.index] as PadState;
+      if (neutral && st.connected && pad.id === st.id) {
+        const was = st.held;
+        st.reset();
+        st.connected = true;
+        st.raw = pad;
+        st.released = was;
+        st.stale = true;
+      } else this.read(st, pad);
     }
     let count = 0;
     for (let i = 0; i < MAX_PADS; i++) {
@@ -170,7 +194,7 @@ export class GamepadReader {
 
   private read(st: PadState, pad: GamepadLike): void {
     const c = this.cfg;
-    if (!st.connected || pad.id !== st.id) {
+    if (!st.connected || pad.id !== st.id || st.stale) {
       // newly plugged in (or another controller took this index): its name is parsed once
       st.reset();
       st.connected = true;
@@ -179,8 +203,8 @@ export class GamepadReader {
       st.held = this.heldBits(pad);
       st.raw = pad;
       this.sticks(st, pad);
-      st.moveOut = st.moveMag > 0;
-      st.aimOut = st.aimTilt >= c.aimDeadZone;
+      st.moveOut = st.moveTilt >= c.fireThreshold;
+      st.aimOut = st.aimTilt >= c.fireThreshold;
       // a button already down when it appears is how browsers reveal a controller: that is the player using it
       // (it takes over), but the button itself does nothing: `pressed` stays empty until its next press
       st.activity = st.held !== 0 || st.moveOut || st.aimOut;
@@ -190,11 +214,13 @@ export class GamepadReader {
     const held = this.heldBits(pad);
     const down = held & ~st.held;
     st.released = st.held & ~held;
+    st.down = down;
     st.pressed |= down;
     st.held = held;
     this.sticks(st, pad);
-    const moveOut = st.moveMag > 0;
-    const aimOut = st.aimTilt >= c.aimDeadZone;
+    // review M2: in use from the fire threshold, until back under the dead zone
+    const moveOut = st.moveOut ? st.moveTilt >= c.moveDeadZone : st.moveTilt >= c.fireThreshold;
+    const aimOut = st.aimOut ? st.aimTilt >= c.aimDeadZone : st.aimTilt >= c.fireThreshold;
     st.activity = down !== 0 || (moveOut && !st.moveOut) || (aimOut && !st.aimOut);
     st.moveOut = moveOut;
     st.aimOut = aimOut;
@@ -223,6 +249,7 @@ export class GamepadReader {
     const ly = axis(a, 1);
     const ld = Math.sqrt(lx * lx + ly * ly);
     const lm = ld > 1 ? 1 : ld;
+    st.moveTilt = lm;
     if (ld === 0 || lm < c.moveDeadZone) {
       st.moveX = st.moveY = st.moveMag = 0;
     } else {
@@ -273,6 +300,20 @@ export class GamepadReader {
   clearPressed(i: number): void {
     const st = this.states[i];
     if (st) st.pressed = 0;
+  }
+
+  /**
+   * Review L2: drops every pending press of every controller. A press nobody takes stays latched, so a screen change
+   * (Story 17.2's menus) calls this: nothing pressed on the old screen acts on the new one.
+   */
+  clearAllPressed(): void {
+    for (let i = 0; i < MAX_PADS; i++) (this.states[i] as PadState).pressed = 0;
+  }
+
+  /** Review L2: controller `i` keeps only the presses of the last poll (the router starts following it: older ones are stale). */
+  keepNewPresses(i: number): void {
+    const st = this.states[i];
+    if (st) st.pressed &= st.down;
   }
 
   /** The lowest-numbered controller that showed activity at the last poll, `prefer` first; −1 = none. */

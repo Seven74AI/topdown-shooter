@@ -16,6 +16,18 @@ const canVibrate = (): boolean => (typeof navigator !== "undefined" && typeof na
 export function SettingsPanel({ idPrefix }: { idPrefix: string }) {
   const [s, setS] = useState<PlayerSettings>(getSettings());
   useEffect(() => subscribeSettings(setS), []);
+  // Story 17.1 (review L5): a controller plugged in (or first used) while the panel is open brings the Vibration row
+  const [, padChanged] = useState(0);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const on = () => padChanged((n) => n + 1);
+    window.addEventListener("gamepadconnected", on);
+    window.addEventListener("gamepaddisconnected", on);
+    return () => {
+      window.removeEventListener("gamepadconnected", on);
+      window.removeEventListener("gamepaddisconnected", on);
+    };
+  }, []);
   const vibrate = canVibrate();
   return (
     <div class="st-groups" data-testid="settings-panel">

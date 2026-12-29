@@ -50,9 +50,16 @@ export class InputRouter {
   padIndex = -1;
   /** Story 17.1 (B5): this frame's ping controls from the controller (filled by `build`). */
   readonly padPing: PadPing = { pressed: false, held: false, released: false, dir: -1 };
-  /** B5: the right stick does not fire while LT is held, and after it until the stick is back under the fire threshold. */
+  /**
+   * Review M1: the ping chips are open on screen (the scene sets it each frame before `build`). Only then does LT / L2
+   * take the right stick away from aiming; where no chips can open (solo, downed, the cooldown) LT changes nothing.
+   */
+  pingChipsOpen = false;
+  /** B5: the right stick does not fire while LT holds the chips open, and after it until the stick is back under the fire threshold. */
   private padAimLock = false;
   private padPingDir = -1;
+  /** Review H1: the right stick was under the fire threshold once since LT went down (a stick already tilted picks nothing). */
+  private padPingArmed = false;
   /** The last aim the controller gave (kept while the ping chips have the stick). */
   private padAimX = 0;
   private padAimY = 0;
@@ -94,16 +101,18 @@ export class InputRouter {
 
   /**
    * Story 17.1: reads the browser's controllers (`browserGamepads()`), once per frame before `build`. A controller that
-   * was just used (a button press, a stick leaving its dead zone) becomes my input (decision B4).
+   * was just used (a button press, a stick pushed to the fire threshold) becomes my input (decision B4, review M2).
    */
-  pollPads(list: ArrayLike<GamepadLike | null | undefined> | null | undefined): void {
-    this.pads.poll(list);
+  pollPads(list: ArrayLike<GamepadLike | null | undefined> | null | undefined, focused = true): void {
+    this.pads.poll(list, !focused); // review L6: not focused = every controller reads as untouched
     const i = this.pads.activeIndex(this.padIndex);
     if (i < 0) return;
     if (i !== this.padIndex) {
       this.padIndex = i;
       this.padAimLock = false;
       this.padPingDir = -1;
+      this.padPingArmed = false;
+      this.pads.keepNewPresses(i); // review L2: what was pressed on it before I followed it does nothing now
     }
     this.apply("pad");
   }
@@ -184,6 +193,11 @@ export class InputRouter {
     const key = this.kbm.takeMenu();
     const start = this.padIndex >= 0 && this.pads.take(this.padIndex, PAD.start);
     return key || start;
+  }
+
+  /** Review L2: drops every press not yet taken on any controller (Story 17.2 calls it when the screen changes). */
+  dropPadPresses(): void {
+    this.pads.clearAllPressed();
   }
 
   /** Story 5.15: holding a building starts: the aim stick and the mouse button let go; movement (stick, keys) is kept. */
@@ -267,17 +281,23 @@ export class InputRouter {
     ping.pressed = this.pads.take(this.padIndex, PAD.lt);
     ping.released = this.pads.wasReleased(this.padIndex, PAD.lt);
     ping.dir = -1;
+    if (ping.pressed) this.padPingArmed = false;
     if (ping.held) {
-      this.padAimLock = true;
+      // review H1: with pick FR A the stick is tilted all fight long, so a push picks only after the stick was back
+      // under the fire threshold once since LT went down (the chips show first)
       const q = stickQuadrant(p);
-      if (q !== this.padPingDir) {
+      if (q < 0) this.padPingArmed = true;
+      if (this.padPingArmed && q !== this.padPingDir) {
         this.padPingDir = q;
         ping.dir = q;
       }
     } else {
       this.padPingDir = -1;
-      if (this.padAimLock && !p.fire) this.padAimLock = false;
+      this.padPingArmed = false;
     }
+    // review M1: the stick belongs to the chips only while they are really open; then no firing until it is back under the threshold
+    if (ping.held && this.pingChipsOpen) this.padAimLock = true;
+    else if (this.padAimLock && !p.fire) this.padAimLock = false;
     if (getSettings().alwaysFullSpeed === true && p.moveMag > 0) {
       out.moveX = p.moveX / p.moveMag;
       out.moveY = p.moveY / p.moveMag;
