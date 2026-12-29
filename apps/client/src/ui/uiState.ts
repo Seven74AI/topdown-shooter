@@ -26,7 +26,7 @@ export type UiScreen =
    * one-time recovery-code card (`code`) or the log-out confirm. `back` is the screen it returns to (the start screen,
    * the hub, or Results for the nudge); a room stays joined meanwhile.
    */
-  | { kind: "account"; view: AccountView; back: UiScreen; code?: string; /** review M2: the code card after a reset says every other phone was logged out. */ reset?: boolean }
+  | { kind: "account"; view: AccountView; back: UiScreen; /** Story 17.5a: the ticket of a scanned TV link (view "tv"). */ ticket?: string; code?: string; /** review M2: the code card after a reset says every other phone was logged out. */ reset?: boolean }
   /**
    * Story 7.10 (AC 1, ED1): the survivor editor, from the hub's Survivor tab or my own lobby card. `back` is the screen
    * Back and Done return to (the hub, or the lobby whose room stays joined; a run that starts replaces this).
@@ -61,11 +61,18 @@ export interface TvRoomCard {
 }
 
 /** Story 7.6: which account screen. */
-export type AccountView = "save" | "login" | "forgot" | "code" | "logout";
+export type AccountView = "save" | "login" | "forgot" | "code" | "logout" | /** Story 17.5a: the TV question / code entry, and "My TVs". */ "tv" | "tvs";
+
+/** Story 17.5a: the phone's TV screen: the question for a scanned link's `ticket`, or (without one) the 6-digit code entry. */
+export const openTvLink = (from: UiScreen, ticket?: string): UiScreen => {
+  const base = openAccount("tv", from);
+  return base.kind === "account" && ticket ? { ...base, ticket } : base;
+};
 
 /** Story 7.6: an account screen over `from` (an account screen's own back is kept: Back never returns to a form). */
 export const openAccount = (view: AccountView, from: UiScreen, code?: string, reset = false): UiScreen => {
-  const back = from.kind === "account" ? from.back : from.kind === "start" ? { kind: "start" as const } : from;
+  // Story 17.5a: a form opened from a TV screen returns to it (log in, then the TV's question again).
+  const back = from.kind === "account" ? (from.view === "tv" || from.view === "tvs" ? from : from.back) : from.kind === "start" ? { kind: "start" as const } : from;
   if (code === undefined) return { kind: "account", view, back };
   return reset ? { kind: "account", view, back, code, reset: true } : { kind: "account", view, back, code };
 };

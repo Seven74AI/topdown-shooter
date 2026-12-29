@@ -243,6 +243,9 @@ describe("Story 17.5a: sign in on the TV with your phone (routes, PGlite)", () =
       ["/account/settings", { settings: { haptics: false } }, [401]],
       ["/account/upgrade", { username: "thief_name", password: "a long password 1" }, [401]],
       ["/account/logout", {}, [409, 401]],
+      // the token is nobody's device: a login or a recovery with it needs the password or the code like anyone else
+      ["/account/login", { username: me.username, password: "not the password 1" }, [401, 429]],
+      ["/account/recover", { username: me.username, code: "ABCD-EFGH-JKLM-NPQR", newPassword: "a new long password 1" }, [401, 400, 429]],
       ["/account/delete", { password: "p" }, [401]],
       ["/account/delete", {}, [401]],
       ["/account/report", { note: "x", lines: [], context: {} }, [401, 400]],
@@ -445,6 +448,26 @@ describe("Story 17.5a: sign in on the TV with your phone (routes, PGlite)", () =
     expect(done.outcome).toBe("deleted");
     expect((await post("/account/tv/session", { token: seat.seatToken })).status).toBe(401);
     expect(me.username).toBeNull();
+  });
+
+  it("the Delete call itself answers Leave the game first while a TV seat of the account is in a room, then deletes the TVs with it", async () => {
+    // A real account through the real routes (a real password hash for Delete).
+    const first = await post<{ deviceToken: string }>("/account/session", {}, { ip: "10.6.0.1" });
+    const cookie = first.body.deviceToken;
+    const name = `tv_del_${++n}`;
+    expect((await post("/account/upgrade", { username: name, password: "couch-coop-horde-17" }, { cookie, ip: "10.6.0.1" })).status).toBe(200);
+    const seat = await signedInSeat({ token: cookie }, true);
+    const session = tvSeatSessionSchema.parse((await post("/account/tv/session", { token: seat.seatToken })).body);
+    const room = await colyseus.sdk.create(RUN_ROOM_NAME, { intent: "create", ...joinOptions("TV", seat.seatToken, session.ticket) });
+    try {
+      const no = await post("/account/delete", { password: "couch-coop-horde-17" }, { cookie, ip: "10.6.0.1" });
+      expect([no.status, no.body.message]).toEqual([409, "in_room"]);
+      expect((await post("/account/tv/session", { token: seat.seatToken })).status).toBe(200);
+    } finally {
+      await room.leave();
+    }
+    await vi.waitFor(async () => expect((await post("/account/delete", { password: "couch-coop-horde-17" }, { cookie, ip: "10.6.0.1" })).status).toBe(200), { timeout: 10_000, interval: 500 });
+    expect((await post("/account/tv/session", { token: seat.seatToken })).status).toBe(401);
   });
 
   // ── B12: guest seats ──

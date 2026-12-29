@@ -42,6 +42,8 @@ export const ACCOUNT_TEXT = {
   othersLoggedOut: "Every other phone on this account was logged out.",
   /** Review L7 (decision 7.6 B19): on Log in, when this phone is a guest with progress (D11 merges it). */
   mergeWarning: "This phone's guest progress will be added to that account.",
+  /** Story 17.5a: the account line's link to "My TVs". */
+  tvs: "TVs",
 } as const;
 
 /** The header title of each view. */
@@ -51,6 +53,8 @@ export const VIEW_TITLE: Record<AccountView, string> = {
   forgot: "Forgot password",
   code: ACCOUNT_TEXT.codeTitle,
   logout: ACCOUNT_TEXT.logOutTitle,
+  tv: "TV code",
+  tvs: "My TVs",
 };
 
 /** The header's main button label of each form. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTvPath, parseJoinPath } from "./route";
+import { isTvPath, parseJoinPath, parseTvLinkPath } from "./route";
 
 describe("parseJoinPath", () => {
   it("returns the code of a share link, uppercased", () => {
@@ -35,5 +35,23 @@ describe("isTvPath (Story 16.2)", () => {
     for (const p of ["/", "/tvs", "/tv/x", "/j/TV", "/j/tv", "/x/tv", ""]) expect(isTvPath(p)).toBe(false);
     expect(isTvPath("/topdown-shooter/tv", "/topdown-shooter/")).toBe(true);
     expect(isTvPath("/tv", "/topdown-shooter/")).toBe(false);
+  });
+});
+
+describe("parseTvLinkPath (Story 17.5a)", () => {
+  const id = "0123456789abcdef0123456789abcdef";
+  it("returns the ticket id of a TV sign-in link, lowercase", () => {
+    expect(parseTvLinkPath(`/tv-link/${id}`)).toBe(id);
+    expect(parseTvLinkPath(`/TV-Link/${id.toUpperCase()}/`)).toBe(id);
+    expect(parseTvLinkPath(`/topdown-shooter/tv-link/${id}`, "/topdown-shooter/")).toBe(id);
+  });
+  it("a TV link without a usable id still opens the TV screen (type the code)", () => {
+    for (const p of ["/tv-link", "/tv-link/", "/tv-link/123456", `/tv-link/${id}0`, "/tv-link/zzzz/"]) expect(parseTvLinkPath(p)).toBe("");
+  });
+  it("returns null for any other path, and never reads a TV page or a join link as one", () => {
+    for (const p of ["/", "/tv", "/tv/", "/j/ABCD", `/x/tv-link/${id}`, `/tv-link/${id}/x`, "/tv-linkx", `/tv-link/${id}`.replace("/tv-link", "/tvlink")]) expect(parseTvLinkPath(p)).toBeNull();
+    expect(parseTvLinkPath(`/tv-link/${id}`, "/topdown-shooter/")).toBeNull();
+    expect(isTvPath(`/tv-link/${id}`)).toBe(false);
+    expect(parseJoinPath(`/tv-link/${id}`)).toBeNull();
   });
 });

@@ -117,7 +117,7 @@ const warn = (deps: Pick<TvLinkDeps, "logGate">, kind: string, ip: string): void
 
 /** What a seat joins with (AC 5): the account's name, look and unlocks, and a join ticket bound to this token. */
 async function sessionOf(kind: "account" | "guest", token: string, account: Account, seat: { remembered: boolean; expiresAt: number | null }, deps: Pick<TvLinkDeps, "progress" | "sessionSecret" | "now">): Promise<TvSeatSession> {
-  let progress: TvSeatSession["progress"] = null;
+  let progress: TvSeatSession["progress"];
   try {
     const row = await deps.progress.get(account.id);
     if (row) {

@@ -96,6 +96,10 @@ export const tvClaimRequestSchema = z.object({ token: guestTokenSchema, runId: r
 export const tvClaimResponseSchema = z.object({ ticketId: tvTicketIdSchema, code: tvCodeSchema, expiresInMs: z.number().int().positive() });
 export type TvClaimResponse = z.infer<typeof tvClaimResponseSchema>;
 
+/** An account a TV remembers (kept on the TV by the client's `tvLinkStore`): `token` is its play-only token. */
+export const tvProfileSchema = z.object({ token: guestTokenSchema, name: z.string().max(64), username: z.string().max(64).nullable(), savedAt: z.number() });
+export type TvProfile = z.infer<typeof tvProfileSchema>;
+
 // ── Phone side (the cookie names the account) ──
 
 export const tvFindRequestSchema = z.union([z.object({ ticketId: tvTicketIdSchema }).strict(), z.object({ code: tvCodeSchema }).strict()]);

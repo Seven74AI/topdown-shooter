@@ -4,7 +4,7 @@ baseline_commit: 77d39f3
 
 # Story 17.5a: Sign-in ticket and the phone's side
 
-Status: ready-for-dev
+Status: review
 
 Read first: `AGENTS.md` (§2, §5, §6, §7), `epics.md` › Epic 17 (picks AC A, RM A, GU A; Story 17.5), `sprint-change-proposal-2026-12-29-controllers.md`, stories `7-1`, `7-2`, `7-6` and `10-1` in this folder.
 
@@ -76,15 +76,15 @@ Limits per address per minute: ticket 20, poll 300, session 60, forget 20, claim
 
 ## Tasks / Subtasks
 
-- [ ] 1 Shared contract (AC 1–8): `packages/shared/src/net/tvLink.ts`: paths, zod schemas, lifetimes, error texts; exported from the index.
-- [ ] 2 Database (AC 5–7, 10): `tv_tokens` in `schema.ts`, `npm run db:generate`, `db/tvTokensRepo.ts` (approve, find, touch, list, remove, forget, guest claim), `accountsRepo` (`findSeatByTokenHash`, `deviceHashes` with TV hashes, `createGuest` refusing a TV hash, delete's new-TV check, `setDisplayName` for devices only), `deviceTokensRepo.logIn` reset removes TVs, exported `mergeGuest`.
-- [ ] 3 Tickets (AC 1, 2, 4): `auth/tvTickets.ts`, in memory, with a clock for tests.
-- [ ] 4 Routes (AC 1–8): `auth/tvLinkRoutes.ts`, limiters in `net/rateLimit.ts` + `net/limits.ts`, wired in `app.ts`.
-- [ ] 5 Room (AC 5, 7): `ticketStillCurrent` uses `findSeatByTokenHash`; `saveDisplayName` passes the token hash.
-- [ ] 6 Client module (AC 9): `net/tvLinkStore.ts` + tests; `tvLinkUrl` beside `shareLink()`; `parseTvLinkPath` in `net/route.ts`.
-- [ ] 7 Phone screens (AC 3, 4, 7, 8): `ui/TvLinkScreen.tsx` (question, claim, sign-in first), the "tvs" account view (list, Remove, Enter a TV code), `ui/tvLinkModel.ts` texts and state, `uiState.ts`, `App.tsx`, `main.ts` (open the link), CSS in the existing menu style.
-- [ ] 8 Tests: PGlite route tests incl. every exploit below; real-PostgreSQL races; a room test (a play-only seat joins as the account; a second seat of the same account is refused; a removed token joins unsaved); client unit tests; one Playwright check of the approve screen at 390 × 844.
-- [ ] 9 Docs: `docs/deploy.md` (the new table, tickets in memory), this file's record.
+- [x] 1 Shared contract (AC 1–8): `packages/shared/src/net/tvLink.ts`: paths, zod schemas, lifetimes, error texts; exported from the index.
+- [x] 2 Database (AC 5–7, 10): `tv_tokens` in `schema.ts`, `npm run db:generate`, `db/tvTokensRepo.ts` (approve, find, touch, list, remove, forget, guest claim), `accountsRepo` (`findSeatByTokenHash`, `deviceHashes` with TV hashes, `createGuest` refusing a TV hash, delete's new-TV check, `setDisplayName` for devices only), `deviceTokensRepo.logIn` reset removes TVs, exported `mergeGuest`.
+- [x] 3 Tickets (AC 1, 2, 4): `auth/tvTickets.ts`, in memory, with a clock for tests.
+- [x] 4 Routes (AC 1–8): `auth/tvLinkRoutes.ts`, limiters in `net/rateLimit.ts` + `net/limits.ts`, wired in `app.ts`.
+- [x] 5 Room (AC 5, 7): `ticketStillCurrent` uses `findSeatByTokenHash`; `saveDisplayName` passes the token hash.
+- [x] 6 Client module (AC 9): `net/tvLinkStore.ts` + tests; `tvLinkUrl` beside `shareLink()`; `parseTvLinkPath` in `net/route.ts`.
+- [x] 7 Phone screens (AC 3, 4, 7, 8): `ui/TvLinkScreen.tsx` (question, claim, sign-in first), the "tvs" account view (list, Remove, Enter a TV code), `ui/tvLinkModel.ts` texts and state, `uiState.ts`, `App.tsx`, `main.ts` (open the link), CSS in the existing menu style.
+- [x] 8 Tests: PGlite route tests incl. every exploit below; real-PostgreSQL races; a room test (a play-only seat joins as the account; a second seat of the same account is refused; a removed token joins unsaved); client unit tests; one Playwright check of the approve screen at 390 × 844.
+- [x] 9 Docs: `docs/deploy.md` (the new table, tickets in memory), this file's record.
 
 ## Tests to write (exploits)
 
@@ -130,8 +130,50 @@ New: `packages/shared/src/net/tvLink.ts`, `apps/server/src/auth/tvTickets.ts`, `
 
 ### Agent Model Used
 
+Claude (cloud builder session, branch `story-17-5a`).
+
 ### Debug Log References
+
+- `npx vitest run apps/server/src/auth/tvLinkRoutes.test.ts` → 33 tests (PGlite + a real test server and real rooms).
+- `TEST_DATABASE_URL=… npx vitest run --no-file-parallelism apps/server/src/db/realPostgres apps/server/src/db/realPg.test.ts` on a local PostgreSQL 16 → all real-PG files pass, incl. the 6 new races (`realPostgresTvLink.test.ts`).
+- Browser: `docs/art/17-5a/browser-check.cjs` (Playwright + the preinstalled Chromium, own ports 5417 / 27175, a local PostgreSQL) → 29 / 29, phone upright 390 × 844 and sideways 844 × 390. Stills in `docs/art/17-5a/`.
 
 ### Completion Notes List
 
+- **Built as specified, B1–B16 taken.** Three things were decided while building (same rule: recommendation taken, change freely):
+  - **B17 The phone's TV screens are shown upright too.** A phone that scans a QR code is held upright, often with rotation locked, and its owner may play with a controller and never turn it. The question, the code entry, "My TVs" and the Log in / Save my progress forms opened from them skip "Rotate your phone" (`inTvFlow`, class `tv-link-flow`). Every other screen still asks to rotate. Found by the browser check (the question was hidden behind the rotate notice).
+  - **B18 `/tv-link` without a usable ticket opens the code entry** (a cut or mistyped link is not a dead end).
+  - **B19 A seat token is approved once at the database too** (`approve` answers `taken` when the hash is already a TV row; the route says "no longer on the TV"). The ticket already guaranteed it; the real-PostgreSQL race test asked for the same from the table.
+- **The link opens after the game's loading screen**: the boot scene sets the start screen when the city is drawn, so `main.ts` opens the TV screen on that first start screen (no change in `scenes/**`).
+- **Play-only is structural (B3):** nothing in the existing endpoints was changed to refuse the token. They read `device_tokens`; a TV token is not there. The test walks every endpoint with the token as the cookie (and in the body where a route reads one) and compares the account's rows before and after.
+- **Existing tests touched, and why:** `guestSession.test.ts` (fakes got the new `findSeatByTokenHash`), `accountAuth.test.ts` (its spy follows the room's call to `findSeatByTokenHash`), `db.test.ts` (table list + `tv_tokens`), `meta/merge.ts` (`ACCOUNT_TABLE_MERGES` gets `tvTokens`: nothing to merge, guests have no TVs).
+- **Code guessing, in plain numbers (B5):** 5 wrong codes per account and 10 per address in 10 minutes; then even the right code is refused for the rest of the window. A code lives 2 minutes among 1,000,000. With 100 codes on screens at once, the 10 guesses an address gets hit one with 0.1 % chance, and a hit only puts the guesser's own account on a stranger's TV for one evening. The QR link is not guessable (128 random bits) and is not counted.
+- **NR-2 note:** the phone calls name the account by the `__Host-tdg` cookie, as unlock, training, look, delete and logout do today. Story 13.x has to carry all of them together for the iOS shell; the TV calls carry no cookie at all (tokens in the body), so they are native-ready.
+- **Not verified:** no real phone or TV (Chromium phone emulation only); no QR code was scanned (17.5b draws it; the link was opened by URL); the claim screen ("Take +N Supplies?") was not driven in the browser (it needs a finished TV run; its API is covered by route and real-PG tests); iOS Safari's one-time-code keyboard for the code field; several game-server processes (tickets are in one process's memory, B1); the Docker stack (CI only). One browser run out of five stopped early in the upright pass on a test server that had already created several accounts from one address; a fresh server passed 29 / 29 twice. I could not see that run's failing line (only its total), so it is unexplained rather than proven to be the hourly account limit.
+
 ### File List
+
+New
+- `packages/shared/src/net/tvLink.ts`
+- `apps/server/drizzle/0013_tv_tokens.sql`, `apps/server/drizzle/meta/0013_snapshot.json`
+- `apps/server/src/db/tvTokensRepo.ts`, `apps/server/src/db/realPostgresTvLink.test.ts`
+- `apps/server/src/auth/tvTickets.ts`, `tvTickets.test.ts`, `tvLinkRoutes.ts`, `tvLinkRoutes.test.ts`
+- `apps/client/src/net/tvLinkStore.ts`, `tvLinkStore.test.ts`
+- `apps/client/src/ui/TvLinkScreen.tsx`, `tvLinkModel.ts`, `tvLinkModel.test.ts`
+- `docs/art/17-5a/*` (6 stills + the browser check script)
+
+Changed
+- `packages/shared/src/index.ts` (export)
+- `apps/server/drizzle/meta/_journal.json`
+- `apps/server/src/db/schema.ts` (`tvTokens`), `accountsRepo.ts` (`findSeatByTokenHash`, `setDisplayName` device-only, `deviceHashes` + TVs, `createGuest` refuses a TV hash, delete's new-TV check), `deviceTokensRepo.ts` (`mergeGuest` exported; a reset removes TVs), `testQueries.ts` (test helpers), `db.test.ts`
+- `apps/server/src/meta/merge.ts` (`ACCOUNT_TABLE_MERGES.tvTokens`)
+- `apps/server/src/rooms/RunRoom.ts` (two lines: `ticketStillCurrent` → `findSeatByTokenHash`; `saveDisplayName` passes the token hash)
+- `apps/server/src/net/limits.ts`, `rateLimit.ts` (`FailureLimiter`, the TV limiters), `apps/server/src/app.ts` (routes), `apps/server/src/test/bootTestServer.ts` (limiter reset)
+- `apps/server/src/auth/guestSession.test.ts`, `accountAuth.test.ts`
+- `apps/client/src/net/route.ts` (+ test: `parseTvLinkPath`), `apps/client/src/ui/share.ts` (`tvLinkUrl`)
+- `apps/client/src/ui/uiState.ts` (views "tv" / "tvs", `openTvLink`), `accountModel.ts`, `AccountScreen.tsx` ("TVs" link, the two views, upright class), `overlay.css`, `apps/client/src/main.ts` (opens the link)
+- `docs/deploy.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`
+
+## Change Log
+
+- 2026-12-29: Story 17.5a built: sign-in tickets, play-only TV tokens, "My TVs", the guest claim, the client store and the phone's screens (B1–B19).

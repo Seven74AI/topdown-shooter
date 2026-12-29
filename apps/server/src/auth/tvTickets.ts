@@ -77,7 +77,7 @@ export class TvTickets {
   private add(kind: "link" | "claim", secretHash: string, label: string, extra: { guestId?: string; supplies?: number }): TvTicket | null {
     this.prune();
     if (this.byId.size >= this.max) return null;
-    let code = "";
+    let code: string;
     do code = String(randomInt(0, 10 ** TV_CODE_LENGTH)).padStart(TV_CODE_LENGTH, "0");
     while (this.byCode.has(code));
     const expiresAtMs = this.now() + TV_TICKET_TTL_MS;
