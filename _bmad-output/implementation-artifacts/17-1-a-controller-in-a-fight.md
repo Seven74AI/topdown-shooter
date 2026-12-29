@@ -4,7 +4,7 @@ baseline_commit: 77d39f39a93da17e43041e61d859ed7c4ce7d32e
 
 # Story 17.1: A controller in a fight
 
-Status: review
+Status: done
 
 ## Story
 
@@ -186,3 +186,7 @@ Checks after the fixes: `apps/client/src/input`, `pingFrame`, `ui` unit tests gr
 
 - 2026-12-29: Story 17.1 built (controller reader, router source, prompts, ping, disconnect, rumble, browser check, delay report).
 - 2026-12-29: Review fixes (H1, M1–M3, L1–L3, L5–L8); L4 left as an open item for the designer.
+
+## Main session close-out
+
+PR #115 merged as eac2a189 on 2026-12-29 after the full review and one narrow re-review (clean). Re-review lows L-c (trigger hysteresis), L-d (schema refine for moveDeadZone), L-e (notice when the controller dies in an open menu) go to a small follow-up; L-a and L-b are accepted (judge in play).
