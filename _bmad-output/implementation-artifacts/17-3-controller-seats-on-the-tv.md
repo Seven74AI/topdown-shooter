@@ -1,0 +1,126 @@
+---
+baseline_commit: ab60118e (story-17-1 head; 17.1 is in review, PR #115)
+---
+
+# Story 17.3: Controller seats on the TV
+
+Status: ready-for-dev
+
+## Story
+
+As a group on a sofa,
+I want each of us to join by pressing a button,
+so that we play at once.
+
+## Acceptance Criteria
+
+1. On `/tv` with 1 to 4 controllers: a press of A / ✕ on a controller without a seat opens a seat in the next free colour for that controller. Up to 4 seats. The computer's keyboard and mouse can hold ONE seat (pick KB A: Enter or a click joins; today's keyboard and mouse controls in the fight). A fifth is told the game is full.
+2. The first seat is host. A readies, B leaves the seat (lobby). The host starts with Start / Options once everyone is ready. The host's other lobby choices stay on the TV computer's mouse (until 17.4).
+3. Each seat is a player of the room with its own guest identity, as a phone was; the server's fight rules, rewards, saves, votes, host and reconnect rules are unchanged.
+4. The TV reads each controller itself, sends that seat's inputs (one per 50 ms step, 17.1's mapping, touch's fire rule and aim assist) and moves that survivor on the next picture, corrected to the server like a player's own survivor today. Shots keep the TV's view tick.
+5. A controller that dies in a run: its survivor is held by the 8.1 rules (safe, 120 s), its plate says "Reconnect controller", and it comes back to the same seat. In the lobby the seat is freed after a short wait.
+6. In a run each seat's survivor follows only its own controller in its own view of the split (16.4 unchanged); rumble goes to that seat's controller only; prompts follow that controller's family; swap, consumable and ping per seat; Start opens the in-run menu for the seat that pressed it (nothing pauses).
+7. Between waves each seat readies with A (time left and Ready on its plate). The vote and Results take a per-seat A / X, so a whole run (lobby → waves → vote → Results → lobby → second run, and a resumed saved run) can be played by controllers only. 16.6's display and 16.8's flow still work.
+8. A TV reload returns every seat to the same run (the seats' guest tokens are saved through a `*Store.ts` module, NR-1). "Who is this seat" is ONE function (17.5b swaps it).
+9. The TV no longer shows a QR code inviting phones. The phone controller code and the server's forwarding stay (17.6 removes them); a phone joining a TV room by code still works.
+10. A room without a TV sends the same bytes as before; any protocol bump is logged (NR-3); an ADR records how several seats share the TV's computer.
+11. A report (`docs/controllers/delay-17-3.md`): stubbed press → picture on the TV page with 1 and 4 seats, beside 17.1's 22 ms and the phone's 87 ms; frame time with 4 seats at 150 zombies.
+
+## Builder's choices (B-codes; the designer was not asked, the recommendation is taken)
+
+| Code | Choice taken | Why |
+| --- | --- | --- |
+| B1 | **ADR-09: one room connection per seat.** The TV page keeps its screen connection and opens one more connection per seat, joining as a phone controller joins today. The server is not changed and the protocol is not bumped | A seat is then a normal member: host, vote, rewards, save, hold, takeover and late join work as they are and stay tested. One multiplexed connection would need a new wire format and a second copy of every per-member rule |
+| B2 | The TV applies a seat's input to its own prediction of that survivor in the same frame it is sent (`TvSurvivor.playLocal`); the server's forwarded copy of that seat's input is ignored on the TV | AC 4. A phone's seat (until 17.6) still uses the forwarded path |
+| B3 | Identity: each of the TV's 4 chairs + the keyboard chair has its own guest token, kept in `localStorage` through `net/tvSeatStore.ts`; `seatIdentity(chair)` (ONE function, `net/tvSeatIdentity.ts`) gives the token, a session ticket for that token (the account endpoint called without the device cookie) and the name | A guest on chair 2 keeps its guest account between runs and reloads, exactly like a phone guest; a saved run can be resumed by the same chairs. 17.5b replaces the function's body |
+| B4 | Names: "Player 1" … "Player 4" by chair | No keyboard on the sofa; 17.5 brings real names |
+| B5 | Keyboard seat: Enter or a click on "Enter: join" joins. Its buttons: Enter = A, Backspace = B, X = X, Space or Esc = Start | KB A |
+| B6 | A fifth press (or Enter with 4 seats): "The game is full" on the TV for 3 s | AC 1 |
+| B7 | A lost controller **in a run** (wave, build, vote): after 0.5 s its seat's connection is closed without consent → the server's 8.1 drop (the body stands 3 s, then is safe for 120 s). **Back:** the same controller index reappearing returns at once (a rejoin by the seat's guest token); else ANY controller without a seat that presses A takes the lowest lost seat. After 120 s the seat is remembered by the server (8.1: back in a build phase) and the chair is free on the TV | AC 5: "the same controller (or any controller pressing A)": both. A swapped or re-paired pad often gets another index |
+| B8 | A lost controller in the **lobby**: the plate says "Reconnect controller"; the seat is freed after 10 s. On **Results**: the seat stays (its row is on the table) | AC 5 |
+| B9 | A press of A on a controller without a seat **during a run** with no lost seat opens a new seat: the server's late-join rule (8.2: joins in a build phase, waits during a wave) | Unchanged server rule |
+| B10 | Build phase: A toggles Ready. No shop and no building from the TV until 17.4 (the keyboard seat too) | Scope |
+| B11 | Vote: A = Extract, X = Stay (changeable, as today). Results: A on any seat skips the dawn, then A = Back to lobby | AC 7 |
+| B12 | In-run menu per seat: Start opens a small menu on the TV for that seat: Back to game · Leave the game · (host, build phase) Save and quit. D-pad or left stick ▲ ▼, A confirms, B or Start closes. That seat's survivor stands still while it is open. Its own tiny focus, replaced by 17.2's focus system in 17.4 | AC 6; without it a TV run could not be saved or left by controllers |
+| B13 | Ping: hold LT / L2, push the right stick ▲ ▶ ▼ ◀ = Help / Over here / Big one / Ready (17.1-B5). While LT is held the plate shows the four words; no chip wheel per seat until 17.4 | One HUD wheel exists; four are 17.4's layout |
+| B14 | Rumble: 80 ms on that seat's controller when its survivor is hurt, behind the Vibration setting | AC 6 |
+| B15 | Host choices on the TV by mouse: Difficulty and the saved games list (through the host seat's connection). District and city code are not offered on the TV until 17.4 (Downtown / last pick) | "don't block it"; resume must work (AC 7) |
+| B16 | The QR code and "scan with your phone" go; the 4-letter code stays, small ("Game ABCD") | AC 9: a phone can still join by code until 17.6, and support / tests read it |
+| B17 | Plates: a local seat's plate shows its prompt in its family: build "✕ Ready" / "A Ready", vote "A Extract · X Stay", lost "Reconnect controller 1:43" | AC 2, 6 |
+| B18 | The keyboard seat aims with the mouse through the camera of the view its survivor is in | Split screen |
+| B19 | After a TV reload a seat rejoins as soon as its controller is visible to the browser (browsers hide controllers until a button is pressed); the keyboard seat at once | AC 8 with B7's rule "a seat is connected while its controller is" |
+
+## ADR-09 (written into `game-architecture.md` next to ADR-08)
+
+TV seats: one room connection per seat, opened by the TV page. See B1–B3. Consequences: the TV computer decodes the room state once per connection (measured in the report); the server still forwards a seat's input to the screen connection (ignored there; removed with the forwarding in 17.6); the seat's connection gets no zombie stream (it is a controller of a TV room).
+
+## Tasks / Subtasks
+
+- [ ] T1 Balance `controls.tvSeats` (`lostGraceS` 0.5, `lobbyFreeS` 10, `fullNoteS` 3) with schema defaults; re-pin the golden digest
+- [ ] T2 `net/tvSeatStore.ts` (chair tokens, localStorage; this tab's seat list, sessionStorage) + `net/tvSeatIdentity.ts` (`seatIdentity`) + tests (AC 3, 8)
+- [ ] T3 `net/connection.ts`: `joinSeat(roomId, identity)` (a plain join with the seat's token and ticket)
+- [ ] T4 `input/padInput.ts`: 17.1's `buildPad` rule as a function with its own small state, used by `InputRouter.buildPad` and by each seat (AC 4, 6)
+- [ ] T5 `net/tvSurvivor.ts › playLocal` + `NetSimHost.seatDriver(slot)` (local seats: play at once, forwarded copy ignored, alpha from the seat's stepper) + tests (AC 4)
+- [ ] T6 `net/tvSeats.ts`: the seats (join, ready, leave, start, host, lost / back, reload, full), Phaser-free and SDK-free (connections injected) + tests (AC 1, 2, 5, 8)
+- [ ] T7 `net/tvSeatRun.ts`: a seat in a run (input per step, swap / consumable, ping, ready, vote, results, menu, rumble) + tests (AC 6, 7)
+- [ ] T8 UI: `TvScreen` (join prompts, plates' prompts, host choices, full note, no QR), `TvSeatMenu`, Results hint; TV plates' texts (`tvHudModel`) (AC 1, 2, 7, 9)
+- [ ] T9 `GameScene` / `main.ts` wiring: one hook per frame on the TV page; the keyboard seat's router (AC 4, 6)
+- [ ] T10 Real-server tests `RunRoom.tvSeats.test.ts` (+ exploits) and a client-side real-server test of `TvSeats` (AC 1–8)
+- [ ] T11 Browser check `tools/checks/tvSeatsDomLayout.test.ts` (4 fake pads) (AC 1, 4, 6)
+- [ ] T12 `tools/perf/tvSeatDelay.ts` + `docs/controllers/delay-17-3.md` (AC 11)
+- [ ] T13 ADR-09, protocol log note (no bump), gate:fast, PR, CI
+
+## Dev Notes
+
+### Today's code (read before changing)
+
+- **Server `RunRoom.ts`**: a TV room (`tvRoom`, `screen: ScreenSeat`) is made by a create with `role: "screen"`; `maxClients = MAX_PLAYERS + SCREEN_PLACES`. A normal join in it is a controller (`run.joined { controller: true }`), gets no horde stream, and its inputs are queued with the SCREEN's view tick (`onInput`) and forwarded (`forwardInput`). Lobby: same guest token → `already_joined`; a fifth → `run_full`. Run: same token → `takeOver` (ends a hold); a drop (`onDrop`) → `startHold("drop")`: body stands `returnMinHoldTicks` (3 s), then held (`heldUntilTick`), 120 s; then `finalLeave` → remembered seat (back in a build phase, `restoreRemembered`). A consented leave in the lobby frees the slot; host moves by `moveHostIfGone`. **Nothing here changes.**
+- **`net/connection.ts`**: `options()` builds the join options with the DEVICE's guest token; `createTv` / `rejoinTv` for the screen. Add `joinSeat` beside them.
+- **`net/account.ts › accountSession`**: `POST /api/account/session { deviceToken }`, `credentials: "same-origin"`; the server takes the cookie first. A seat calls it with `credentials: "omit"` so the body token decides, and never writes the device's stores (`accountStore`, `guestTokens`).
+- **`net/lobbyStore.ts`**: a singleton for ONE room connection (the TV's screen). Seats do NOT go through it; they are plain `RunConnection`s owned by `TvSeats`. The TV page reads lobby rows from the screen connection's state as today.
+- **`sim/NetSimHost.ts`** (TV = `session.screen`): `tvSurvivors[slot]` (`TvSurvivor`: queue + play-out for forwarded inputs, patches by `ackSeq`, shot pairing), `receiveForwarded`, `playForwarded`, `stepInputs` (TV: `reportDrawn` + `s.frame`), `applyPlayer` (`played.alpha`). `localAttack(who, isMouse, seq)` draws a shot at once.
+- **`sim/InputStepper.ts`**: seq, latches, pacing, `run(dt, viewTick, ackTick)`, `onStep(sent)`. One per seat, on the seat's own room.
+- **`input/gamepads.ts`**: `GamepadReader.states[i]`, `take(i, PAD.x)`. `InputRouter.buildPad` holds the per-pad aim-lock / ping state for ONE pad.
+- **`scenes/GameScene.ts`**: `watchingTv`; `update` skips `pollPads` on the TV; `updateTvModel` / `collectSeat` fill the plates (`tvHudModel.fillSeat`, `seatText`); `splitCams` (`render/split/splitCameras.ts`).
+- **`ui/TvScreen.tsx`**, `net/tvPage.ts` (`openTvRoom`, `tvOnlineUi`), `main.ts › openTv / enterRoom`.
+- **`audio/haptics.ts › rumble(ms, pad)`** already takes a controller.
+
+### Design
+
+- `TvSeats` (singleton `tvSeats`, `net/tvSeats.ts`) owns ≤ 4 `Seat { chair, source: pad index | "kb", room, slot, playerId, stepper, lost… }`. It is driven by `frame(nowMs, dtS)` from a `requestAnimationFrame` loop in the lobby and from `GameScene.update` in a run (one caller at a time), reads `GamepadReader` once per frame, and publishes a plain snapshot for the UI.
+- A seat connection answers `net.pinged`, listens to `run.joined` (also after `lobby.resume` moved its slot), and swallows every other message.
+- In a run `NetSimHost.seatDriver(slot)` returns `{ play(input), alphaFrom(stepper) }`; forwarded inputs for that slot are dropped.
+- No per-frame allocation in the run path (inputs and messages reused). Sim timers untouched. No new texture. No `localStorage` outside the two store modules (NR-1). `serverUrl()` for the account call (NR-2); the Gamepad API is already guarded.
+- Ports for browser checks: own Vite port + `bootTestServer()`; stop by PID only.
+
+### Testing
+
+- Unit: `tvSeatStore`, `tvSeatIdentity`, `padInput`, `tvSurvivor.playLocal`, `tvSeats` (fake rooms), `tvSeatRun`, `tvHudModel`.
+- Real server (`apps/server/src/rooms/RunRoom.tvSeats.test.ts`, kit `test/screenKit.ts`): 1–4 seats, a fifth refused, host, ready, start, a wave with kills, vote, Results, back to lobby, second run, resume a saved run; a seat lost and back in lobby, wave, build, vote; TV reload mid-wave; exploits (a seat connection can only move its own survivor; a seat connection claiming `role: "screen"`). Every test asserts that something happened.
+- Client on a real server (`tools/tv/tvSeats.test.ts`, `slow`): the real `TvSeats` + SDK against `bootTestServer`.
+- Browser (`tools/checks/tvSeatsDomLayout.test.ts`): 4 fake pads join, start, play a wave with kills; each survivor follows only its own pad.
+- Not verifiable here: real controllers (indices after a reload, Bluetooth with four at once, rumble), a real TV, a graphics card, Safari / Firefox.
+
+### References
+
+- `epics.md` › Epic 17, Epic 16; `sprint-change-proposal-2026-12-29-controllers.md`; ADR-08
+- `16-2-the-tvs-seat.md`, `16-3`, `16-4`, `16-6`, `16-8`, `17-1-a-controller-in-a-fight.md`
+- `AGENTS.md` §2, §5, §6, §7
+
+## Dev Agent Record
+
+### Agent Model Used
+
+Claude (Claude Code cloud session)
+
+### Debug Log References
+
+### Completion Notes List
+
+### Notes for the merge
+
+### File List
+
+## Change Log
+
+- 2026-12-29: story file created from the code.
