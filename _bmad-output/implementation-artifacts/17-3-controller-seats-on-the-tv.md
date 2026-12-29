@@ -117,6 +117,7 @@ Claude (Claude Code cloud session)
 
 - `npm run gate:fast` (2026-12-29, load ~1.5 on 4 cores): typecheck 0, lint 0, `test:fast` 792 files / 8099 tests passed (9 files / 62 tests skipped as on the base), `release:check` (build + cheat scan) passed. The first cheat scan failed on my own CSS class `tv__game` (it contains the scanned dev-global name); renamed to `tv__codeline`.
 - Slow tests touched: `tools/tv` (`tvSeats.test.ts` 12, `tvPrediction.test.ts`), `tools/checks/tvSeatsDomLayout.test.ts` (5), `tools/checks/gamepadDomLayout.test.ts`, `RunRoom.tvRunSim / tvResume / screen / screenAway / tvSeats`: 9 files, 130 tests passed (before the keyboard browser test was added; the browser file then 5 / 5).
+- **After merging master (17.1 and 17.5a merged, 2026-12-29):** one conflict, `input/InputRouter.ts`: 17.1's review fixes changed the controller rule that this story moved to `padInput.ts`. Resolved by taking master's `InputRouter.ts`, re-applying the delegation, and porting the fixes into `PadInput` (H1 `pingArmed`, M1 `chipsOpen`; `router.pingChipsOpen` is now a getter / setter onto it). A seat sets `chipsOpen` while no seat menu is open (its plate shows the ping words). `gate:fast` again: typecheck 0, lint 0, 796 files / 8188 tests passed, `release:check` passed. Slow: `tools/tv`, the two browser checks, `RunRoom.tvSeats`, `RunRoom.tvRunSim`: 6 files / 53 tests passed.
 - `npx tsx tools/perf/tvSeatDelay.ts 60 150`: see `docs/controllers/delay-17-3.md`.
 - `GOLDEN_DIGEST` 3507199046 → 1772631678 (`controls.tvSeats` added to the balance).
 
@@ -150,7 +151,7 @@ Claude (Claude Code cloud session)
 ### Notes for the merge
 
 **Edits to files other builders own or touch**
-- `input/InputRouter.ts` (17.2 builder: keep out, so minimal): 17.1's `buildPad` body and its four private fields moved verbatim to the new `input/padInput.ts` (`PadInput`), `InputRouter` now holds one `PadInput` and delegates (`buildPad` → `padIn.sticks`, `pollPads` → `padIn.reset()` where it reset the two fields). `PadPing` is re-exported from `InputRouter.ts`, `router.padPing` is the same object as before. No behaviour change (`InputRouter.pad.test.ts` unchanged and green). **No edit to `input/gamepads.ts`.**
+- `input/InputRouter.ts` (17.2 builder: keep out, so minimal): 17.1's `buildPad` body and its four private fields moved verbatim to the new `input/padInput.ts` (`PadInput`), `InputRouter` now holds one `PadInput` and delegates (`buildPad` → `padIn.sticks`, `pollPads` → `padIn.reset()` where it reset the two fields). `PadPing` is re-exported from `InputRouter.ts`, `router.padPing` is the same object as before, `router.pingChipsOpen` (17.1 review M1) is a getter / setter onto `PadInput.chipsOpen`. No behaviour change (`InputRouter.pad.test.ts` as on master and green). **Not ported to the seats:** 17.1 review L6 (controllers read as untouched while the page is not focused): the TV page reads its seats' controllers focused or not. **No edit to `input/gamepads.ts`.**
 - `scenes/GameScene.ts`: +2 imports (+`SEAT` in the `tvHudModel` import); one line after `hudModel.tv = …` (`tvSeats.attachRun`); 2 lines in the SHUTDOWN handler (`detachRun`); 3 lines at the end of `collectSeat`; a new private method `makeTvRunView`; an `else if` on the `player.damaged` rumble line. Nothing in the build controls.
 - `scenes/TvHud.ts`: the plate's status line (prompt, lost-here) + `shownPrompt`. `scenes/tvHudModel.ts`: `TvSeat.local` / `prompt`, `seatText(…, local)`.
 - `main.ts` (PR #114 / 17.5a also touches it): 5 imports; `tvSeats.configure(…)` before `openTvRoom` in `openTv`; `tvSeats.close()` first in the TV branch of `onLost`; `tvSeats.watch(…)` before the `uiStore.set` in `enterRoom`; one `if (tvPage) { … }` block after `startSoundUntouched` (the per-frame hook on Phaser's `PRE_STEP` and the keyboard keys). Expect only import-list conflicts.
@@ -206,3 +207,4 @@ Changed:
 
 - 2026-12-29: story file created from the code.
 - 2026-12-29: built (ADR-09: one room connection per seat; no server change, no protocol bump); tests, browser check, delay report; status → review.
+- 2026-12-29: merged master (17.1, 17.5a); 17.1's review fixes ported into `padInput.ts`; re-gated.
