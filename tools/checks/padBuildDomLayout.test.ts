@@ -30,7 +30,7 @@ const WAIT = { timeout: 20_000, polling: 50 };
 type Pw = { chromium: { launch(): Promise<Browser> } };
 type Browser = { newPage(o: object): Promise<Page>; close(): Promise<void> };
 type Page = {
-  goto(u: string): Promise<unknown>;
+  goto(u: string, o?: object): Promise<unknown>;
   addInitScript(script: { content: string }): Promise<void>;
   waitForFunction(src: string, arg: undefined, o: object): Promise<unknown>;
   evaluate(src: string): Promise<unknown>;
@@ -145,13 +145,35 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     await page.addInitScript({ content: GAMEPAD_STUB });
     const slowMs = Number(process.env.PAD_TEST_SLOW ?? 0);
     if (slowMs > 0) await page.addInitScript({ content: `(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => setTimeout(() => raf(cb), ${slowMs}); })();` });
-    await page.goto(`${server!.resolvedUrls!.local[0] as string}?solo&loadout=pistol,smg&wallet=2000&zdmg=0`);
-    await page.waitForFunction(READY, undefined, { timeout: 60_000, polling: 250 });
-  }, 90_000);
+  }, 60_000);
   afterAll(async () => {
     await page?.close();
     await browser?.close();
     await server?.close();
+  });
+
+  // The page's load and the run's start are cases of their own, not `beforeAll` work: CI allows a file 30 s outside its
+  // tests, and a slow runner spends that on the first load alone (docs/ci.md).
+  it("the page loads (the dev client's first build)", async (ctx) => {
+    if (!page) return ctx.skip();
+    await page.goto(`${server!.resolvedUrls!.local[0] as string}?solo&loadout=pistol,smg&wallet=2000&zdmg=0`, { waitUntil: "commit" });
+    await page.waitForFunction(`!!document.getElementById("ui")`, undefined, { timeout: 28_000, polling: 100 });
+  });
+
+  it("the game boots (its scenes exist)", async (ctx) => {
+    if (!page) return ctx.skip();
+    await page.waitForFunction(`!!(window.__game && window.__game.scene)`, undefined, { timeout: 28_000, polling: 100 });
+  });
+
+  it("the Game scene is created (the art is drawn)", async (ctx) => {
+    if (!page) return ctx.skip();
+    await page.waitForFunction(`(() => { const g = window.__game; return !!(g && g.scene.isActive("Game") && g.scene.getScene("Game").host); })()`, undefined, { timeout: 28_000, polling: 100 });
+  });
+
+  it("the Practice run starts in its build phase", async (ctx) => {
+    if (!page) return ctx.skip();
+    await page.waitForFunction(READY, undefined, { timeout: 28_000, polling: 100 });
+    expect((await seen()).phase).toBe("build");
   });
 
   it("the press that makes the controller my input places nothing and starts no wave; the build prompts show", async (ctx) => {
