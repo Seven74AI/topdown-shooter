@@ -1413,7 +1413,8 @@ export class GameScene extends Phaser.Scene {
    */
   private padLinkFrame(router: InputRouter): void {
     const screen = uiStore.get();
-    const playing = screen.kind === "playing" && this.running && !this.gameOver && !this.leaving && !this.stressMode;
+    // not over the open shop: I already stand still there (Story 3.3), and the notice says why nothing answers
+    const playing = screen.kind === "playing" && this.running && !this.gameOver && !this.leaving && !this.stressMode && !shopStore.get().open;
     const act = padLink(this.padLink, router.isPad, router.padLost, playing, screen.kind === "playing" ? screen.menu : "closed");
     if (act === "open") {
       this.toasts.pushUnique(PAD_LOST_TEXT);

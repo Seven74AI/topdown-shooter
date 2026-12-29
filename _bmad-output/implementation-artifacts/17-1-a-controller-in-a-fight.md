@@ -4,7 +4,7 @@ baseline_commit: 77d39f39a93da17e43041e61d859ed7c4ce7d32e
 
 # Story 17.1: A controller in a fight
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -40,16 +40,16 @@ so that I can play from the sofa.
 
 ## Tasks / Subtasks
 
-- [ ] T1 Balance: `controls.json › pad` (`moveDeadZone` 0.15, `aimDeadZone` 0.15, `fireThreshold` 0.35, `triggerHold` 0.5, `rumbleMs` 80, `rumbleStrong`, `rumbleWeak`) with schema defaults (`padSchema.prefault({})`, like `tv`) (AC 5)
-- [ ] T2 `input/gamepads.ts`: `GamepadReader` — up to 4 pads, one preallocated `PadState` each; `poll(list)`; edge latches per pad (swap, consumable, menu, ping-down) and "activity" (AC 1, 5); family detection; disconnect resets the pad's state (AC 3)
-- [ ] T3 `input/padPrompts.ts`: the button names per family, all buttons of the map (17.2 reuses) (AC 2)
-- [ ] T4 `selectSource` + `InputRouter`: source `"pad"`, `pollPads`, `build` for the pad (move, aim, fire, lob, assist bit as touch), `takeMenu` (AC 1, 2)
-- [ ] T5 GameScene: poll each frame, Start → the Esc path, ping (B5), disconnect / resume (B7), rumble (B8); HudScene + PingHud: sticks hidden under the pad, prompts (B6) (AC 1–4)
-- [ ] T6 `audio/haptics.ts`: `rumble` + the pad sink, no-op fallback; Settings row (AC 4)
-- [ ] T7 Unit tests (fake Gamepad): mapping, dead zones, latches, family, several pads, disconnect, router switching, ping, rumble
-- [ ] T8 Real-browser check `tools/checks/gamepadDomLayout.test.ts` (Chromium, stubbed `navigator.getGamepads`): moves, aims, fires, swaps; prompts change family; disconnect opens the menu
-- [ ] T9 `docs/controllers/delay-17-1.md` + its script under `docs/controllers/` (eslint-ignored? see Dev Notes)
-- [ ] T10 gate:fast, PR, CI
+- [x] T1 Balance: `controls.json › pad` (`moveDeadZone` 0.15, `aimDeadZone` 0.15, `fireThreshold` 0.35, `triggerHold` 0.5, `rumbleMs` 80, `rumbleStrong`, `rumbleWeak`) with schema defaults (`padSchema.prefault({})`, like `tv`) (AC 5)
+- [x] T2 `input/gamepads.ts`: `GamepadReader` — up to 4 pads, one preallocated `PadState` each; `poll(list)`; edge latches per pad (swap, consumable, menu, ping-down) and "activity" (AC 1, 5); family detection; disconnect resets the pad's state (AC 3)
+- [x] T3 `input/padPrompts.ts`: the button names per family, all buttons of the map (17.2 reuses) (AC 2)
+- [x] T4 `selectSource` + `InputRouter`: source `"pad"`, `pollPads`, `build` for the pad (move, aim, fire, lob, assist bit as touch), `takeMenu` (AC 1, 2)
+- [x] T5 GameScene: poll each frame, Start → the Esc path, ping (B5), disconnect / resume (B7), rumble (B8); HudScene + PingHud: sticks hidden under the pad, prompts (B6) (AC 1–4)
+- [x] T6 `audio/haptics.ts`: `rumble` + the pad sink, no-op fallback; Settings row (AC 4)
+- [x] T7 Unit tests (fake Gamepad): mapping, dead zones, latches, family, several pads, disconnect, router switching, ping, rumble
+- [x] T8 Real-browser check `tools/checks/gamepadDomLayout.test.ts` (Chromium, stubbed `navigator.getGamepads`): moves, aims, fires, swaps; prompts change family; disconnect opens the menu
+- [x] T9 `docs/controllers/delay-17-1.md` + its script `tools/perf/padDelay.ts` (linted and typechecked; not under `docs/`)
+- [x] T10 gate:fast, PR, CI
 
 ## Dev Notes
 
@@ -99,6 +99,57 @@ Claude (Claude Code cloud session)
 
 ### Debug Log References
 
+- The delay script's first full run hung: a solo run's wave 1 killed the walking survivor. Fixed in the script (`&zdmg=0`, and a trial with no change in 3 s is dropped and counted); the reported runs dropped none.
+
 ### Completion Notes List
 
+- **AC 1:** `input/gamepads.ts › GamepadReader` reads the standard layout; `InputRouter` has the source `"pad"` (`pollPads`, `buildPad`, `takeMenu`). Left stick walks, right stick aims from 15 % and fires from 35 % (touch's rule and the same "no assist" bit), RB / R1 swap and LB / L1 consumable once per press, Start is the Esc path, LT / L2 + right stick is the ping (B5).
+- **AC 2:** `input/padPrompts.ts`; labels on swap, quick-use, ping and ☰ and arrows on the ping chips while the controller is my input (`hudModel.padFamily`); keys, mouse (> 4 px) and touch take over again.
+- **AC 3:** the reader resets a controller that is gone; `input/padLink.ts` + `GameScene.padLinkFrame` open the in-run menu and close it when it is back (B7). Not opened over the open shop (I already stand still there).
+- **AC 4:** `audio/haptics.ts › rumble` behind the Vibration setting, no-op without a controller or motor support; 80 ms when hurt; today's buzzes rumble too. The Vibration row shows with a controller connected.
+- **AC 5:** one reader, 4 controllers, states made once, no allocation per poll (the browser's own `getGamepads()` array is the browser's); numbers in `controls.json › pad`.
+- **AC 6:** `docs/controllers/delay-17-1.md`: 22 ms median / 45 ms 95th, alone and online, against the phone's 87 ms.
+- **AC 7:** no protocol change (no shared net file touched).
+- First press of a controller only takes over: a button that is already down when the browser first shows the controller does nothing (browsers reveal a controller on its first press).
+
+- **Gate:** `npm run gate:fast` green (typecheck, lint, the unit project, build + cheat scan; load 5 on 4 cores); `tools/checks/gamepadDomLayout.test.ts` 7 / 7 in Chromium. `carCorner.test.ts`'s golden digest re-pinned (406767955 → 3507199046) only because `controls.pad` changes `balance.version` (checked: without it the old digest comes back). Two `objective.test.ts` cases timed out once while two gate runs overlapped on this box (49 s against the 30 s limit); they pass alone and in the clean gate run.
+
+**Not verified:** a real controller (layout per browser and system, Bluetooth delay, real rumble, drift against the dead zones); Safari and Firefox; several real controllers at once; the ping chips' arrows and the LT / L2 prompt in a real browser (pings are online only: unit-tested, not screenshotted); how the "Controller disconnected" notice reads under the open menu.
+
+### Notes for the merge (files 17.2 and 17.3 will also touch)
+
+- `apps/client/src/input/gamepads.ts`: the reader. 17.2 reads A / B / X / Y / d-pad with `take(i, PAD.a)` … (already latched for every button); 17.3 reads `reader.states[i]` per seat (a second `GamepadReader` is not needed: `router.pads` is public). `MAX_PADS` = 4.
+- `apps/client/src/input/InputRouter.ts`: `source: "pad"`, `padIndex`, `pollPads`, `buildPad`, `padPing`, `takeMenu`. 17.2 adds its building / menu latches here or next to it; 17.3 needs one input per seat: `buildPad` is written for the followed controller only.
+- `apps/client/src/input/selectSource.ts`: `"pad"` source and event.
+- `apps/client/src/input/padPrompts.ts`: every button's name per family (17.2's prompts).
+- `apps/client/src/scenes/GameScene.ts`: `update` (poll, `takeMenu`, `padLinkFrame`, `pingFrame`'s last argument, the hurt rumble), `create` (`setRumblePad`). The TV page (`watchingTv`) does not poll: 17.3 starts there.
+- `apps/client/src/scenes/HudScene.ts` + `PingHud.ts`: `padSwap` / `padCons` / `padMenu` labels, `drawPadPrompts`; the sticks hide on `source !== "touch"`.
+- `apps/client/src/scenes/hudModel.ts`: `padFamily`. `scenes/pingFrame.ts`: the `pad` argument.
+- `apps/client/src/audio/haptics.ts`: `rumble`, `setRumblePad` (one controller: 17.3 needs one per seat).
+- `packages/shared/src/config/balanceSchema.ts` + `balance/controls.json`: `controls.pad`.
+- `apps/client/src/ui/SettingsPanel.tsx`: the Vibration row's rule.
+- sprint-status: not touched by this branch (the main session sets it).
+
 ### File List
+
+New:
+- apps/client/src/input/gamepads.ts, gamepads.test.ts, fakeGamepad.ts (test helper)
+- apps/client/src/input/padPrompts.ts, padPrompts.test.ts
+- apps/client/src/input/padLink.ts, padLink.test.ts
+- apps/client/src/input/InputRouter.pad.test.ts
+- tools/checks/gamepadDomLayout.test.ts
+- tools/perf/padDelay.ts
+- docs/controllers/delay-17-1.md
+- _bmad-output/implementation-artifacts/17-1-a-controller-in-a-fight.md
+
+Changed:
+- apps/client/src/input/InputRouter.ts, selectSource.ts
+- apps/client/src/audio/haptics.ts, haptics.test.ts
+- apps/client/src/scenes/GameScene.ts, HudScene.ts, PingHud.ts, hudModel.ts, pingFrame.ts, pingFrame.test.ts
+- apps/client/src/ui/SettingsPanel.tsx
+- packages/shared/src/config/balanceSchema.ts, balance/controls.json
+- packages/shared/src/zombies/carCorner.test.ts (golden digest re-pinned)
+
+## Change Log
+
+- 2026-12-29: Story 17.1 built (controller reader, router source, prompts, ping, disconnect, rumble, browser check, delay report).

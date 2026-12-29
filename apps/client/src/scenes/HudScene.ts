@@ -2360,7 +2360,8 @@ export class HudScene extends Phaser.Scene {
     if (this.padSwap.visible !== swap) this.padSwap.setVisible(swap);
     const cons = on && this.consBtn.visible;
     if (this.padCons.visible !== cons) this.padCons.setVisible(cons);
-    const menu = on && this.menuBtn.visible && !this.pingHud.wheelOpen; // the open chips stand under ☰
+    const chipsOpen = this.pingHud.wheelOpen; // the open chips stand under ☰
+    const menu = on && this.menuBtn.visible && !chipsOpen;
     if (this.padMenu.visible !== menu) this.padMenu.setVisible(menu);
   }
 

@@ -41,8 +41,8 @@ const BUTTONS = 16;
 
 /** What `audio/haptics.ts › rumble` needs of a browser `Gamepad` (Chrome, Edge, Safari: `vibrationActuator`; older Firefox: `hapticActuators`). */
 export interface RumblePad {
-  readonly vibrationActuator?: { playEffect?: (type: string, params: { startDelay: number; duration: number; weakMagnitude: number; strongMagnitude: number }) => unknown } | null;
-  readonly hapticActuators?: ArrayLike<{ pulse?: (value: number, durationMs: number) => unknown } | null | undefined> | null;
+  readonly vibrationActuator?: { playEffect?: (type: string, params: { startDelay: number; duration: number; weakMagnitude: number; strongMagnitude: number }) => unknown } | null | undefined;
+  readonly hapticActuators?: ArrayLike<{ pulse?: (value: number, durationMs: number) => unknown } | null | undefined> | null | undefined;
 }
 
 /** What the reader needs of a browser `GamepadButton` / `Gamepad` (tests pass fakes). */
