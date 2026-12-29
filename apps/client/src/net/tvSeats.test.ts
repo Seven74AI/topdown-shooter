@@ -143,6 +143,22 @@ describe("Story 17.3: the TV's controller seats", () => {
     expect(e.seats.pickDifficulty(1)).toBe(false);
   });
 
+  it("what was pressed on one screen does nothing on the next (17.1 review L2): RB in the lobby is not a swap waiting for the run", async () => {
+    const e = setup();
+    e.pads[0] = new FakeGamepad(0);
+    await e.press(0, PAD.a);
+    await e.press(0, PAD.rb);
+    await e.press(0, PAD.lt);
+    const reader = (e.seats as unknown as { pads: { take(i: number, b: number): boolean } }).pads;
+    expect(reader.take(0, PAD.rb)).toBe(false);
+    expect(reader.take(0, PAD.lt)).toBe(false);
+    // and a press made in the same frame the run's scene starts is dropped with the screen
+    e.pads[0].press(PAD.rb);
+    e.seats.frame(e.now() + 16, 1 / 60, e.pads);
+    e.seats.attachRun({ host: {} } as unknown as Parameters<TvSeats["attachRun"]>[0]);
+    expect(reader.take(0, PAD.rb)).toBe(false);
+  });
+
   it("the keyboard is one seat: its keys are its buttons, and what was typed before it sat presses nothing", async () => {
     const e = setup();
     e.seats.key(SEAT_BTN.a); // no seat: nothing

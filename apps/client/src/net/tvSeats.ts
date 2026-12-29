@@ -207,13 +207,17 @@ export class TvSeats {
   /** The Game scene runs on the TV: the seats' survivors are driven from here until `detachRun`. */
   attachRun(view: TvRunView): void {
     this.run = new TvSeatRun(view, this.pads, this.deps?.pad.fireThreshold ?? 0.35);
-    for (const seat of this.seats) seat.menu = -1;
+    for (const seat of this.seats) {
+      seat.menu = -1;
+      this.clear(seat); // a new screen: presses from the last one are dropped
+    }
     this.dirty = true;
   }
   detachRun(view: TvRunView): void {
     if (this.run?.view !== view) return;
     for (const seat of this.seats) {
       this.run.release(seat);
+      this.clear(seat);
       seat.menu = -1;
       seat.prompt = "";
     }
@@ -379,9 +383,7 @@ export class TvSeats {
     if (this.take(seat, SEAT_BTN.b)) return this.remove(seat, true);
     if (this.take(seat, SEAT_BTN.a)) room.send(C2S.LOBBY_SET_READY, { ready: state.players?.get(seat.playerId)?.ready !== true });
     if (this.take(seat, SEAT_BTN.start) && state.hostSlot === seat.slot) room.send(C2S.RUN_START, {});
-    this.take(seat, SEAT_BTN.x);
-    this.take(seat, SEAT_BTN.up);
-    this.take(seat, SEAT_BTN.down);
+    this.clear(seat); // 17.1 review L2: nothing else pressed in the lobby (RB, LB, X …) acts on the next screen
   }
 
   /** Results (B11): A skips the dawn, then A is Back to lobby (for the whole room, as on a phone). */
