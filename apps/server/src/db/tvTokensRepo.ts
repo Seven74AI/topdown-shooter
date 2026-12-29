@@ -36,7 +36,7 @@ export interface TvListRow {
   expiresAt: number | null;
 }
 
-export type ApproveResult = { outcome: "ok"; account: Account } | { outcome: "no_account" } | { outcome: "need_account" };
+export type ApproveResult = { outcome: "ok"; account: Account } | { outcome: "no_account" } | { outcome: "need_account" } | { outcome: "taken" };
 
 export type ClaimResult =
   | { outcome: "ok"; account: Account; supplies: number; progress: Progress }
@@ -91,10 +91,13 @@ export function tvTokensRepo(database: Database, opts: BoundedOptions & { now?: 
           if (account.username === null) return { outcome: "need_account" };
           const now = new Date(nowMs());
           await tx.delete(tvTokens).where(and(eq(tvTokens.accountId, account.id), dead(now)));
-          await tx
+          const made = await tx
             .insert(tvTokens)
             .values({ tokenHash: input.seatTokenHash, accountId: account.id, label: input.label, remembered: input.remembered, createdAt: now, lastUsedAt: now, expiresAt: input.remembered ? null : new Date(now.getTime() + TV_SESSION_TTL_MS) })
-            .onConflictDoNothing();
+            .onConflictDoNothing()
+            .returning({ id: tvTokens.id });
+          // A seat token is approved once (the ticket already guarantees it; this is the database saying the same).
+          if (made.length === 0) return { outcome: "taken" };
           // B4: at most TV_MAX_PER_ACCOUNT; the ones unused the longest go (never the one just made).
           const rows = await tx.select({ id: tvTokens.id, h: tvTokens.tokenHash }).from(tvTokens).where(eq(tvTokens.accountId, account.id)).orderBy(sql`${tvTokens.lastUsedAt} desc`, sql`${tvTokens.createdAt} desc`);
           const extra = rows.filter((r) => r.h !== input.seatTokenHash).slice(TV_MAX_PER_ACCOUNT - 1);

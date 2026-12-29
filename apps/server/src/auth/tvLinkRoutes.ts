@@ -215,6 +215,10 @@ export async function answerTicket(cookieToken: string | null | undefined, reque
     }
     const remembered = request.remember === true;
     const r = await deps.tvTokens.approve({ phoneTokenHash: who.tokenHash, seatTokenHash: taken.secretHash, label: taken.label, remembered });
+    if (r.outcome === "taken") {
+      deps.tickets.settle(taken, "refused"); // its seat token is already someone's: this ticket can never be approved
+      return fail(404, "tv_ticket_gone");
+    }
     if (r.outcome !== "ok") {
       deps.tickets.release(taken);
       return fail(401, r.outcome);
