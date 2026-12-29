@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { padLink, padNotice, type PadLink } from "./padLink";
+import { padLink, padLostNote, padNotice, type PadLink } from "./padLink";
 
 /** Story 17.1 (AC 3, B7): a controller that disconnects mid-run opens the menu; it resumes when it is back. */
 const fresh = (): PadLink => ({ lost: false, openedMenu: false });
@@ -67,6 +67,18 @@ describe("padLink", () => {
     expect(padLink(s, true, false, false, "closed")).toBe("none");
     expect(padLink(s, true, false, true, "closed")).toBe("none");
     expect(s).toEqual(fresh());
+  });
+  it("re-review L-e: the note shows while my controller is gone, also when the menu was already open; not once it is back or was never mine", () => {
+    const s = fresh();
+    expect(padLink(s, true, true, true, "open")).toBe("none"); // died under the open menu
+    expect(padLostNote(s)).toBe(true);
+    expect(padLink(s, true, false, true, "open")).toBe("none"); // back: the menu stays (not ours to close), the note goes
+    expect(padLostNote(s)).toBe(false);
+    padLink(s, true, true, true, "closed"); // the disconnect opened it
+    expect(padLostNote(s)).toBe(true);
+    const shop = fresh();
+    padLink(shop, true, true, false, "closed"); // no run on screen yet
+    expect(padLostNote(shop)).toBe(false);
   });
   it("review L1: the notice store tells its listeners only on a change", () => {
     const seen: boolean[] = [];

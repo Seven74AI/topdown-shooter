@@ -353,7 +353,9 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * and `wideBackTries` change `balance.version` and the wedge records join `progressHash` (checked: without both 4034404209 comes back, with the rule on).
  * Story 17.1: re-pinned (was 406767955) only because `controls.json › pad` (the controller's dead zones, fire threshold and
  * rumble; read by the client only) changes `balance.version` (checked: without it 406767955 comes back).
- * Story 17.2: re-pinned (was 3507199046) only because `controls.json › pad.menu` and `pad.build` (the menus' repeat and stick
- * numbers, the controller's building reach; read by the client only) change `balance.version` (checked: without them 3507199046 comes back).
+ * Story 17.1 follow-up: re-pinned (was 3507199046) only because `controls.json › pad.triggerRelease` (client only) changes
+ * `balance.version` (checked: without it 3507199046 comes back).
+ * Story 17.2: re-pinned (was 4280750095) only because `controls.json › pad.menu` and `pad.build` (the menus' repeat and stick
+ * numbers, the controller's building reach; read by the client only) change `balance.version` (checked: without them 4280750095 comes back).
  */
-const GOLDEN_DIGEST = 1013349512;
+const GOLDEN_DIGEST = 395011683;

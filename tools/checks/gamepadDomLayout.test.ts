@@ -134,14 +134,47 @@ describe.skipIf(!pw)("Story 17.1: a controller in a fight (Chromium, stubbed nav
     page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     page.on("pageerror", (e) => errors.push(String(e?.message ?? e)));
     await page.addInitScript({ content: GAMEPAD_STUB });
-    await page.goto(`${server!.resolvedUrls!.local[0] as string}?solo&loadout=pistol,smg`);
-    await page.waitForFunction(RUNNING, undefined, { timeout: 60_000, polling: 250 });
-  }, 90_000);
+  }, 60_000);
   afterAll(async () => {
     await page?.close();
     await browser?.close();
     await server?.close();
   });
+
+  // The boot is four tests, not part of `beforeAll`: CI fails a file that spends over 30 s outside its tests, and the
+  // dev client's first load (every module unbundled) plus the run's start took 32 s there once.
+  it("boot 1: the dev client's page loads with the controller stand-in", async (ctx) => {
+    if (!page) return ctx.skip();
+    const t0 = Date.now();
+    await page.goto(`${server!.resolvedUrls!.local[0] as string}?solo&loadout=pistol,smg`);
+    await page.waitForFunction(`document.readyState === "complete" && typeof window.__pad === "function"`, undefined, { timeout: 25_000, polling: 100 });
+    console.info(`gamepad check boot 1: ${Date.now() - t0} ms`);
+    expect(await run(`return Array.isArray(navigator.getGamepads())`)).toBe(true);
+  }, 30_000);
+
+  it("boot 2: the game is made and its Game scene is starting", async (ctx) => {
+    if (!page) return ctx.skip();
+    const t0 = Date.now();
+    await page.waitForFunction(`!!(window.__game && window.__game.scene && window.__game.scene.getScene("Game"))`, undefined, { timeout: 25_000, polling: 100 });
+    console.info(`gamepad check boot 2: ${Date.now() - t0} ms`);
+    expect(errors).toEqual([]);
+  }, 30_000);
+
+  it("boot 3: the Game scene is built (its pictures drawn, the practice host made)", async (ctx) => {
+    if (!page) return ctx.skip();
+    const t0 = Date.now();
+    await page.waitForFunction(`(() => { const g = window.__game; const s = g.scene.isActive("Game") && g.scene.getScene("Game"); return !!(s && s.host); })()`, undefined, { timeout: 25_000, polling: 100 });
+    console.info(`gamepad check boot 3: ${Date.now() - t0} ms`);
+    expect(errors).toEqual([]);
+  }, 30_000);
+
+  it("boot 4: the practice run is on screen and ticking", async (ctx) => {
+    if (!page) return ctx.skip();
+    const t0 = Date.now();
+    await page.waitForFunction(RUNNING, undefined, { timeout: 25_000, polling: 250 });
+    console.info(`gamepad check boot 4: ${Date.now() - t0} ms`);
+    expect((await seen()).tick).toBeGreaterThan(20);
+  }, 30_000);
 
   it("AC 1: a plugged-in controller nobody touched changes nothing; a button press makes it my input and shows the Xbox prompts", async (ctx) => {
     if (!page) return ctx.skip();
@@ -211,7 +244,13 @@ describe.skipIf(!pw)("Story 17.1: a controller in a fight (Chromium, stubbed nav
     await tap(0, 9);
     await until(`!!document.querySelector(".in-run-menu")`);
     expect((await seen()).menu).toBe("open");
-    expect(await run(`return !!document.querySelector('[data-testid="pad-lost-note"]')`)).toBe(false); // review L1: only when a disconnect opened it
+    expect(await run(`return !!document.querySelector('[data-testid="pad-lost-note"]')`)).toBe(false); // review L1: only while my controller is gone
+    // re-review L-e: it dies under the menu I opened myself: the note shows too; back, the note goes and the menu stays
+    await run(`window.__keep = window.__pads[0]; window.__pads[0] = null;`);
+    await until(`!!document.querySelector('.in-run-menu [data-testid="pad-lost-note"][role="alert"]')`);
+    await run(`window.__pads[0] = window.__keep;`);
+    await until(`!document.querySelector('[data-testid="pad-lost-note"]')`);
+    expect((await seen()).menu).toBe("open");
     await tap(0, 9);
     await until(`!document.querySelector(".in-run-menu")`);
     expect((await seen()).menu).toBe("closed");

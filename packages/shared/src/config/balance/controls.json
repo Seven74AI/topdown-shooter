@@ -102,6 +102,7 @@
     "aimDeadZone": 0.15,
     "fireThreshold": 0.35,
     "triggerHold": 0.5,
+    "triggerRelease": 0.4,
     "rumbleMs": 80,
     "rumbleStrong": 0.6,
     "rumbleWeak": 0.4,

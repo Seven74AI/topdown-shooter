@@ -1085,6 +1085,8 @@ export const padSchema = z
     fireThreshold: z.number().min(0).max(0.95).default(0.35),
     /** LT / L2 counts as held from this much of its travel. */
     triggerHold: z.number().min(0.05).max(1).default(0.5),
+    /** Once held, LT / L2 lets go only under this (no flicker for a trigger resting at `triggerHold`). */
+    triggerRelease: z.number().min(0).max(1).default(0.4),
     /** The rumble when my survivor is hurt (ms) and its two motors' strength (0–1). */
     rumbleMs: z.number().int().min(0).max(1000).default(80),
     rumbleStrong: z.number().min(0).max(1).default(0.6),
@@ -1118,7 +1120,10 @@ export const padSchema = z
       .prefault({}),
   })
   .strict()
-  .refine((p) => p.aimDeadZone <= p.fireThreshold, { message: "aimDeadZone must not exceed fireThreshold" });
+  .refine((p) => p.aimDeadZone <= p.fireThreshold, { message: "aimDeadZone must not exceed fireThreshold" })
+  // a stick counts as "in use" from the fire threshold until back under its dead zone: the dead zone can't be above it
+  .refine((p) => p.moveDeadZone <= p.fireThreshold, { message: "moveDeadZone must not exceed fireThreshold" })
+  .refine((p) => p.triggerRelease <= p.triggerHold, { message: "triggerRelease must not exceed triggerHold" });
 
 export const controlsSchema = z
   .object({

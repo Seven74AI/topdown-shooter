@@ -127,7 +127,7 @@ Claude (Claude Code cloud session)
 - Menus: `ui/padMenu.ts` reads the controllers with its own `GamepadReader` (the fight's router keeps its own latches), one animation-frame loop, started in `main.ts` except on `/tv`.
 - Building: `scenes/padBuild.ts › routePadBuild` (pure, table-tested) sets the same `HudModel` press flags the mouse, touch and keys set; nothing new in the simulation, no net message, no protocol change.
 - Tests: 5 unit files (focusNav 16, focusScope, padBuild, hudPadFocus, padHints: 47 tests); `tools/checks/padMenusDomLayout.test.ts` (29 screens × 2 sizes + 5 step tests = 63) and `tools/checks/padBuildDomLayout.test.ts` (14: the page load and the run start are four short cases, not `beforeAll` work, to stay under CI's 30 s outside tests) in Chromium; 17.1's `gamepadDomLayout.test.ts` still green (7).
-- `carCorner.test.ts` golden digest re-pinned (3507199046 → 1013349512): only `balance.version` changed (checked: without the two new keys the old digest comes back).
+- `carCorner.test.ts` golden digest re-pinned (now 395011683 on master d1ef7158): only `balance.version` changed (checked: without the two new keys the old digest comes back).
 
 **Not verified**
 
