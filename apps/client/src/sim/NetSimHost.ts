@@ -736,6 +736,43 @@ export class NetSimHost extends RunRequests implements SimHost {
     this.flames.setLocal(attacked && a.flame, a.weapon, a.dirX, a.dirY, s.id);
   };
 
+  /**
+   * Story 17.3: slot's survivor is driven by this computer (a TV seat's controller or the keyboard), or by a phone again.
+   * A local seat's inputs are played the moment `net/tvSeatRun.ts` sends them (`playSeat`); the server's forwarded copy is dropped.
+   */
+  setSeatLocal(slot: number, on: boolean): void {
+    this.tvSurvivors[slot]?.setLocal(on);
+  }
+
+  /** Story 17.3: whether a local seat sends inputs now (what `stepInputs` decides for a phone's own survivor, plus a stopped World). */
+  seatSends(slot: number): boolean {
+    const state = this.session.room.state;
+    const p = state?.players?.get(this.tvSurvivors[slot]?.id ?? "");
+    if (!p || !this.linkUp() || this.disposed) return false;
+    return p.waiting !== true && !(p.heldUntilTick > 0) && state.frozen !== true && (state.phase === "wave" || state.phase === "build" || state.phase === "vote");
+  }
+
+  /** Story 17.3: the tick the TV draws the horde at (a seat's inputs carry it, like a phone's own). */
+  get inputViewTick(): number {
+    return viewTickOf(Math.min(this.renderTickNow, this.snapshots.latestTick));
+  }
+
+  /** Story 17.3: one input a local seat just sent: its survivor moves and fires now. */
+  playSeat(slot: number, sent: PlayerInput): void {
+    if (!this.disposed) this.tvSurvivors[slot]?.playLocal(sent, this.playForwarded);
+  }
+
+  /** Story 17.3: how many of this seat's inputs wait on the server (Story 8.9's step pacing reads it). */
+  seatQueued(slot: number): number {
+    return this.session.room.state?.players?.get(this.tvSurvivors[slot]?.id ?? "")?.inputQueued ?? 0;
+  }
+
+  /** Story 17.3: how far a local seat is into its 50 ms step (0–1), for the drawn position. */
+  seatAlpha(slot: number, alpha: number): void {
+    const s = this.tvSurvivors[slot];
+    if (s?.local) s.alpha = alpha;
+  }
+
   /** Story 16.4: the survivor the TV plays in this slot, or null (a phone, an empty seat, nothing known yet). */
   private playedAt(slot: number | undefined): TvSurvivor | null {
     const s = slot === undefined ? undefined : this.tvSurvivors[slot];

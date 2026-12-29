@@ -17,6 +17,10 @@ export interface TvSeat {
   state: number;
   /** Whole seconds of a state that counts down. */
   secs: number;
+  /** Story 17.3: a seat at the TV's own computer (a controller or the keyboard). */
+  local: boolean;
+  /** Story 17.3: what that seat can press now, in its controller's words ("✕ Ready"); "" = the state's own word. */
+  prompt: string;
 }
 
 /** Story 16.6 part B: what only the TV's display needs, filled by the Game scene every frame (nothing allocated). */
@@ -29,7 +33,7 @@ export interface TvModel {
 }
 
 export const newTvModel = (): TvModel => ({
-  seats: Array.from({ length: MAX_PLAYERS }, () => ({ on: false, name: "", hp: 0, state: SEAT.FINE as number, secs: 0 })),
+  seats: Array.from({ length: MAX_PLAYERS }, () => ({ on: false, name: "", hp: 0, state: SEAT.FINE as number, secs: 0, local: false, prompt: "" })),
   event: "",
   twist: "",
   objective: "",
@@ -63,8 +67,8 @@ export function fillSeat(out: TvSeat, seat: Readonly<Pick<PlayerStateView, "name
   }
 }
 
-/** The word on the plate (built on a change only). */
-export function seatText(state: number, secs: number): string {
+/** The word on the plate (built on a change only). `local`: a seat at the TV's own computer (Story 17.3). */
+export function seatText(state: number, secs: number, local = false): string {
   switch (state) {
     case SEAT.READY:
       return "Ready";
@@ -81,7 +85,7 @@ export function seatText(state: number, secs: number): string {
     case SEAT.HELD:
       return `Held ${secs} s`;
     case SEAT.LOST:
-      return `Phone lost ${clock(secs)}`;
+      return local ? (secs > 0 ? `Reconnect controller ${clock(secs)}` : "Reconnect controller") : `Phone lost ${clock(secs)}`;
     case SEAT.OUT:
       return "Out this wave";
     case SEAT.JOINS:

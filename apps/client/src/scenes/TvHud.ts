@@ -539,7 +539,7 @@ export class TvHud {
       p.shownState = seat.state;
       p.shownSecs = seat.secs;
       p.shownName = seat.name;
-      p.status.setText(seatText(seat.state, seat.secs)).setColor(STATUS_COLOR[seat.state] ?? INK);
+      p.status.setText(seat.prompt !== "" && seat.state !== SEAT.LOST ? seat.prompt : seatText(seat.state, seat.secs, seat.local)).setColor(STATUS_COLOR[seat.state] ?? INK);
       const room = r.w - 46 * u - (p.status.text === "" ? 0 : p.status.width + 14 * u);
       p.name.setText(fitName(seat.name, room, (s) => p.name.setText(s).width));
       this.put(p.name, r.x + 32 * u, r.y + 27 * u, 34);

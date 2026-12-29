@@ -105,5 +105,10 @@
     "rumbleMs": 80,
     "rumbleStrong": 0.6,
     "rumbleWeak": 0.4
+  },
+  "tvSeats": {
+    "lostGraceS": 0.5,
+    "lobbyFreeS": 10,
+    "fullNoteS": 3
   }
 }

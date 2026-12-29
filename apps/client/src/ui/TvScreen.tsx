@@ -1,17 +1,108 @@
 import { useEffect, useState } from "preact/hooks";
+import { loadBalance, type SavedRunSummary } from "@topdown/shared";
 import { soundWaits } from "../audio/soundWaits";
+import { PAD, type PadFamily } from "../input/gamepads";
+import { padPrompt } from "../input/padPrompts";
 import { TV_TEXT } from "../net/tvPage";
 import { lobbyStore, lobbyView, type LobbySnapshot } from "../net/lobbyStore";
+import { loadSavedRuns } from "../net/savedRuns";
+import { tvChairStore } from "../net/tvChairStore";
+import { TV_SEAT_TEXT, tvSeats, type TvSeatView, type TvSeatsSnapshot } from "../net/tvSeats";
 import { tvSettingsStore } from "../net/tvSettingsStore";
 import { SLOT_COLOR_CSS, SLOT_COLOR_NAMES } from "../render/playerColors";
+import { levelButtons } from "./districtModel";
 import { pickedDistrict, resumeLine } from "./LobbyScreen";
+import { SavedRunRow } from "./SavedRunRow";
 import { uiStore, type UiScreen } from "./uiState";
 
 const BUTTON_TEXT = { retry: "Try again", refresh: "Refresh", here: "Use this screen" } as const;
 
+const LEVELS = loadBalance().waves.difficulty;
+
+/** A seat's buttons in its controller's words (the keyboard: Enter, Backspace, Space). */
+export function seatWords(family: PadFamily | "kb"): { a: string; b: string; start: string } {
+  if (family === "kb") return { a: "Enter", b: "Backspace", start: "Space" };
+  return { a: padPrompt(family, PAD.a), b: padPrompt(family, PAD.b), start: padPrompt(family, PAD.start) };
+}
+
+/** What a player's row says on the right (Story 17.3: a seat at this computer reads its own button). */
+export function rowStatus(ready: boolean, seat: TvSeatView | undefined): string {
+  if (seat?.state === "lost") return "Reconnect controller";
+  if (ready) return "✓ Ready";
+  return seat ? `${seatWords(seat.family).a}: ready` : "Not ready";
+}
+
+/** The line under the players: what the host's seat does next, or who is waited for. */
+export function startLine(canStart: boolean, players: number, host: TvSeatView | undefined): string {
+  if (players === 0) return "";
+  if (!host) return canStart ? "The host can start" : "Everyone readies, then the host starts";
+  return canStart ? `${seatWords(host.family).start}: start the game` : "Everyone readies, then the host starts";
+}
+
 /**
- * Story 16.2 (AC 1): the TV page's lobby (`/tv`): scan the QR code or type the code, and who is in. A plain layout in
- * the menu's style; Story 16.6 designs it. Nothing here is a control of the game: the phones hold them all.
+ * Story 17.3 (B15): the host's saved games on the TV, picked with the computer's mouse (17.4 brings them to the
+ * controller). Asked with the HOST SEAT's own guest identity; the pick goes through that seat's connection.
+ */
+function TvSavedGames({ lobby, chair }: { lobby: LobbySnapshot; chair: number }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<readonly SavedRunSummary[] | null | undefined>(undefined);
+  const [busy, setBusy] = useState("");
+  useEffect(() => {
+    let live = true;
+    void loadSavedRuns({ tokens: { get: () => tvChairStore.token(chair) }, credentials: "omit" }).then((l) => {
+      if (live) setList(l);
+    });
+    return () => {
+      live = false;
+    };
+  }, [chair, open, lobby.resumeWave]);
+  useEffect(() => {
+    setBusy("");
+    if (lobby.resumeWave > 0) setOpen(false);
+  }, [lobby.resumeWave]);
+  useEffect(() => {
+    if (busy === "") return;
+    const id = setTimeout(() => setBusy(""), 5000); // the answer (or the refusal's line) normally comes at once
+    return () => clearTimeout(id);
+  }, [busy]);
+  if (lobby.resumeWave > 0) {
+    return (
+      <button type="button" class="btn btn--secondary btn--small" data-testid="tv-saves-cancel" onClick={() => tvSeats.resumeSaved("")}>
+        Start a new game instead
+      </button>
+    );
+  }
+  if (!list || list.length === 0) return null;
+  return (
+    <div class="tv__saves">
+      <button type="button" class="btn btn--secondary btn--small" aria-expanded={open} data-testid="tv-saves-open" onClick={() => setOpen(!open)}>
+        Saved games ({list.length})
+      </button>
+      {open && (
+        <ul class="saved-games__list tv-saves tv__saves-list" data-testid="tv-saves">
+          {list.map((r) => (
+            <SavedRunRow
+              key={r.id}
+              run={r}
+              disabled={busy !== ""}
+              busy={busy === r.id}
+              onResume={() => {
+                setBusy(r.id);
+                tvSeats.resumeSaved(r.id);
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Story 16.2 (AC 1): the TV page's lobby (`/tv`). Story 17.3: every controller that presses A / ✕ gets a seat (and the
+ * keyboard, with Enter); a seat readies with A, leaves with B, and the host's seat starts with Start / Options. No QR
+ * code any more: the small game code stays for a phone joining by code (until 17.6). The host's other choices
+ * (difficulty, a saved game) are picked with the computer's mouse until Story 17.4.
  */
 export function TvScreen() {
   const [screen, setScreen] = useState<UiScreen>(uiStore.get());
@@ -22,8 +113,16 @@ export function TvScreen() {
   useEffect(() => tvSettingsStore.subscribe(setSplit), []);
   const [mute, setMute] = useState(soundWaits.get());
   useEffect(() => soundWaits.subscribe(setMute), []);
+  const [seats, setSeats] = useState<TvSeatsSnapshot>(tvSeats.get());
+  useEffect(() => tvSeats.subscribe(setSeats), []);
   if (screen.kind !== "tv") return null;
   const { room, note, button } = screen;
+  const view = lobbyView(lobby, true);
+  const seatAt = (slot: number): TvSeatView | undefined => seats.seats.find((s) => s.slot === slot);
+  const host = seatAt(lobby.hostSlot);
+  const players = lobby.players.length;
+  const canStart = players > 0 && lobby.players.every((p) => p.ready);
+  const levels = levelButtons(lobby.difficulty, lobby.difficultyOpen, host !== undefined, LEVELS);
   return (
     <div class="menu menu--center tv" role="dialog" aria-label="TV">
       {note && lobby.resumeWave === 0 && (
@@ -44,13 +143,20 @@ export function TvScreen() {
       {room && (
         <div class="tv__room">
           <section class="tv__join" aria-label="Join">
-            <svg class="tv__qr" viewBox={`0 0 ${room.qrSize} ${room.qrSize}`} role="img" aria-label={`QR code: ${room.link}`} shape-rendering="crispEdges" data-testid="tv-qr">
-              <rect width={room.qrSize} height={room.qrSize} fill="#fff" />
-              <path d={room.qr} fill="#000" />
-            </svg>
-            <p class="tv__label">Scan with your phone, or enter this code</p>
-            <p class="tv__code" data-testid="tv-code" aria-label={`Game code ${room.code.split("").join(" ")}`}>
-              {room.code}
+            <p class="tv__press" data-testid="tv-press">
+              Press <b>✕</b> or <b>A</b>
+            </p>
+            <p class="tv__label">on your controller to join</p>
+            {seats.kbFree && (
+              <button type="button" class="btn btn--secondary btn--small tv__kb" data-testid="tv-kb-join" onClick={() => tvSeats.sitKeyboard()}>
+                Enter: join with the keyboard
+              </button>
+            )}
+            <p class="tv__label tv__game">
+              Game{" "}
+              <span class="tv__code" data-testid="tv-code" aria-label={`Game code ${room.code.split("").join(" ")}`}>
+                {room.code}
+              </span>
             </p>
           </section>
           <div class="tv__who">
@@ -60,14 +166,37 @@ export function TvScreen() {
               </p>
             )}
             <ul class="tv__players" aria-label="Players">
-              {lobbyView(lobby, true).rows.map((p, slot) => (
-                <li key={slot} class={`tv__player${p ? "" : " tv__player--open"}`} data-testid={p ? "tv-player" : undefined}>
-                  <span class="tv__colour" style={{ background: p ? SLOT_COLOR_CSS[slot] : "transparent" }} role="img" aria-label={p ? `${SLOT_COLOR_NAMES[slot]} survivor` : "Open"} />
-                  <span class="tv__name">{p ? p.name : "Open"}</span>
-                  <span class={`tv__ready${p?.ready ? " tv__ready--on" : ""}`}>{p ? (p.ready ? "✓ Ready" : "Not ready") : ""}</span>
-                </li>
-              ))}
+              {view.rows.map((p, slot) => {
+                const seat = seatAt(slot);
+                return (
+                  <li key={slot} class={`tv__player${p ? "" : " tv__player--open"}`} data-testid={p ? "tv-player" : undefined} data-seat={seat ? seat.state : undefined}>
+                    <span class="tv__colour" style={{ background: p ? SLOT_COLOR_CSS[slot] : "transparent" }} role="img" aria-label={p ? `${SLOT_COLOR_NAMES[slot]} survivor` : "Open"} />
+                    <span class="tv__name">
+                      {p ? p.name : "Open"}
+                      {p && slot === lobby.hostSlot ? <span class="tv__host"> · host</span> : null}
+                    </span>
+                    <span class={`tv__ready${p?.ready && seat?.state !== "lost" ? " tv__ready--on" : ""}`}>{p ? rowStatus(p.ready, seat) : ""}</span>
+                  </li>
+                );
+              })}
             </ul>
+            <p class="tv__start" role="status" data-testid="tv-start">
+              {seats.full ? TV_SEAT_TEXT.full : seats.note || startLine(canStart, players, host)}
+            </p>
+            {host && lobby.phase === "lobby" && (
+              <div class="tv__host-row" data-testid="tv-host">
+                {lobby.resumeWave === 0 && (
+                  <div class="tv__levels" role="group" aria-label="Difficulty">
+                    {levels.map((d) => (
+                      <button key={d.level} type="button" class={`btn btn--small ${d.state === "selected" ? "" : "btn--secondary"}`} disabled={!d.pickable && d.state !== "selected"} aria-pressed={d.state === "selected"} title={d.line} onClick={() => tvSeats.pickDifficulty(d.level)}>
+                        {d.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <TvSavedGames lobby={lobby} chair={host.chair} />
+              </div>
+            )}
           </div>
         </div>
       )}

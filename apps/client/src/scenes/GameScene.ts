@@ -166,6 +166,8 @@ import { PlaceFxView } from "../render/PlaceFxView";
 import { routeBuildKeys, type BuildKeysOut } from "./buildKeys";
 import { PLACED_HAPTIC_MS, PlacedSoundPicker, REFUSED_HAPTIC, freshPlace, pickPopScale, placeSoundKind, placeVolume, type PlaceSoundKind } from "../render/placeFeel";
 import { rumble, setRumblePad, vibrate } from "../audio/haptics";
+import { tvSeats } from "../net/tvSeats"; // Story 17.3
+import type { TvRunView } from "../net/tvSeatRun";
 import { browserGamepads } from "../input/gamepads";
 import { padLink, PAD_LOST_TEXT, type PadLink } from "../input/padLink";
 import { decayLossText, placementHintText, type HintContext } from "./blockText";
@@ -227,7 +229,7 @@ import { EDGE_REACH_M, ObjectiveView, type ObjectiveCam } from "../render/Object
 import { RadioDropView } from "../render/RadioDropView";
 import { ObjectiveCue } from "./objectiveCue";
 import { BANNER_SHOW_MS, DECAY_STAGE_LINES, EVENT_KICKER, stageKicker } from "./bannerPlate";
-import { TV_EVENT_SIGN_MS, TV_SIGN_MS, clearTvModel, eventName, fillSeat, newTvModel, sentence } from "./tvHudModel";
+import { SEAT, TV_EVENT_SIGN_MS, TV_SIGN_MS, clearTvModel, eventName, fillSeat, newTvModel, sentence } from "./tvHudModel";
 import type { BootSceneData } from "./BootScene";
 import { parseBossWaves, urlOptions } from "../debug/urlOptions";
 import { SurvivorLayerPool } from "../render/SurvivorLayerPool";
@@ -1185,6 +1187,7 @@ export class GameScene extends Phaser.Scene {
       this.dustView.seen = (x, y) => !map.on || map.viewAt(x, y) >= 0;
     }
     this.hudModel.tv = this.watchingTv ? newTvModel() : null; // Story 16.6
+    if (this.watchingTv && host instanceof NetSimHost) tvSeats.attachRun((this.tvRunView = this.makeTvRunView(host, router))); // Story 17.3: the controller seats play here
     const hudData: HudSceneData = { sticks: this.sticks, model: this.hudModel, router, stickRadiusCss, ...(this.watchingTv ? { tv: balance.controls.tv } : {}) };
     this.scene.launch("Hud", hudData);
 
@@ -1194,6 +1197,8 @@ export class GameScene extends Phaser.Scene {
       this.scene.stop("Hud");
       detachDesktop();
       setRumblePad(null); // Story 17.1
+      if (this.tvRunView) tvSeats.detachRun(this.tvRunView); // Story 17.3
+      this.tvRunView = null;
       this.router = null;
       stressRun.cancel();
       delete (window as { __stress?: unknown }).__stress; // Story 10.2 B2
@@ -2244,7 +2249,40 @@ export class GameScene extends Phaser.Scene {
     const p = host.world.players.get(id);
     const grab = p && isGrabbed(p) && holdShown(p, host.renderTick) ? Math.ceil((p.grabEndTick - host.renderTick) / TICK_RATE_HZ) : 0;
     fillSeat(out, seat, p, host.world.run.phase, host.roomTick, grab);
+    // Story 17.3: a seat at this computer: its prompt in its controller's words, "Reconnect controller" when it is gone
+    out.local = tvSeats.isLocal(seat.slot);
+    out.prompt = out.local ? tvSeats.promptOf(seat.slot) : "";
+    if (out.local && out.state !== SEAT.LOST && tvSeats.localLost(seat.slot)) out.state = SEAT.LOST;
   };
+
+  /** Story 17.3: what the TV's controller seats need of this scene (`net/tvSeatRun.ts`). */
+  private tvRunView: TvRunView | null = null;
+  private readonly kbWorld = { x: 0, y: 0 };
+  private makeTvRunView(host: NetSimHost, router: InputRouter): TvRunView {
+    return {
+      host,
+      // the keyboard seat: today's keys and mouse; the cursor is read through the view its survivor is drawn in (B18)
+      keyboard: (out, playerId, lob, throwLob) => {
+        const pv = this.playerViews.get(playerId);
+        let cx = Number.NaN;
+        let cy = Number.NaN;
+        if (router.isMouse && pv && !Number.isNaN(router.cursorX)) {
+          const map = this.splitCams?.map;
+          if (map?.on && map.unproject(router.cursorX, router.cursorY, pv.x, pv.y, host.playerInfo(playerId).slot, this.kbWorld)) {
+            cx = this.kbWorld.x;
+            cy = this.kbWorld.y;
+          } else {
+            const w = this.cameras.main.getWorldPoint(router.cursorX, router.cursorY, this.cursorWorld);
+            cx = w.x;
+            cy = w.y;
+          }
+        }
+        router.build(out, false, pv?.x ?? 0, pv?.y ?? 0, cx, cy, lob, this.playerRadiusM, false, throwLob);
+        if (!router.isMouse) neutralizeInput(out); // no key or mouse yet: nothing (never the touch sticks' rest)
+      },
+      takeKbMenu: () => router.kbm.takeMenu(),
+    };
+  }
 
   /** Story 2.9: teammates for the HUD (none once the team is wiped: Results are up). */
   private updateTeammates(world: Readonly<World>): void {
@@ -2805,7 +2843,7 @@ export class GameScene extends Phaser.Scene {
       if (e.type === "player.damaged" && e.playerId === localId && this.time.now >= this.padRumbleUntilMs) {
         const ms = host.world.balance.controls.pad.rumbleMs;
         if (rumble(ms)) this.padRumbleUntilMs = this.time.now + ms;
-      }
+      } else if (e.type === "player.damaged" && this.tvRunView) tvSeats.hurt(e.playerId, this.time.now); // Story 17.3: that seat's controller only
       // Story 4.8 hurt cue; Story 4.11: my hits also queue a "-N" for the HUD.
       routeFireHit(e, localId, this.time.now, this.fireCue, this.hudModel, this.slotOfPlayer);
       // Story 5.4: the flame cones (burst edges) and the flamer's own friendly-fire cue.

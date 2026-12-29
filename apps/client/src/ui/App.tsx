@@ -6,6 +6,7 @@ import { ShopScreen } from "./ShopScreen";
 import { StartScreen } from "./StartScreen";
 import { LobbyScreen } from "./LobbyScreen";
 import { TvScreen } from "./TvScreen";
+import { TvSeatMenus } from "./TvSeatMenus";
 import { ProgressScreen } from "./ProgressScreen";
 import { AccountScreen } from "./AccountScreen";
 import { SurvivorEditor } from "./SurvivorEditor";
@@ -41,6 +42,7 @@ export function App({ joinCode = null }: AppProps) {
       <ResultsScreen />
       <ShopScreen />
       <InRunMenu />
+      <TvSeatMenus />
       {urlOptions().tune && <TuningPanel />}
       <StressResults />
       <NetResults />

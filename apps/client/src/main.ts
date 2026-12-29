@@ -50,6 +50,11 @@ import { linkStore } from "./net/linkMonitor";
 import { NET_PROTOCOL_VERSION, RECONNECT, shouldRescueReload } from "@topdown/shared";
 import { signalBootLoader } from "./ui/bootLoaderSignal";
 import { installHintStore } from "./install/installHint";
+import { browserGamepads } from "./input/gamepads";
+import { seatIdentity } from "./net/tvSeatIdentity";
+import { tvChairStore } from "./net/tvChairStore";
+import { SEAT_BTN, tvSeats, type SeatBtn } from "./net/tvSeats";
+import { resumeRefusedText } from "./net/lobbyStore";
 import "./ui/overlay.css";
 
 // Story 9.7a (AC 5): start fetching the HUD's Oswald faces now (the start screen shows first), so a run's HUD text is
@@ -189,6 +194,7 @@ function enterRoom(room: RunConnection, c: Connection, tv: TvRoomCard | null = n
       },
       onLost: (reason, serverText) => {
         if (tv) {
+          tvSeats.close(); // Story 17.3: the seats go with the TV's room
           // Story 16.2: the TV page never goes to the start screen: it opens its next room, or says who has the seat
           if (reason === "taken_over") uiStore.set({ kind: "tv", room: null, note: TV_TEXT.takenOver, button: "here" });
           else openTv(tvLostNote(reason, serverText));
@@ -245,6 +251,7 @@ function enterRoom(room: RunConnection, c: Connection, tv: TvRoomCard | null = n
         ui: tv ? tvOnlineUi(uiStore, tv) : controllerUi(uiStore, () => lobbyStore.joinedInfo()?.controller === true), // Story 16.3: a phone in a TV room is a controller
       }),
     });
+    if (tv) tvSeats.watch(room.roomId, () => room.state); // Story 17.3: this room's controller seats (a reload brings them back)
     uiStore.set(tv ? { kind: "tv", room: tv, note: "", button: "" } : { kind: "lobby", code: room.roomId });
   }
 }
@@ -265,6 +272,19 @@ function openTv(note = tvNote): void {
     .then(async ([c, { qrPath }]) => {
       const r = await openTvRoom(tvSeatStore, c);
       if (!r.ok) return r.error;
+      // Story 17.3 (ADR-09): each controller seat is one more connection of this page (the SDK came with `c`)
+      tvSeats.configure({
+        join: c.joinSeat,
+        identity: seatIdentity,
+        store: tvChairStore,
+        cfg: clientBalance().controls.tvSeats,
+        pad: clientBalance().controls.pad,
+        dawnEndsAtMs: () => {
+          const s = uiStore.get();
+          return s.kind === "results" ? s.dawnEndsAtMs : 0;
+        },
+        resumeRefusedText: (m) => resumeRefusedText(m as Parameters<typeof resumeRefusedText>[0]),
+      });
       tvReloadStore.clear();
       tvNote = "";
       const link = shareLink(r.value.roomId);
@@ -386,6 +406,19 @@ const joinCode = parseJoinPath(location.pathname, import.meta.env.BASE_URL);
 if (joinCode !== null && !isRoomCode(joinCode)) uiStore.set({ kind: "start", error: JOIN_ERROR_TEXT.notFound });
 if (ui) render(h(App, { joinCode: joinCode !== null && isRoomCode(joinCode) ? joinCode : null }), ui);
 if (tvPage) startSoundUntouched(soundWaits.set); // Story 16.6
+if (tvPage) {
+  // Story 17.3: the TV's controller seats, once per frame in every phase, before the scenes' update (a seat's input
+  // moves its survivor in the same frame). The keyboard is one more "controller": Enter = A, Backspace = B, X, Space = Start.
+  game.events.on(Phaser.Core.Events.PRE_STEP, (_time: number, deltaMs: number) => tvSeats.frame(performance.now(), deltaMs / 1000, browserGamepads()));
+  const SEAT_KEYS: Readonly<Record<string, SeatBtn>> = { Enter: SEAT_BTN.a, NumpadEnter: SEAT_BTN.a, Backspace: SEAT_BTN.b, KeyX: SEAT_BTN.x, Space: SEAT_BTN.start, ArrowUp: SEAT_BTN.up, ArrowDown: SEAT_BTN.down };
+  window.addEventListener("keydown", (e) => {
+    const btn = SEAT_KEYS[e.code];
+    if (btn === undefined || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target instanceof HTMLElement && e.target.closest("button, input, select, textarea, a")) return; // a focused button keeps its own Enter / Space
+    if (btn === SEAT_BTN.a && tvSeats.sitKeyboard()) return; // no seat yet: Enter joins (a seat's Enter is its A)
+    tvSeats.key(btn);
+  });
+}
 if (tvPage) openTv(tvReloadStore.note()); // Story 16.2: a TV room, or this tab's one after a reload
 else resumeSavedSeat(); // Story 8.1: a reload mid-run takes its seat back
 

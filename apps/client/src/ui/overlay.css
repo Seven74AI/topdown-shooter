@@ -4912,20 +4912,56 @@ button.lobby__district {
   flex-direction: column;
   align-items: center;
 }
-.tv__qr {
-  width: calc(var(--tv-u) * 28);
-  height: calc(var(--tv-u) * 28);
-}
 .tv__label {
   margin: calc(var(--tv-u) * 1.5) 0 0;
   font-size: calc(var(--tv-u) * 1.8);
   color: #bbb;
 }
+/* Story 17.3: the code is small now (controllers join with a button; a phone can still type it until 17.6). */
 .tv__code {
+  font: 700 1.4em / 1.1 "Oswald", system-ui, sans-serif;
+  letter-spacing: 0.12em;
+}
+.tv__press {
   margin: 0;
-  font: 700 calc(var(--tv-u) * 7) / 1.1 "Oswald", system-ui, sans-serif;
-  letter-spacing: 0.15em;
-  text-indent: 0.15em; /* the last letter's spacing, so the code stays centred */
+  font: 700 calc(var(--tv-u) * 5) / 1.15 "Oswald", system-ui, sans-serif;
+}
+.tv__press b {
+  color: #f5c542;
+}
+.tv__kb {
+  margin-top: calc(var(--tv-u) * 2);
+}
+.tv__game {
+  margin-top: calc(var(--tv-u) * 3);
+}
+.tv__host {
+  color: #8f97a2;
+  font-size: 0.7em;
+}
+.tv__start {
+  min-height: 1.3em;
+  margin: 0;
+  color: #f5c542;
+  font-size: calc(var(--tv-u) * 2);
+}
+.tv__host-row,
+.tv__levels,
+.tv__saves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--tv-u) * 1);
+}
+.tv__saves {
+  flex-direction: column;
+}
+.tv__saves-list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .tv__players {
   display: flex;
@@ -5396,17 +5432,106 @@ button.lobby__district {
   border-radius: calc(var(--tvu) * 6);
   background: var(--p1-plate);
 }
-.tv-page .tv__qr {
-  width: calc(var(--tvu) * 440);
-  height: calc(var(--tvu) * 440);
-}
 .tv-page .tv__label {
   margin-top: calc(var(--tvu) * 22);
   color: var(--tv-dim);
   font-size: calc(var(--tvu) * 32);
 }
 .tv-page .tv__code {
-  font: 600 calc(var(--tvu) * 130) / 1.15 var(--h1-font);
+  color: var(--h1-white);
+  font: 600 calc(var(--tvu) * 44) / 1.15 var(--h1-font);
+}
+/* Story 17.3: "Press ✕ or A": the lobby's one big line, read from the sofa. */
+.tv-page .tv__join {
+  width: calc(var(--tvu) * 520);
+}
+.tv-page .tv__press {
+  font: 600 calc(var(--tvu) * 96) / 1.15 var(--h1-font);
+}
+.tv-page .tv__press b {
+  color: var(--h1-amber);
+}
+.tv-page .tv .tv__kb {
+  margin-top: calc(var(--tvu) * 30);
+  color: var(--tv-dim);
+  font-size: calc(var(--tvu) * 28);
+}
+.tv-page .tv__game {
+  margin-top: calc(var(--tvu) * 36);
+  font-size: calc(var(--tvu) * 28);
+}
+.tv-page .tv__host {
+  color: var(--tv-dim);
+  font-size: calc(var(--tvu) * 30);
+}
+.tv-page .tv__start {
+  color: var(--h1-amber);
+  font-size: calc(var(--tvu) * 34);
+}
+.tv-page :is(.tv__host-row, .tv__levels, .tv__saves) {
+  gap: calc(var(--tvu) * 14);
+}
+.tv-page .tv .tv__host-row .btn {
+  min-height: calc(var(--tvu) * 52);
+  padding: calc(var(--tvu) * 4) calc(var(--tvu) * 20);
+  font-size: calc(var(--tvu) * 28);
+}
+.tv-page .tv .tv__host-row .btn[aria-pressed="true"] {
+  border-color: var(--h1-amber);
+  color: var(--h1-amber);
+}
+.tv-page .tv .tv__host-row .btn:disabled {
+  opacity: 0.45;
+}
+.tv-page .tv__saves-list {
+  width: calc(var(--tvu) * 640);
+  font-size: calc(var(--tvu) * 28);
+}
+/* Story 17.3: a seat's own menu in a run (Start / Options): a small plate, the seat's colour down its side. */
+.tv-seat-menus {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--tvu) * 30);
+  pointer-events: none;
+}
+.tv-seat-menu {
+  min-width: calc(var(--tvu) * 360);
+  margin: 0;
+  padding: calc(var(--tvu) * 18) calc(var(--tvu) * 26);
+  border-left: calc(var(--tvu) * 14) solid var(--seat, #fff);
+  border-radius: calc(var(--tvu) * 6);
+  background: var(--p1-plate, rgba(14, 17, 19, 0.92));
+  color: var(--h1-white, #fff);
+  font: 600 calc(var(--tvu) * 34) / 1.3 var(--h1-font, system-ui);
+  list-style: none;
+}
+.tv-seat-menu__who {
+  color: var(--tv-dim, #b4bcc4);
+  font-size: calc(var(--tvu) * 28);
+}
+.tv-seat-menu__item {
+  padding: calc(var(--tvu) * 6) calc(var(--tvu) * 12);
+  border: calc(var(--tvu) * 3) solid transparent;
+  border-radius: calc(var(--tvu) * 6);
+}
+.tv-seat-menu__item--on {
+  border-color: var(--h1-amber, #f5c542);
+  color: var(--h1-amber, #f5c542);
+}
+.tv-seat-menu__keys {
+  margin-top: calc(var(--tvu) * 8);
+  color: var(--tv-dim, #b4bcc4);
+  font-size: calc(var(--tvu) * 28);
+}
+.tv-results-hint {
+  margin: calc(var(--tvu) * 12) 0 0;
+  color: var(--h1-amber, #f5c542);
+  font: 600 calc(var(--tvu) * 34) / 1.3 var(--h1-font, system-ui);
+  text-align: center;
 }
 .tv-page .tv__who {
   gap: calc(var(--tvu) * 24);
