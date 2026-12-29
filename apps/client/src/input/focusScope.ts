@@ -48,7 +48,8 @@ const MEMORY = 24;
  *
  * - The focus moves by spatial navigation (`nextFocus`); ◀ ▶ first go to a slider, switch or choice list (`adjust`).
  * - It is kept when the screen is redrawn: the same control (by `key`), else the one nearest to where it was.
- * - Every layer remembers its place: when a panel closes, the layer under it gets its focus back.
+ * - The layers under the one on top remember their place: when a panel closes, the layer under it gets its focus
+ *   back. A layer that was closed starts fresh when it opens again (a confirm step always starts on its safe button).
  * - `padIndex` binds the scope to one controller (the browser's index); −1 = whichever was used last (a computer with
  *   one player). Story 17.4 runs up to four scopes at once on the TV, one per seat, each on its own host (its own
  *   panel) with its own controller: a scope keeps no global state, and shows its ring through its host only.
@@ -67,9 +68,14 @@ export class FocusScope<T> {
   private readonly rects: NavRect[] = [];
   private count = 0;
 
+  /**
+   * `forgetWhenEmpty` (the menus): with no layer left every place is forgotten, so a menu opened again later starts on
+   * its own first control. False (the HUD's build tiles): the ring comes back on the tile it was on.
+   */
   constructor(
     readonly host: FocusHost<T>,
     public padIndex = -1,
+    private readonly forgetWhenEmpty = true,
   ) {}
 
   /** The layer the scope is on ("" = none). */
@@ -95,9 +101,20 @@ export class FocusScope<T> {
       this.setCurrent(null);
       this.layerKey = layer;
       this.hasRect = false;
-      if (layer === "") return false;
+      if (layer === "") {
+        if (this.forgetWhenEmpty) this.memory.clear();
+        return false;
+      }
       this.collect();
       const m = this.memory.get(layer);
+      if (m) {
+        // back on a layer that was under: what was opened over it is forgotten (opened again, it starts fresh)
+        let after = false;
+        for (const k of this.memory.keys()) {
+          if (after) this.memory.delete(k);
+          else if (k === layer) after = true;
+        }
+      }
       this.setCurrent(m ? this.find(m.key, m.rect) : this.first());
       return true;
     }

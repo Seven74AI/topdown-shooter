@@ -320,7 +320,21 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     expect([quiet.phase, quiet.holding, quiet.count]).toEqual(["build", false, before.count]);
   });
 
-  it("A with empty hands is Ready: the wave starts, and in the wave the build buttons do nothing", async (ctx) => {
+  it("Start, then A on Resume: the menu closes and that A is not Ready (nothing built, no wave)", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    const before = await seen();
+    await tap(BTN.start);
+    await until(`!!document.querySelector(".in-run-menu [data-pad-ring]")`);
+    expect((await seen()).shopRing).toBe("menu-resume");
+    await tap(BTN.a);
+    await until(`!document.querySelector(".in-run-menu")`);
+    await frames(6);
+    const after = await seen();
+    expect([after.menu, after.phase, after.holding, after.count]).toEqual(["closed", "build", false, before.count]);
+  });
+
+  it("A with empty hands is Ready: the wave starts; in the wave the build buttons do nothing and a wave's presses confirm nothing in a menu opened later", async (ctx) => {
     if (!page) return ctx.skip();
     await settled();
     await tap(BTN.a); // Ready
@@ -334,6 +348,15 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     const inWave = await seen();
     expect([inWave.holding, inWave.group, inWave.shop, inWave.count]).toEqual([false, "", false, wave.count]);
     expect(inWave.prompts).toBe(""); // no build prompt in a wave
+    // 17.1 review L2: a press nobody took in the wave confirms nothing when a menu opens later
+    await tap(BTN.a);
+    await tap(BTN.b);
+    await tap(BTN.down);
+    await tap(BTN.start);
+    await until(`!!document.querySelector(".in-run-menu [data-pad-ring]")`);
+    await frames(6);
+    const menu = await seen();
+    expect([menu.menu, menu.shopRing]).toEqual(["open", "menu-resume"]); // still open, the ring where it starts
     expect(errors).toEqual([]);
   });
 });

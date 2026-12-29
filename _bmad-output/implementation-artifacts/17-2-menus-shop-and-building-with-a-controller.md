@@ -116,6 +116,9 @@ Claude (Claude Code cloud session)
 - A screen that opens puts the keyboard in its first field by itself; the ring could be on another field (the place remembered from the last visit). The ring now follows the field that has the keyboard (`DomFocusHost.typingIn`). Found by the every-screen walk at its second size.
 - The press that makes the controller my input in a build phase could also have been Ready: `GameScene.padBuild` now ignores the buttons of that first frame, and tells the menu driver (`PadMenu.adopt`) so the shop opened with ▲ has the ring at once.
 - CI (first run of PR #116): `padBuildDomLayout.test.ts` timed out. CI's Chromium draws about 4 frames a second (2.6 while a building is carried, with the keyboard too): the five long cases were split into nine short ones, a press is one round trip of 4 frames, and `PAD_TEST_SLOW=300` (every frame waits 300 ms) reproduces CI's pace locally (9 pass in 91 s). `pad.build.shopWaitMs` 1000 → 3000 so ▲ with full hands still opens the shop at that frame rate.
+- Merge of master (17.1 with its review fixes, 17.5a): 17.1's review L2 (a press nobody takes stays latched). Here nothing stays latched: `GameScene.padBuild` takes the eight build buttons every frame whatever the phase, and the menu driver has its own reader, cleared on every frame without a dialog. Tested in the browser: A, B, ▼ pressed in a wave, then Start: the menu is open with the ring on Resume; A on Resume is not Ready.
+- The layers' memory was "every layer remembers its place": a confirm step opened a second time started on the button the ring was last on (Delete, not Cancel). It is a trail now: only the layers UNDER the one on top keep their place; a closed layer starts fresh, and with no dialog left everything is forgotten (the HUD's build tiles keep theirs). Found by the browser tests after the merge.
+- 17.5a's phone screens reachable on a computer (TV code entry, My TVs) got `data-pad-back` and are in the walk (29 screens × 2 sizes).
 - With one or two buildings there is no Build button (BU-3): the ◀ ▶ prompt then shows over the first tile.
 
 ### Completion Notes List
@@ -123,7 +126,7 @@ Claude (Claude Code cloud session)
 - ONE focus system: `input/focusNav.ts` (pure geometry, repeat, stick) + `input/focusScope.ts` (`FocusScope<T>` over a `FocusHost<T>`). Two hosts: `ui/domFocus.ts` (every dialog of the overlay; no per-screen code, only `data-pad-*` marks) and `scenes/hudPadFocus.ts` (the HUD's build tiles and action bar).
 - Menus: `ui/padMenu.ts` reads the controllers with its own `GamepadReader` (the fight's router keeps its own latches), one animation-frame loop, started in `main.ts` except on `/tv`.
 - Building: `scenes/padBuild.ts › routePadBuild` (pure, table-tested) sets the same `HudModel` press flags the mouse, touch and keys set; nothing new in the simulation, no net message, no protocol change.
-- Tests: 5 unit files (focusNav 16, focusScope, padBuild, hudPadFocus, padHints: 47 tests); `tools/checks/padMenusDomLayout.test.ts` (27 screens × 2 sizes + 5 step tests = 59) and `tools/checks/padBuildDomLayout.test.ts` (9) in Chromium; 17.1's `gamepadDomLayout.test.ts` still green (7).
+- Tests: 5 unit files (focusNav 16, focusScope, padBuild, hudPadFocus, padHints: 47 tests); `tools/checks/padMenusDomLayout.test.ts` (29 screens × 2 sizes + 5 step tests = 63) and `tools/checks/padBuildDomLayout.test.ts` (10) in Chromium; 17.1's `gamepadDomLayout.test.ts` still green (7).
 - `carCorner.test.ts` golden digest re-pinned (3507199046 → 1013349512): only `balance.version` changed (checked: without the two new keys the old digest comes back).
 
 **Not verified**
@@ -133,7 +136,7 @@ Claude (Claude Code cloud session)
 - Online: the lobby, the account forms, the vote and the in-run menu were walked with the page's stores faked (every control reached, A and B checked); no real server answered. Building by controller ran in a Practice solo run only.
 - The walk asks the focus system's own list for "every control": a control that the list's rule misses (not a button, link, input, `role=button`, `tabindex`) would not be noticed.
 - The every-screen walk drives one poll per button change; the 60 Hz loop with real repeat timing is covered by unit tests and by the build test only.
-- Screens not walked: the TV page (17.3 / 17.4), the admin panel, the dev panels, the connection overlay and the server notice (no buttons, or dev only), the new-zombie card (B17), the install hint.
+- Screens not walked: the TV link question after a scan (it needs the server's ticket; its No / Close buttons are marked as B), the TV page (17.3 / 17.4), the admin panel, the dev panels, the connection overlay and the server notice (no buttons, or dev only), the new-zombie card (B17), the install hint.
 - Up to four focus scopes at once (17.4) is unit-tested on `FocusScope` only; no page uses it yet.
 
 ### Notes for the merge (files 17.3 / 17.4 also touch)
@@ -145,15 +148,16 @@ Claude (Claude Code cloud session)
 - `scenes/hudModel.ts`: `padGroup`, `padNav`, `padPress`. `input/HudButtons.ts`: `press(id)`. `input/padPrompts.ts`: `BUILD_PROMPTS`, `buildPrompt`, `MENU_BUTTONS` (appended).
 - `packages/shared/src/config/balanceSchema.ts` + `balance/controls.json`: `pad.menu`, `pad.build` (both `.prefault({})`). `carCorner.test.ts`: the golden digest: **whoever merges second re-pins it** (17.3 if it adds balance keys).
 - `main.ts`: `if (!tvPage) padMenu().start();`. `ui/App.tsx`: `<PadHints />`. `ui/overlay.css`: rules appended at the end.
-- `data-pad-back` / `data-pad-default` / `data-pad-focus` / `data-pad-layer` / `data-pad-float` attributes on: AccountScreen, ProgressScreen, SurvivorEditor, SettingsScreen, ReportScreen, InRunMenu, LobbyScreen, ShopScreen, ResultsScreen, GfxNotice. A new screen needs none to work (B then sends Esc); a Back button should get `data-pad-back`.
+- `data-pad-back` / `data-pad-default` / `data-pad-focus` / `data-pad-layer` / `data-pad-float` attributes on: AccountScreen, ProgressScreen, SurvivorEditor, SettingsScreen, ReportScreen, InRunMenu, LobbyScreen, ShopScreen, ResultsScreen, GfxNotice, TvLinkScreen (17.5a's file: five `data-pad-back` attributes). A new screen needs none to work (B then sends Esc); a Back button should get `data-pad-back`.
 - For 17.4: one `FocusScope` + `new DomFocusHost(() => seatPanel, { domFocus: false })` per seat, `scope.padIndex` = the seat's controller, stepped with `ui/padMenu.ts › frameScope(scope, reader, index, repeat, dirState, nowMs, cfg, input)`; the ring CSS works on any element (`[data-pad-ring]`). `tools/checks/padStub.ts` is the gamepad stub for browser checks.
 
 ### File List
 
 New: `apps/client/src/input/focusNav.ts`, `focusNav.test.ts`, `focusScope.ts`, `focusScope.test.ts`; `apps/client/src/ui/domFocus.ts`, `padMenu.ts`, `PadHints.tsx`, `padHints.test.ts`; `apps/client/src/scenes/padBuild.ts`, `padBuild.test.ts`, `hudPadFocus.ts`, `hudPadFocus.test.ts`; `tools/checks/padMenusDomLayout.test.ts`, `padBuildDomLayout.test.ts`, `padStub.ts`.
 
-Changed: `packages/shared/src/config/balanceSchema.ts`, `packages/shared/src/config/balance/controls.json`, `packages/shared/src/zombies/carCorner.test.ts`, `tools/checks/progressionWiring.test.ts` (one count: a third `buildBarItems(…, localUnlocks(host))` use); `apps/client/src/main.ts`; `apps/client/src/input/HudButtons.ts`, `padPrompts.ts`; `apps/client/src/scenes/GameScene.ts`, `HudScene.ts`, `hudModel.ts`; `apps/client/src/ui/App.tsx`, `overlay.css`, `shopStore.ts`, `AccountScreen.tsx`, `GfxNotice.tsx`, `InRunMenu.tsx`, `LobbyScreen.tsx`, `ProgressScreen.tsx`, `ReportScreen.tsx`, `ResultsScreen.tsx`, `SettingsScreen.tsx`, `ShopScreen.tsx`, `SurvivorEditor.tsx`.
+Changed: `packages/shared/src/config/balanceSchema.ts`, `packages/shared/src/config/balance/controls.json`, `packages/shared/src/zombies/carCorner.test.ts`, `tools/checks/progressionWiring.test.ts` (one count: a third `buildBarItems(…, localUnlocks(host))` use); `apps/client/src/main.ts`; `apps/client/src/input/HudButtons.ts`, `padPrompts.ts`; `apps/client/src/scenes/GameScene.ts`, `HudScene.ts`, `hudModel.ts`; `apps/client/src/ui/App.tsx`, `overlay.css`, `shopStore.ts`, `AccountScreen.tsx`, `GfxNotice.tsx`, `InRunMenu.tsx`, `LobbyScreen.tsx`, `ProgressScreen.tsx`, `ReportScreen.tsx`, `ResultsScreen.tsx`, `SettingsScreen.tsx`, `ShopScreen.tsx`, `SurvivorEditor.tsx`, `TvLinkScreen.tsx`.
 
 ## Change Log
 
 - 2026-12-29: Story written from the code and built (branch `story-17-2` on `story-17-1`): the focus system, the menus' driver, building by controller, tests. Status → review.
+- 2026-12-29: CI fix (the build check split for CI's frame rate, `shopWaitMs` 3000); master merged (17.1 + review fixes, 17.5a); the layers' memory became a trail; 17.5a's screens added to the walk.

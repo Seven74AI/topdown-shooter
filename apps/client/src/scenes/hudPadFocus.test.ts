@@ -50,7 +50,7 @@ describe("Story 17.2: the controller's ring on the HUD (HudPadFocus)", () => {
     expect(presses[0]).not.toBe("ptile3");
   });
 
-  it("keeps to its group, and each group remembers its place", () => {
+  it("keeps to its group; the tiles remember their place, the action bar starts on its first button", () => {
     const { buttons } = hudButtons();
     const f = new HudPadFocus(buttons);
     f.frame("panel", PANEL, "ptile0", NAV_NONE, false);
@@ -66,7 +66,7 @@ describe("Story 17.2: the controller's ring on the HUD (HudPadFocus)", () => {
     f.frame("panel", PANEL, "ptile0", NAV_NONE, false);
     expect(f.scope.current).toBe("ptile1");
     f.frame("action", ACTION, "", NAV_NONE, false);
-    expect(f.scope.current).toBe("repair");
+    expect(f.scope.current).toBe("move"); // the action bar opened again (another building): from its first button
   });
 
   it("a ringed button that hides hands the ring to the nearest shown one; a hidden button is never pressed", () => {

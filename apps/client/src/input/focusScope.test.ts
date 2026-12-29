@@ -190,7 +190,7 @@ describe("Story 17.2: one focus (FocusScope)", () => {
     expect(s.current).toBe(layer.items[2]);
   });
 
-  it("gives the focus back when a panel closes (each layer remembers its place)", () => {
+  it("gives the focus back when a panel closes (the layers under remember their place)", () => {
     const h = new FakeHost();
     h.layers.push({ name: "menu", items: menu() });
     const s = new FocusScope(h);
@@ -205,10 +205,24 @@ describe("Story 17.2: one focus (FocusScope)", () => {
     s.sync();
     expect(s.current?.key).toBe("settings");
     expect(h.ringed?.key).toBe("settings");
-    // and Settings remembers "sound" for the next time
+    // Settings was closed: opened again it starts fresh, on its own first control (a confirm step: its safe button)
     h.layers.push({ name: "settings", items: [{ key: "sound", x: 0, y: 0 }, { key: "back", x: 0, y: 50, def: true }] });
     s.sync();
-    expect(s.current?.key).toBe("sound");
+    expect(s.current?.key).toBe("back");
+  });
+
+  it("with no layer left every place is forgotten (a menu opened later starts on its first control); not with forgetWhenEmpty off", () => {
+    for (const forget of [true, false]) {
+      const h = new FakeHost();
+      h.layers.push({ name: "menu", items: menu() });
+      const s = new FocusScope(h, -1, forget);
+      go(s, NAV_DOWN); // on Settings
+      h.layers.pop();
+      expect(s.sync()).toBe(false);
+      h.layers.push({ name: "menu", items: menu() });
+      s.sync();
+      expect(s.current?.key).toBe(forget ? "resume" : "settings");
+    }
   });
 
   it("a layer with nothing to press takes the controller and focuses as soon as a control appears", () => {

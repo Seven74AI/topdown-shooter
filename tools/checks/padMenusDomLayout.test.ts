@@ -24,7 +24,7 @@ import { GAMEPAD_STUB } from "./padStub";
  *
  * The polls here are driven by the test, one per button change, not by the page's 60 Hz loop (the repeat timing is in
  * `focusNav.test.ts`). NOT checked here: a real controller, Safari and Firefox, the lobby and the account forms against
- * a real server (their buttons are reached and pressed; what the server answers is not), the in-run menu's actions in a
+ * a real server (their buttons are reached and pressed; what the server answers is not), the TV link question after a scan (it needs the server's ticket), the in-run menu's actions in a
  * real run (`padBuildDomLayout.test.ts` opens and closes it in one).
  * Skipped (never failed) where Chromium + Playwright are not installed.
  */
@@ -239,6 +239,9 @@ const KITS: readonly Kit[] = [
   { id: "account: forgot", setup: account("forgot"), layer: "", min: 3, back: `u.kind === "start"` },
   { id: "account: the code card", setup: account("code"), layer: "", min: 1, back: `u.kind !== "account" || u.view === "code"` },
   { id: "account: log out?", setup: account("logout", `as.accountStore.accept("ana");`), layer: "", min: 2, back: `u.kind === "start"` },
+  { id: "account: TV code (guest)", setup: account("tv"), layer: "tv-code", min: 2, back: `u.kind === "start"` },
+  { id: "account: TV code (logged in)", setup: account("tv", `as.accountStore.accept("ana");`), layer: "tv-code", min: 2, back: `u.kind === "start"` },
+  { id: "account: my TVs", setup: account("tvs", `as.accountStore.accept("ana");`), layer: "tv-list", min: 2, back: `u.kind === "start"` },
   { id: "settings", setup: `ui.uiStore.set({ kind: "settings", view: "main" });`, layer: "", min: 8, back: `u.kind === "start"` },
   { id: "settings: delete my progress?", setup: `ui.uiStore.set({ kind: "settings", view: "delete" });`, layer: "", min: 2, back: `u.kind === "settings" && u.view === "main"` },
   { id: "settings: report a problem", setup: `ui.uiStore.set({ kind: "settings", view: "report" });`, layer: "", min: 3, back: `u.kind === "settings" && u.view === "main"` },

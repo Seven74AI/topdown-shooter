@@ -8,7 +8,7 @@ import { NAV_NONE, type NavRect } from "../input/focusNav";
  * only the buttons shown now count. A press runs the button's own handler, exactly as a tap does.
  */
 export class HudPadFocus implements FocusHost<string> {
-  readonly scope = new FocusScope<string>(this);
+  readonly scope = new FocusScope<string>(this, -1, false);
   private group = "";
   private ids: readonly string[] = [];
   private fallback = "";
