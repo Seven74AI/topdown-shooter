@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadBalance } from "@topdown/shared";
 import { DUALSENSE_ID, FakeGamepad } from "./fakeGamepad";
-import { GamepadReader, MAX_PADS, PAD, anyPadConnected, browserGamepads, padFamily, stickQuadrant, type PadState } from "./gamepads";
+import { GamepadReader, MAX_PADS, PAD, anyPadConnected, browserGamepads, padFamily, padUsable, stickQuadrant, type PadState } from "./gamepads";
 
 /** Story 17.1 (AC 1, 3, 5): the one controller reader, with fake Gamepads. */
 const CFG = { moveDeadZone: 0.15, aimDeadZone: 0.15, fireThreshold: 0.35, triggerHold: 0.5 };
@@ -117,8 +117,88 @@ describe("GamepadReader", () => {
     r.poll([g.right(0.1, 0)]);
     expect(st(r).activity).toBe(false); // drift under the aim dead zone
     r.poll([g.right(0.2, 0)]);
+    expect(st(r).activity).toBe(false); // review M2: aiming gently (under the fire threshold) is not a take-over
+    r.poll([g.right(0.4, 0)]);
     expect(st(r).activity).toBe(true);
     expect(r.activeIndex()).toBe(0);
+  });
+
+  it("review M2: a stick wobbling at the dead-zone edge never counts as use; at the fire threshold it counts once (hysteresis)", () => {
+    for (const stick of ["left", "right"] as const) {
+      const r = reader();
+      const g = new FakeGamepad();
+      r.poll([g]);
+      let edges = 0;
+      // stateful oscillation ±0.004 around 0.15, 600 frames
+      for (let f = 0; f < 600; f++) {
+        g[stick](0.15 + (f % 2 === 0 ? 0.004 : -0.004), 0);
+        r.poll([g]);
+        if (st(r).activity) edges++;
+      }
+      expect(edges, `${stick} at 0.15`).toBe(0);
+      for (let f = 0; f < 600; f++) {
+        g[stick](0.35 + (f % 2 === 0 ? 0.004 : -0.004), 0);
+        r.poll([g]);
+        if (st(r).activity) edges++;
+      }
+      expect(edges, `${stick} at 0.35`).toBe(1);
+      // back to rest, then pushed again: a new use
+      g[stick](0, 0);
+      r.poll([g]);
+      g[stick](0.5, 0);
+      r.poll([g]);
+      expect(st(r).activity).toBe(true);
+    }
+  });
+
+  it("review L2: `down` is this poll's presses; keepNewPresses drops older ones; clearAllPressed drops every controller's", () => {
+    const r = reader();
+    const a = new FakeGamepad(0);
+    const b = new FakeGamepad(1);
+    r.poll([a, b]);
+    r.poll([a.press(PAD.a), b.press(PAD.b)]);
+    expect(st(r).down).toBe(1 << PAD.a);
+    r.poll([a.press(PAD.x), b]);
+    expect(st(r).down).toBe(1 << PAD.x);
+    r.keepNewPresses(0);
+    expect([r.take(0, PAD.a), r.take(0, PAD.x)]).toEqual([false, true]);
+    expect(r.states[1]?.pressed).toBe(1 << PAD.b);
+    r.poll([a.press(PAD.y), b]);
+    r.clearAllPressed();
+    expect([r.take(0, PAD.y), r.take(1, PAD.b)]).toEqual([false, false]);
+  });
+
+  it("review L3: an axis of ±Infinity or NaN reads as centred; an object without axes or buttons is not read", () => {
+    const r = reader();
+    const g = new FakeGamepad();
+    (g.axes as number[])[0] = Number.POSITIVE_INFINITY;
+    (g.axes as number[])[2] = Number.NEGATIVE_INFINITY;
+    (g.axes as number[])[3] = Number.NaN;
+    r.poll([g]);
+    expect([st(r).moveX, st(r).moveMag, st(r).aimX, st(r).aimTilt, st(r).fire]).toEqual([0, 0, 0, 0, false]);
+    expect(padUsable({ ...new FakeGamepad(), axes: undefined } as never)).toBe(false);
+    expect(padUsable({ ...new FakeGamepad(), buttons: null } as never)).toBe(false);
+    r.poll([{ id: "x", index: 1, connected: true, mapping: "standard" } as never]);
+    expect(r.states[1]?.connected).toBe(false);
+  });
+
+  it("review L6: a neutral poll (page not focused) keeps the controller connected but untouched; what was held is let go; back, a button still down presses nothing", () => {
+    const r = reader();
+    const g = new FakeGamepad();
+    r.poll([g]);
+    r.poll([g.press(PAD.lt).press(PAD.rb).left(1, 0).right(1, 0)]);
+    expect(st(r).fire).toBe(true);
+    r.poll([g], true);
+    const s = st(r);
+    expect([s.connected, s.held, s.pressed, s.moveMag, s.aimTilt, s.fire, s.activity]).toEqual([true, 0, 0, 0, 0, false, false]);
+    expect(r.wasReleased(0, PAD.lt)).toBe(true);
+    r.poll([g], true);
+    expect(r.wasReleased(0, PAD.lt)).toBe(false);
+    r.poll([g]); // focus back, RB still down
+    expect([r.isHeld(0, PAD.rb), r.take(0, PAD.rb), st(r).fire, st(r).activity]).toEqual([true, false, true, true]);
+    r.poll([g.release(PAD.rb)]);
+    r.poll([g.press(PAD.rb)]);
+    expect(r.take(0, PAD.rb)).toBe(true);
   });
 
   it("a controller that appears with a button down (how browsers reveal one) takes over but that button does nothing", () => {

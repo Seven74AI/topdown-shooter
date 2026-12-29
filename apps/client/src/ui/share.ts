@@ -11,6 +11,11 @@ export function tvLink(origin: string = location.origin, base: string = import.m
   return `${origin}${base.endsWith("/") ? base : `${base}/`}tv`;
 }
 
+/** Story 17.5a: the link a phone scans to sign in on a TV seat (or to take a guest seat's rewards), `/tv-link/<ticket id>`. */
+export function tvLinkUrl(ticketId: string, origin: string = location.origin, base: string = import.meta.env.BASE_URL ?? "/"): string {
+  return `${origin}${base.endsWith("/") ? base : `${base}/`}tv-link/${ticketId}`;
+}
+
 /** The browser APIs `share()` uses (injected in tests). */
 export interface ShareApis {
   share?: (data: ShareData) => Promise<void>;

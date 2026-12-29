@@ -37,3 +37,4 @@ A fair expectation with a real controller on a computer screen: 40 to 60 ms from
 - A real Xbox or PlayStation controller: the button layout each browser and system reports, real rumble, stick drift against the 15 % dead zones.
 - Safari and Firefox (only Chromium runs here).
 - Several real controllers at once (the reader is tested with four stand-ins).
+- A tap shorter than one picture (under 17 ms at 60 a second) can be lost: the game reads controllers once per picture and browsers give no press events for them. Real button presses last 50 ms or more, so this was not seen and not measured.

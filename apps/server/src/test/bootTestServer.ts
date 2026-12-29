@@ -2,6 +2,7 @@ import { ColyseusTestServer } from "@colyseus/testing";
 import { createServer } from "node:net";
 import { createGameServer, type GameServerOptions } from "../app";
 import { accountSessionLimiter, newGuestLimiter, rateLimitLogGate, roomCreateLimiter, unlockAccountLimiter, unlockIpLimiter, lookIpLimiter, lookAccountLimiter, loginIpLimiter, loginNameLimiter, accountActionIpLimiter, accountActionLimiter, nameCheckIpLimiter } from "../net/rateLimit";
+import { tvActionAccountLimiter, tvCodeAccountFailures, tvCodeIpFailures, tvPhoneIpLimiter, tvPollIpLimiter, tvSessionIpLimiter, tvTicketIpLimiter } from "../net/rateLimit";
 import { log } from "../ops/logger";
 
 /**
@@ -56,6 +57,7 @@ function resetAccountLimiters(): void {
   accountActionIpLimiter.reset();
   accountActionLimiter.reset();
   nameCheckIpLimiter.reset();
+  for (const l of [tvActionAccountLimiter, tvCodeAccountFailures, tvCodeIpFailures, tvPhoneIpLimiter, tvPollIpLimiter, tvSessionIpLimiter, tvTicketIpLimiter]) l.reset(); // Story 17.5a
 }
 
 /** A port that was free a moment ago (bind to 0, read it, close). */

@@ -39,10 +39,20 @@ export class InputRouter {
   readonly pads: GamepadReader;
   /** The controller that was used last (the browser's index), −1 until one is. */
   padIndex = -1;
-  /** Story 17.1's controller rule and what it remembers (Story 17.3: `padInput.ts`, shared with the TV's seats). */
-  private readonly padIn: PadInput;
   /** Story 17.1 (B5): this frame's ping controls from the controller (filled by `build`). */
   readonly padPing: PadPing;
+  /** Story 17.1's controller rule and what it remembers (Story 17.3: `padInput.ts`, shared with the TV's seats). */
+  private readonly padIn: PadInput;
+  /**
+   * Review M1: the ping chips are open on screen (the scene sets it each frame before `build`). Only then does LT / L2
+   * take the right stick away from aiming; where no chips can open (solo, downed, the cooldown) LT changes nothing.
+   */
+  get pingChipsOpen(): boolean {
+    return this.padIn.chipsOpen;
+  }
+  set pingChipsOpen(v: boolean) {
+    this.padIn.chipsOpen = v;
+  }
 
   constructor(
     readonly sticks: TouchSticks,
@@ -81,15 +91,16 @@ export class InputRouter {
 
   /**
    * Story 17.1: reads the browser's controllers (`browserGamepads()`), once per frame before `build`. A controller that
-   * was just used (a button press, a stick leaving its dead zone) becomes my input (decision B4).
+   * was just used (a button press, a stick pushed to the fire threshold) becomes my input (decision B4, review M2).
    */
-  pollPads(list: ArrayLike<GamepadLike | null | undefined> | null | undefined): void {
-    this.pads.poll(list);
+  pollPads(list: ArrayLike<GamepadLike | null | undefined> | null | undefined, focused = true): void {
+    this.pads.poll(list, !focused); // review L6: not focused = every controller reads as untouched
     const i = this.pads.activeIndex(this.padIndex);
     if (i < 0) return;
     if (i !== this.padIndex) {
       this.padIndex = i;
       this.padIn.reset();
+      this.pads.keepNewPresses(i); // review L2: what was pressed on it before I followed it does nothing now
     }
     this.apply("pad");
   }
@@ -170,6 +181,11 @@ export class InputRouter {
     const key = this.kbm.takeMenu();
     const start = this.padIndex >= 0 && this.pads.take(this.padIndex, PAD.start);
     return key || start;
+  }
+
+  /** Review L2: drops every press not yet taken on any controller (Story 17.2 calls it when the screen changes). */
+  dropPadPresses(): void {
+    this.pads.clearAllPressed();
   }
 
   /** Story 5.15: holding a building starts: the aim stick and the mouse button let go; movement (stick, keys) is kept. */

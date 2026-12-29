@@ -166,6 +166,7 @@ export class TvSeatRun {
     else {
       d.padIn.edges(seat.pad, out);
       const throwing = out.consumable && throwS !== null;
+      d.padIn.chipsOpen = seat.menu < 0; // 17.1 review M1: LT has the right stick while the plate shows the ping words
       d.padIn.sticks(seat.pad, out, throwing ? throwS : lob, throwing);
       // the ping (17.1-B5): hold LT / L2, push the right stick; the plate shows the four words meanwhile
       const ping = d.padIn.ping;

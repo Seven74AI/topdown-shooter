@@ -26,10 +26,10 @@ import { textureRegistry } from "./render/gfx/textureRegistry";
 import { urlOptions } from "./debug/urlOptions";
 import { installAdminGate } from "./debug/adminGate";
 import { accountStore } from "./net/accountStore";
-import { uiStore } from "./ui/uiState";
+import { openTvLink, uiStore } from "./ui/uiState";
 import { lobbyStore } from "./net/lobbyStore";
 import { JOIN_ERROR_TEXT, needsRefresh } from "./net/joinErrors";
-import { isTvPath, parseJoinPath } from "./net/route";
+import { isTvPath, parseJoinPath, parseTvLinkPath } from "./net/route";
 import { NetSession, type NetRoomLike } from "./net/session";
 import { DevThrottle, activeThrottle } from "./net/devThrottle";
 import { createOnlinePhaseHandler } from "./net/onlineFlow";
@@ -404,6 +404,17 @@ const ui = document.getElementById("ui");
 const joinCode = parseJoinPath(location.pathname, import.meta.env.BASE_URL);
 // A share link whose code can't exist (e.g. a typo, /j/ABCDE) says so instead of guessing a code.
 if (joinCode !== null && !isRoomCode(joinCode)) uiStore.set({ kind: "start", error: JOIN_ERROR_TEXT.notFound });
+// Story 17.5a: a TV sign-in link `/tv-link/<ticket>` opens "Play as <name> on this TV?" over the start screen.
+// (When the first start screen arrives: the boot scene sets it once the city is drawn.)
+const tvTicket = parseTvLinkPath(location.pathname, import.meta.env.BASE_URL);
+if (tvTicket !== null) {
+  const stop = uiStore.subscribe((s) => {
+    if (s.kind !== "start") return;
+    stop();
+    // after this notification is over: the other listeners are still being told about the start screen
+    queueMicrotask(() => uiStore.set(openTvLink({ kind: "start" }, tvTicket)));
+  });
+}
 if (ui) render(h(App, { joinCode: joinCode !== null && isRoomCode(joinCode) ? joinCode : null }), ui);
 if (tvPage) startSoundUntouched(soundWaits.set); // Story 16.6
 if (tvPage) {

@@ -40,8 +40,9 @@ describe("PadInput: one controller's rule", () => {
     expect([outs[0]!.consumable, outs[1]!.consumable]).toEqual([true, false]);
   });
 
-  it("the ping (LT held) belongs to one seat: its stick picks a way and does not fire; the other seat fires on", () => {
+  it("the ping (LT held, chips open) belongs to one seat: its stick picks a way and does not fire; the other seat fires on", () => {
     const { list, seats, outs, frame } = setup();
+    seats[0]!.chipsOpen = true; // seat 1's plate shows the ping words while LT is held
     frame();
     list[0]!.press(PAD.lt);
     list[1]!.right(1, 0);
@@ -63,5 +64,26 @@ describe("PadInput: one controller's rule", () => {
     list[0]!.right(0, -1);
     frame();
     expect(outs[0]!.fire).toBe(true);
+  });
+
+  it("17.1's review fixes hold per seat: a stick already tilted when LT goes down picks nothing until it centred; without open chips LT leaves the aim alone", () => {
+    const { list, seats, outs, frame } = setup();
+    seats[0]!.chipsOpen = true;
+    list[0]!.right(1, 0); // firing right
+    frame();
+    list[0]!.press(PAD.lt);
+    frame();
+    frame();
+    expect(seats[0]!.ping.dir).toBe(-1); // H1: still tilted from the fight
+    list[0]!.right(0, 0);
+    frame();
+    list[0]!.right(1, 0);
+    frame();
+    expect(seats[0]!.ping.dir).toBe(1);
+    // M1: seat 2's chips are not open: LT changes nothing, it keeps firing
+    list[1]!.right(0, 1);
+    list[1]!.press(PAD.lt);
+    frame();
+    expect(outs[1]).toMatchObject({ fire: true, aimX: 0, aimY: 1 });
   });
 });
