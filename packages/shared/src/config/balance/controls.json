@@ -96,5 +96,14 @@
     "handGlideS": 0.03,
     "handShowMs": 40,
     "handTvLagMaxMs": 250
+  },
+  "pad": {
+    "moveDeadZone": 0.15,
+    "aimDeadZone": 0.15,
+    "fireThreshold": 0.35,
+    "triggerHold": 0.5,
+    "rumbleMs": 80,
+    "rumbleStrong": 0.6,
+    "rumbleWeak": 0.4
   }
 }

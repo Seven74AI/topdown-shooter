@@ -73,6 +73,7 @@ import { PerfOverlay } from "../debug/PerfOverlay";
 import { FIRE_POP_POOL, FIRE_POP_RISE_PX, PopPool, fireDamageLabel } from "../render/burnCue";
 import { ATLAS_FX, FX_EDGE, ensureAtlases } from "../render/city/spriteAtlas";
 import { ensureGearIcons, gearIconFramesFor } from "../render/city/gearIcons";
+import { fightPrompt } from "../input/padPrompts";
 import { RIGHT_BUTTON_CSS_PX, layoutRightButtons, layoutRowAboveCluster, newRightButtonsLayout } from "./consumableButton";
 import { CONSUMABLE_ICON_CSS_PX, ensureConsumableIcons } from "../render/city/consumableIcons";
 import { HUD_CONS_PHOTO_CSS_PX, fitIcon, hudItemArt, type HudItemArt } from "../render/city/shopItemArt";
@@ -96,6 +97,9 @@ const CINEMA_FADE_DEPTH = 2001;
 /** Review L1: ☰ between the bars and the fade while the cinematic is on (its own depth otherwise). */
 const CINEMA_MENU_DEPTH = 2000.5;
 const MENU_DEPTH = 1001;
+/** Story 17.1 (B6): a controller prompt's text size and its gap to the button (CSS px). */
+const PAD_PROMPT_CSS_PX = 12;
+const PAD_PROMPT_GAP_CSS_PX = 2;
 /** Health bar size and placement in CSS px (× dpr). */
 const HP_BG = 0x000000;
 const HP_HIGH = 0x4caf50;
@@ -387,6 +391,11 @@ export class HudScene extends Phaser.Scene {
   private shownLevel = -1;
   private shownOtherLevel = -1;
   private swapBtn!: Phaser.GameObjects.Image;
+  /** Story 17.1 (B6): the controller's button names on swap, quick-use and ☰ (the ping button's is in `PingHud`). */
+  private padSwap!: Phaser.GameObjects.Text;
+  private padCons!: Phaser.GameObjects.Text;
+  private padMenu!: Phaser.GameObjects.Text;
+  private shownPadFamily = "";
   /** Story 5.12 (AC 1): the consumable button (pooled circle + CI4 icon + count badge; redrawn on change only). */
   private consBtn!: Phaser.GameObjects.Image;
   private consBadge!: PlateView;
@@ -813,6 +822,11 @@ export class HudScene extends Phaser.Scene {
       this.model.menuPressed = true;
     });
     this.pingHud = new PingHud(this, this.buttons, this.model); // Story 8.7: left of ☰
+    // Story 17.1 (B6): the controller's button names, shown only while a controller is my input
+    this.padSwap = this.add.text(0, 0, "", this.outlinedStyle(PAD_PROMPT_CSS_PX)).setOrigin(0.5, 1).setDepth(1003).setVisible(false);
+    this.padCons = this.add.text(0, 0, "", this.outlinedStyle(PAD_PROMPT_CSS_PX)).setOrigin(0.5, 1).setDepth(1003).setVisible(false);
+    this.padMenu = this.add.text(0, 0, "", this.outlinedStyle(PAD_PROMPT_CSS_PX)).setOrigin(1, 0).setDepth(MENU_DEPTH + 1).setVisible(false);
+    this.shownPadFamily = "";
     // Story 3.1: Ready, bottom centre (a touch on it never starts a stick). Story 5.16: Shop is a build-bar tile.
     this.readyBtn = this.add.image(0, 0, HUD_PLATES, FIXED_READY).setOrigin(0, 0).setDepth(1001).setVisible(false);
     this.readyLabel = this.h1Text(READY_TEXT_PX, "600", H1.white, 3).setOrigin(0.5).setDepth(1002).setVisible(false);
@@ -1498,6 +1512,7 @@ export class HudScene extends Phaser.Scene {
     if (rect) Object.assign(rect, { x, y, w: size, h: size });
     const disc = size * (1 + (2 * FIXED_FRAME_PAD) / RIGHT_BUTTON_CSS_PX); // the baked disc + its shadow pad
     this.swapBtn.setPosition(x + size / 2, y + size / 2).setDisplaySize(disc, disc);
+    this.padSwap.setFontSize(Math.round(PAD_PROMPT_CSS_PX * k)).setPosition(x + size / 2, y - PAD_PROMPT_GAP_CSS_PX * k); // Story 17.1
     this.layoutConsumableButton();
     this.layoutMenuButton();
     this.pingHud.layout(this.scale.width, this.insets, k, this.scale.height); // Story 8.7 (10.5: the height fits the column)
@@ -1606,6 +1621,7 @@ export class HudScene extends Phaser.Scene {
     if (rect) Object.assign(rect, { x, y, w: size, h: size });
     const disc = size * (1 + (2 * FIXED_FRAME_PAD) / RIGHT_BUTTON_CSS_PX);
     this.consBtn.setPosition(x + size / 2, y + size / 2).setDisplaySize(disc, disc);
+    this.padCons.setFontSize(Math.round(PAD_PROMPT_CSS_PX * k)).setPosition(x + size / 2, y - PAD_PROMPT_GAP_CSS_PX * k); // Story 17.1
     this.consIconBox = (this.itemArt.photo ? HUD_CONS_PHOTO_CSS_PX : CONSUMABLE_ICON_CSS_PX) * k;
     fitIcon(this.consIcon, this.consIconBox).setPosition(x + size / 2, y + size / 2);
     this.shownConsCount = -1; // the count badge is re-placed on the next draw
@@ -2321,6 +2337,31 @@ export class HudScene extends Phaser.Scene {
     // Story 9.7a (H1): the baked plate with its three bars (+ the shadow pad round the 48 px rect).
     const pad = FIXED_FRAME_PAD * k;
     this.menuBtn.setPosition(x - pad, y - pad).setDisplaySize(size + 2 * pad, size + 2 * pad);
+    this.padMenu.setFontSize(Math.round(PAD_PROMPT_CSS_PX * k)).setPosition(x + size, y + size + PAD_PROMPT_GAP_CSS_PX * k); // Story 17.1: under ☰, right-aligned
+  }
+
+  /**
+   * Story 17.1 (AC 2, decision B6): while a controller is my input, each fight button shows the controller's name for
+   * it (RB / R1 on swap, LB / L1 on quick-use, MENU / OPTIONS under ☰), in the controller's family. The words change
+   * only when the family does; each label shows with its button.
+   */
+  private drawPadPrompts(): void {
+    const fam = this.model.padFamily;
+    if (fam !== this.shownPadFamily) {
+      this.shownPadFamily = fam;
+      if (fam !== "") {
+        this.padSwap.setText(fightPrompt(fam, "swap"));
+        this.padCons.setText(fightPrompt(fam, "consumable"));
+        this.padMenu.setText(fightPrompt(fam, "menu"));
+      }
+    }
+    const on = fam !== "";
+    const swap = on && this.swapBtn.visible;
+    if (this.padSwap.visible !== swap) this.padSwap.setVisible(swap);
+    const cons = on && this.consBtn.visible;
+    if (this.padCons.visible !== cons) this.padCons.setVisible(cons);
+    const menu = on && this.menuBtn.visible && !this.pingHud.wheelOpen; // the open chips stand under ☰
+    if (this.padMenu.visible !== menu) this.padMenu.setVisible(menu);
   }
 
   private onResize(): void {
@@ -2527,7 +2568,7 @@ export class HudScene extends Phaser.Scene {
 
   override update(): void {
     if (this.tv && this.tvHud) return this.updateTv(this.tv, this.tvHud); // Story 16.6
-    const touch = !this.router.isMouse && !this.model.voting && !this.model.watching; // mouse mode hides the sticks; Story 6.11: so does the vote; 8.2: and waiting
+    const touch = this.router.source === "touch" && !this.model.voting && !this.model.watching; // mouse mode hides the sticks (Story 17.1: so does a controller); Story 6.11: so does the vote; 8.2: and waiting
     this.drawStick(touch ? this.sticks.move : null, this.moveBase, this.moveKnob);
     this.drawStick(touch ? this.sticks.aim : null, this.aimBase, this.aimKnob);
     this.drawHealth();
@@ -2551,6 +2592,7 @@ export class HudScene extends Phaser.Scene {
     this.drawLongPress(); // Story 5.21
     this.drawUndo(); // Story 5.20
     this.drawSoldPops(); // Story 5.20
+    this.drawPadPrompts(); // Story 17.1: after the buttons' own visibility
     this.drawCinema(); // Story 12.3: after every draw (they may set objects visible: the camera filter hides them)
     this.perfOverlay?.update();
   }

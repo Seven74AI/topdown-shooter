@@ -106,4 +106,47 @@ describe("pingFrame (Story 8.7)", () => {
   it("pan: −1 at the left edge, 0 in the middle, 1 at the right, clamped off screen", () => {
     expect([pingPan(0, 640), pingPan(320, 640), pingPan(640, 640), pingPan(-500, 640), pingPan(5000, 640), pingPan(10, 0)]).toEqual([-1, 0, 1, -1, 1, 0]);
   });
+
+  it("Story 17.1 (B5): LT / L2 down opens the chips, holding keeps them past 3 s, a stick push sends that chip once, letting go closes", () => {
+    const kb = new KeyboardMouse();
+    const m = createHudModel();
+    const { host, sent } = fakeHost("wave", "alive");
+    const pad = { pressed: false, held: false, released: false, dir: -1 };
+    const frame = (now: number, p: Partial<typeof pad>): void => {
+      Object.assign(pad, { pressed: false, released: false, dir: -1 }, p);
+      pingFrame(m, kb, host, true, true, false, false, now, pad);
+    };
+    frame(0, {});
+    expect(m.ping.open).toBe(false);
+    frame(100, { pressed: true, held: true });
+    expect(m.ping.open).toBe(true);
+    frame(5000, { held: true }); // held for 5 s
+    expect([m.ping.open, m.ping.openedAtMs]).toEqual([true, 5000]);
+    frame(5100, { held: true, dir: 2 });
+    expect([sent, m.ping.open]).toEqual([[2], false]);
+    frame(5200, { held: true, dir: 1 }); // closed: a second push sends nothing
+    expect(sent).toEqual([2]);
+    frame(5300, { held: false, released: true });
+    frame(5400, { pressed: true, held: true }); // inside the cooldown: does not open
+    expect(m.ping.open).toBe(false);
+    frame(5300 + 5000, { pressed: true, held: true });
+    expect(m.ping.open).toBe(true);
+    frame(5300 + 5100, { held: false, released: true }); // let go without a push: closes, nothing sent
+    expect([m.ping.open, sent]).toEqual([false, [2]]);
+  });
+
+  it("Story 17.1: LT does nothing where the ping button does not show (solo, menu open), and null = no controller", () => {
+    const kb = new KeyboardMouse();
+    const pad = { pressed: true, held: true, released: false, dir: 0 };
+    const solo = createHudModel();
+    pingFrame(solo, kb, fakeHost("wave", "alive", false).host, true, true, false, false, 0, pad);
+    expect(solo.ping.open).toBe(false);
+    const blocked = createHudModel();
+    const h = fakeHost("wave", "alive");
+    pingFrame(blocked, kb, h.host, true, true, true, false, 0, pad);
+    expect([blocked.ping.open, h.sent]).toEqual([false, []]);
+    const none = createHudModel();
+    pingFrame(none, kb, fakeHost("wave", "alive").host, true, true, false, false, 0, null);
+    expect(none.ping.open).toBe(false);
+  });
 });

@@ -2,9 +2,11 @@ import { useEffect, useState } from "preact/hooks";
 import type { PlayerSettings, StoredPlayerSettings } from "@topdown/shared";
 import { getSettings, subscribeSettings } from "../settings/settings";
 import { changeSettings } from "../net/settingsSync";
+import { anyPadConnected, browserGamepads } from "../input/gamepads";
 import { SETTINGS_GROUPS, visibleRows, type SettingsRow } from "./settingsRows";
 
-const canVibrate = (): boolean => typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+/** Story 17.1 (B8): the Vibration row also shows on a computer with a controller plugged in (its rumble follows the same setting). */
+const canVibrate = (): boolean => (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") || anyPadConnected(browserGamepads());
 
 /**
  * Story 10.1 (AC 1, 4; B16, B17): the settings groups, shared by the start-screen Settings screen and the ☰ in-run
