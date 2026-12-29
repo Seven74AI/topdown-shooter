@@ -146,7 +146,7 @@ describe.skipIf(!pw)("Story 17.1: a controller in a fight (Chromium, stubbed nav
   it("boot 1: the dev client's page loads with the controller stand-in", async (ctx) => {
     if (!page) return ctx.skip();
     const t0 = Date.now();
-    await page.goto(`${server!.resolvedUrls!.local[0] as string}?solo&loadout=pistol,smg`, { waitUntil: "commit" });
+    await page.goto(`${server!.resolvedUrls!.local[0] as string}?solo&loadout=pistol,smg`);
     await page.waitForFunction(`document.readyState === "complete" && typeof window.__pad === "function"`, undefined, { timeout: 25_000, polling: 100 });
     console.info(`gamepad check boot 1: ${Date.now() - t0} ms`);
     expect(await run(`return Array.isArray(navigator.getGamepads())`)).toBe(true);
