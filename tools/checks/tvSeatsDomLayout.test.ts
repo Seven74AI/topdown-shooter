@@ -45,6 +45,8 @@ let browser: any = null;
 let page: any = null;
 let room: RunRoom | null = null;
 const errors: string[] = [];
+/** Console errors (a refused request is one): printed with the scene's progress, not asserted. */
+const consoleErrors: string[] = [];
 
 const run = (js: string): Promise<unknown> => page.evaluate(`(async () => { ${js} })()`);
 const until = (cond: string, timeout = WAIT.timeout): Promise<unknown> =>
@@ -63,6 +65,8 @@ const waitFor = async (what: string, ok: () => boolean, ms = 15_000): Promise<vo
     await new Promise((r) => setTimeout(r, 25));
   }
 };
+/** The scene's progress, read in the page. */
+const DIAG = `(() => { const g = window.__game; const a = g.scene.isActive("Game"); const s = a ? g.scene.getScene("Game") : null; const tv = s && s.host && s.host.tvSurvivors; const ready = tv ? [0, 1, 2, 3].map((i) => [tv[i].ready, tv[i].local, !!s.playerViews.get("p" + i)]) : null; return { frame: g.loop.frame, fps: Math.round(g.loop.actualFps), type: g.config.renderType, gl: g.renderer.gl ? String(g.renderer.gl.getParameter(g.renderer.gl.RENDERER)) : "", scenes: g.scene.getScenes(true).map((x) => x.scene.key), active: a, split: !!(s && s.splitCams), ready, seats: window.__seats.get().seats.map((x) => x.state + ":" + x.slot), up: !!(s && s.splitCams && ready && ready.every((r) => r[0] && r[1] && r[2])) }; })()`;
 const world = (): World => room!.controller!.world;
 const truth = (slot: number) => world().players.get(`p${slot}`)!;
 /** Where the TV draws each survivor, and what its plate says. */
@@ -82,15 +86,17 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
     })) as unknown as typeof web;
     await web!.listen();
     try {
-      browser = await pw!.chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+      browser = await pw!.chromium.launch(); // as the other browser checks (CI has no graphics card either way)
     } catch {
       browser = null;
       return;
     }
     page = await browser.newPage({ viewport: VIEW });
     page.on("pageerror", (e: Error) => errors.push(String(e?.message ?? e)));
+    page.on("crash", () => errors.push("the page crashed"));
+    page.on("console", (m: any) => m.type() === "error" && consoleErrors.push(String(m.text()).slice(0, 300)));
     await page.addInitScript({ content: GAMEPAD_STUB });
-    await page.goto(`http://127.0.0.1:${(web!.httpServer!.address() as { port: number }).port}/tv`);
+    await page.goto(`http://127.0.0.1:${(web!.httpServer!.address() as { port: number }).port}/tv?fx=low`);
     await page.locator('[data-testid="tv-code"]').waitFor({ timeout: 60_000 });
     await run(`window.__seats = (await import("/src/net/tvSeats.ts")).tvSeats;`);
     const code = (await text("tv-code")).trim();
@@ -145,7 +151,16 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
   // one step per test (docs/ci.md: no test over 30 s): the TV's scene starting is the slow part on CI
   it("the TV's scene comes up with the four seats' survivors played here", async (ctx) => {
     if (!page) return ctx.skip();
-    await until(`s && s.splitCams && [0, 1, 2, 3].every((i) => h.tvSurvivors[i].ready && h.tvSurvivors[i].local && s.playerViews.get("p" + i))`, 28_000);
+    // what the page is doing while the scene starts goes to the log: a slow CI machine shows where the time went
+    const t0 = Date.now();
+    let up = false;
+    while (!up && Date.now() - t0 < 27_000) {
+      const d = (await Promise.race([page.evaluate(DIAG), new Promise((r) => setTimeout(() => r({ stuck: "the page did not answer in 5 s" }), 5000))])) as { up?: boolean };
+      console.log(`[tv seats scene ${Date.now() - t0} ms]`, JSON.stringify(d), JSON.stringify(errors), JSON.stringify(consoleErrors.slice(-5)));
+      up = d.up === true;
+      if (!up) await new Promise((r) => setTimeout(r, 1000));
+    }
+    expect(up).toBe(true);
   }, 30_000);
 
   it("each survivor follows only its own controller and is drawn where the server has it; each plate prompts in its controller's words", async (ctx) => {
@@ -248,7 +263,7 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
       kb = await browser.newPage({ viewport: VIEW });
       kb.on("pageerror", (e: Error) => kbErrors.push(String(e?.message ?? e)));
       await kb.addInitScript({ content: GAMEPAD_STUB });
-      await kb.goto(`http://127.0.0.1:${(web!.httpServer!.address() as { port: number }).port}/tv`);
+      await kb.goto(`http://127.0.0.1:${(web!.httpServer!.address() as { port: number }).port}/tv?fx=low`);
       await kb.locator('[data-testid="tv-code"]').waitFor({ timeout: 25_000 });
       r = game!.colyseus.getRoomById(((await kb.locator('[data-testid="tv-code"]').first().innerText()) as string).trim()) as unknown as RunRoom;
       await kb.keyboard.press("Enter");
