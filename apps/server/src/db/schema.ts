@@ -51,6 +51,28 @@ export const deviceTokens = pgTable("device_tokens", {
 }, (t) => [index("device_tokens_account_idx").on(t.accountId)]);
 
 /**
+ * Story 17.5a (AC 5–7; B3): one row per TV seat signed in as an account by its phone ("Play as <name> on this TV?").
+ * `token_hash` is the SHA-256 hex of the seat token the TV holds (never the token). The token can ONLY play: the room's
+ * ticket re-check and `/account/tv/session` read this table; every other endpoint names its account through
+ * `device_tokens` and so never sees it. `expires_at` null = "Remember me on this TV" (dropped after 90 days unused:
+ * `last_used_at`), else 12 hours after the Yes. `label` is what the TV called itself (untrusted text). Deleted with the
+ * account, by Remove on the phone, by the TV's "Forget me" and by a password reset. Only `tvTokensRepo` and
+ * `accountsRepo` touch it.
+ */
+export const tvTokens = pgTable("tv_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tokenHash: text("token_hash").notNull().unique(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  label: text("label").notNull().default(""),
+  remembered: boolean("remembered").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+}, (t) => [index("tv_tokens_account_idx").on(t.accountId)]);
+
+/**
  * One row per account. `unlocks` holds only BOUGHT unlock ids (decision 7.1 D4: the starter pool is data in
  * `progression.json`), so a new row is "starter pool only" by definition.
  */
@@ -250,3 +272,4 @@ export interface LifetimeStatsRow {
 export type AccountRow = typeof accounts.$inferSelect;
 export type ProgressRow = typeof progress.$inferSelect;
 export type DeviceTokenRow = typeof deviceTokens.$inferSelect;
+export type TvTokenRow = typeof tvTokens.$inferSelect;

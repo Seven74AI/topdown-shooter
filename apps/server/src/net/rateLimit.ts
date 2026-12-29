@@ -29,6 +29,14 @@ import {
   MAX_REPORTS_PER_IP_PER_DAY,
   MAX_FEEDBACK_CALLS_PER_IP_PER_MIN,
   REPORT_DAY_WINDOW_MS,
+  MAX_TV_ACTIONS_PER_ACCOUNT_PER_MIN,
+  MAX_TV_PHONE_CALLS_PER_IP_PER_MIN,
+  MAX_TV_POLLS_PER_IP_PER_MIN,
+  MAX_TV_SESSIONS_PER_IP_PER_MIN,
+  MAX_TV_TICKETS_PER_IP_PER_MIN,
+  MAX_TV_WRONG_CODES_PER_ACCOUNT,
+  MAX_TV_WRONG_CODES_PER_IP,
+  TV_WRONG_CODE_WINDOW_MS,
 } from "./limits";
 
 /**
@@ -256,3 +264,46 @@ export const reportIpDayLimiter = new SlidingWindowLimiter(MAX_REPORTS_PER_IP_PE
 /** Story 10.13: the feedback page, per IP (every route) and per account (answers: `FEEDBACK_WRITES_PER_MIN`). */
 export const feedbackIpLimiter = new SlidingWindowLimiter(MAX_FEEDBACK_CALLS_PER_IP_PER_MIN, LOOK_WINDOW_MS, Date.now, ipKey);
 export const feedbackAccountLimiter = new SlidingWindowLimiter(FEEDBACK_WRITES_PER_MIN, LOOK_WINDOW_MS, Date.now, (key) => key);
+
+/** Story 17.5a (B5): counts FAILURES per key; `blocked` once the window holds `limit` of them (a right answer is never counted). */
+export class FailureLimiter {
+  private readonly fails = new Map<string, number[]>();
+
+  constructor(
+    private readonly limit: number,
+    private readonly windowMs: number,
+    private readonly now: () => number = Date.now,
+    private readonly keyOf: (key: string) => string = (key) => key,
+  ) {}
+
+  blocked(rawKey: string): boolean {
+    return this.live(this.keyOf(rawKey)).length >= this.limit;
+  }
+
+  fail(rawKey: string): void {
+    const key = this.keyOf(rawKey);
+    const f = this.live(key);
+    f.push(this.now());
+    this.fails.set(key, f);
+  }
+
+  reset(): void {
+    this.fails.clear();
+  }
+
+  private live(key: string): number[] {
+    const cutoff = this.now() - this.windowMs;
+    const f = (this.fails.get(key) ?? []).filter((t) => t > cutoff);
+    if (f.length === 0) this.fails.delete(key);
+    return f;
+  }
+}
+
+/** Story 17.5a: the TV-link limiters (`limits.ts`). */
+export const tvTicketIpLimiter = new SlidingWindowLimiter(MAX_TV_TICKETS_PER_IP_PER_MIN, LOGIN_WINDOW_MS, Date.now, ipKey);
+export const tvPollIpLimiter = new SlidingWindowLimiter(MAX_TV_POLLS_PER_IP_PER_MIN, LOGIN_WINDOW_MS, Date.now, ipKey);
+export const tvSessionIpLimiter = new SlidingWindowLimiter(MAX_TV_SESSIONS_PER_IP_PER_MIN, LOGIN_WINDOW_MS, Date.now, ipKey);
+export const tvPhoneIpLimiter = new SlidingWindowLimiter(MAX_TV_PHONE_CALLS_PER_IP_PER_MIN, LOGIN_WINDOW_MS, Date.now, ipKey);
+export const tvActionAccountLimiter = new SlidingWindowLimiter(MAX_TV_ACTIONS_PER_ACCOUNT_PER_MIN, LOGIN_WINDOW_MS, Date.now, (key) => key);
+export const tvCodeAccountFailures = new FailureLimiter(MAX_TV_WRONG_CODES_PER_ACCOUNT, TV_WRONG_CODE_WINDOW_MS);
+export const tvCodeIpFailures = new FailureLimiter(MAX_TV_WRONG_CODES_PER_IP, TV_WRONG_CODE_WINDOW_MS, Date.now, ipKey);

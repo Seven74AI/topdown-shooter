@@ -1,0 +1,137 @@
+---
+baseline_commit: 77d39f3
+---
+
+# Story 17.5a: Sign-in ticket and the phone's side
+
+Status: ready-for-dev
+
+Read first: `AGENTS.md` (§2, §5, §6, §7), `epics.md` › Epic 17 (picks AC A, RM A, GU A; Story 17.5), `sprint-change-proposal-2026-12-29-controllers.md`, stories `7-1`, `7-2`, `7-6` and `10-1` in this folder.
+
+Story 17.5 is split. **17.5a (this file)** is everything that does not need the TV's seats: the server, the phone's screens and a client module. **17.5b** (later) is the TV's seat UI and calls what is built here. Story 17.1 (controller input) is being built at the same time: **do not touch `apps/client/src/input/**` or `apps/client/src/scenes/**`**.
+
+## Story
+
+As a player, I want to be myself on a friend's TV by scanning a code with my phone, so that I keep my unlocks and earn my rewards there, and the TV can never spend or change anything on my account.
+
+## Acceptance criteria
+
+1. **Link ticket.** A TV page with no account can ask the server for a ticket: it gets a ticket id (for the QR link), a 6-digit code (the fallback) and a seat token only it knows. A ticket lives 2 minutes and is approved at most once. Ids are 128 random bits. Creating and polling are rate-limited per address.
+2. **Polling.** The TV polls with the ticket id and its seat token: waiting, approved (with the account's name, look, unlocks and a join ticket), refused, or gone. Someone who only knows the ticket id (a photo of the QR code) gets nothing.
+3. **Approve on the phone.** `/tv-link/<id>` (built by a helper beside `shareLink()`, NR-2) opens the question on a phone signed in to an account: "Play as <name> on this TV?", a "Remember me on this TV" switch that is OFF, Yes and No. A guest or signed-out phone is offered Log in or Save my progress first and comes back to the question. The account is the cookie's, never an id in the request.
+4. **6-digit fallback.** The Account screen has "Enter a TV code". A right code leads to the same question. Wrong codes are limited (B5).
+5. **Play-only token.** After Yes the seat token joins a room as that account: name, look, unlocks, and the run's rewards are banked to the account, exactly as from the account's own phone. It can only play: unlock, training, look, settings, upgrade, password recovery, log out, account deletion, saved-run list and delete, the feedback page and the admin mark all refuse it, with one test per endpoint. It never renames the account.
+6. **Lifetimes.** Not remembered: the token dies 12 hours after the approval. Remembered: until removed, or after 90 days unused. At most 8 TVs per account (B4).
+7. **TVs that remember me.** The Account screen lists my TVs (label and date) with Remove. Removing kills the token at once: no new join ticket, no new seat. A seat already in a run finishes that run (B6). The TV has its own "forget me" call.
+8. **Guest claim (GU A).** The TV can make a claim ticket for a guest seat that banked a run. The phone link (or the 6-digit code) puts that guest seat's rewards on the account that scans it: once, within 2 minutes per ticket, and never when that account already has rewards from a run the guest played (B8).
+9. **Client module.** `apps/client/src/net/tvLinkStore.ts` (NR-1) gives 17.5b: `createTicket`, `waitForTicket`, `seatSession`, remembered profiles (`saveProfile`, `listProfiles`, `forgetProfile`), `createClaim`, `waitForClaim`, `tvLinkUrl`. Unit-tested. No TV UI.
+10. **No protocol change.** `NET_PROTOCOL_VERSION` stays. One migration (`tv_tokens`), generated, never renamed.
+11. Normal phone games, logins, resets, deletes and banks are unchanged.
+
+## Decisions (B-codes; the recommendation is taken, the designer or the main session can change any)
+
+- **B1 Tickets live in the server's memory, not in the database.** They last 2 minutes and the game server is one process (rooms and `devicesInRooms` already rely on that). A restart drops live tickets: the TV shows a new code. At most 2,000 live tickets; beyond that creating answers 429.
+- **B2 The seat token is made when the ticket is made** and given only to the TV. The ticket keeps its SHA-256. Approval writes that hash to `tv_tokens`. The phone never sees the token and the server never keeps it in clear.
+- **B3 Play-only tokens have their own table, `tv_tokens`.** Every existing endpoint finds its account through `device_tokens` only (`accounts.findByTokenHash`), so a play-only token is "no account" for all of them, today's and tomorrow's, without a check to remember in each one. Only two places accept it: the room's ticket re-check and the new seat-session call. A play-only token can never become a device (`createGuest` refuses its hash).
+- **B4 Lifetimes.** Not remembered: 12 hours (one evening; the epic's "dies with the session"). Remembered: no end date, but dropped after 90 days without use (use = a seat session, counted at most once a day). 8 TVs per account at most; a ninth approval drops the one unused the longest.
+- **B5 Code guessing.** A code is typed on a phone signed in to an account. Wrong codes: 5 per account per 10 minutes and 10 per address per 10 minutes. With 100 tickets alive at once, 10 guesses hit one with probability 0.1 %. And a hit gains nothing: the guesser can only sign **their own** account in on a stranger's TV seat for one evening, where it can only play. Nothing is read from or taken from anyone else.
+- **B6 Remove while playing: the seat finishes its run.** Its rewards are banked to the account as usual; the token gets no new join ticket and no seat in any new room. Dropping a friend's survivor mid-wave would punish the team for a tap on a phone.
+- **B7 The label** is what the TV sends when it makes the ticket (≤ 24 characters, e.g. a name from the TV's settings), else the server reads the browser from the User-Agent ("Chrome on Windows"). It comes from the TV, so it is shown as text only.
+- **B8 The guest claim is 7.6's guest merge.** A TV guest seat is a guest account, as a phone's guest is; its bank is 7.2's (one `run_rewards` row per run and account). The claim merges that guest into the account that scans (`mergeGuest`, the code a login uses): Supplies, lifetime Supplies, items, districts and stats add up by `MERGE_RULES`, the guest is retired (`merged_into`), and a late bank or top-up of that seat pays the account (7.6, 8.4–8.6 already handle it). Once: a merged guest can't be merged again. Refused when the account has a `run_rewards` row for any run the guest has one for (they played in it), so nobody is paid twice for one run. Consequence for 17.5b: a claimed guest seat needs a new guest identity (ask `seatSession()` again), and a guest seat should keep one identity until claimed.
+- **B9 A claim ticket lasts 2 minutes**; the TV may make another while the guest is unclaimed. It is not tied to the room's phase: 17.5b stops showing it when Results closes.
+- **B10 One link and one code space.** `/tv-link/<id>` serves both the sign-in and the claim; the server says which it is. "Enter a TV code" takes both kinds.
+- **B11 A play-only seat never renames the account** (`setDisplayName` runs only for a device of the account).
+- **B12 The seat-session call also makes and resumes guests** without a cookie, because one TV holds several identities and `/account/session` names one account per browser. Story 17.3 can use it for its guest seats. New guests count against the existing 20 per hour per address.
+- **B13 A 12-hour sign-in is listed too** ("until 23:40"), so a Yes tapped by mistake can be removed.
+- **B14 Other account actions.** A password reset removes every TV (it already logs out every phone). Logging the phone out does not. Delete my progress is refused with "Leave the game first" while a TV seat of the account is in a room, as for a phone.
+- **B15 Approving and claiming are allowed while the phone is in a room** (the phone's own identity does not change).
+- **B16 Entry point:** the account line of a signed-in phone gets a "TVs" link (start screen and hub), which opens the list with "Enter a TV code".
+
+## API (server, all `POST`, JSON, `cache-control: no-store`, Origin checked like the other account routes)
+
+TV side, no cookie read or written:
+
+| Path | Body | 200 |
+| --- | --- | --- |
+| `/account/tv/ticket` | `{ label? }` | `{ ticketId, code, seatToken, expiresInMs }` |
+| `/account/tv/poll` | `{ ticketId, seatToken }` | `{ status: "waiting" }` · `{ status: "approved", remembered, session }` · `{ status: "refused" }` · `{ status: "claimed", name }` · `{ status: "gone" }` |
+| `/account/tv/session` | `{ token? }` | `session` = `{ kind: "account" \| "guest", token, ticket, account: { displayName, username }, remembered, expiresAt, progress }`; 401 `tv_gone` for a dead or unknown token |
+| `/account/tv/forget` | `{ token }` | `{ ok: true }` |
+| `/account/tv/claim` | `{ token, runId }` | `{ ticketId, code, expiresInMs }`; 409 `claim_nothing` (no reward of that run, not a guest, already claimed) |
+
+Phone side, the `__Host-tdg` cookie names the account, which must have a username:
+
+| Path | Body | 200 |
+| --- | --- | --- |
+| `/account/tv/find` | `{ ticketId }` or `{ code }` | `{ kind: "link" \| "claim", ticketId, label, expiresInMs, supplies? }` |
+| `/account/tv/approve` | `{ ticketId, remember }` | `{ ok: true }` |
+| `/account/tv/refuse` | `{ ticketId }` | `{ ok: true }` |
+| `/account/tv/accept` | `{ ticketId }` | `{ ok: true, supplies, progress }` |
+| `/account/tv/list` | `{}` | `{ tvs: [{ id, label, createdAt, remembered, expiresAt }] }` |
+| `/account/tv/remove` | `{ id }` | `{ ok: true }` |
+
+Errors answer `{ message }`: 400 `invalid_body`, 401 `no_account` / `need_account` (a guest phone), 403 `forbidden`, 404 `tv_ticket_gone`, 409 `already_played` / `claim_nothing`, 429 `rate_limited`, 503 `save_unavailable`.
+
+Limits per address per minute: ticket 20, poll 300, session 60, forget 20, claim 20, phone calls 30. Per account: approve / accept / remove 10 a minute; wrong codes as B5.
+
+## Tasks / Subtasks
+
+- [ ] 1 Shared contract (AC 1–8): `packages/shared/src/net/tvLink.ts`: paths, zod schemas, lifetimes, error texts; exported from the index.
+- [ ] 2 Database (AC 5–7, 10): `tv_tokens` in `schema.ts`, `npm run db:generate`, `db/tvTokensRepo.ts` (approve, find, touch, list, remove, forget, guest claim), `accountsRepo` (`findSeatByTokenHash`, `deviceHashes` with TV hashes, `createGuest` refusing a TV hash, delete's new-TV check, `setDisplayName` for devices only), `deviceTokensRepo.logIn` reset removes TVs, exported `mergeGuest`.
+- [ ] 3 Tickets (AC 1, 2, 4): `auth/tvTickets.ts`, in memory, with a clock for tests.
+- [ ] 4 Routes (AC 1–8): `auth/tvLinkRoutes.ts`, limiters in `net/rateLimit.ts` + `net/limits.ts`, wired in `app.ts`.
+- [ ] 5 Room (AC 5, 7): `ticketStillCurrent` uses `findSeatByTokenHash`; `saveDisplayName` passes the token hash.
+- [ ] 6 Client module (AC 9): `net/tvLinkStore.ts` + tests; `tvLinkUrl` beside `shareLink()`; `parseTvLinkPath` in `net/route.ts`.
+- [ ] 7 Phone screens (AC 3, 4, 7, 8): `ui/TvLinkScreen.tsx` (question, claim, sign-in first), the "tvs" account view (list, Remove, Enter a TV code), `ui/tvLinkModel.ts` texts and state, `uiState.ts`, `App.tsx`, `main.ts` (open the link), CSS in the existing menu style.
+- [ ] 8 Tests: PGlite route tests incl. every exploit below; real-PostgreSQL races; a room test (a play-only seat joins as the account; a second seat of the same account is refused; a removed token joins unsaved); client unit tests; one Playwright check of the approve screen at 390 × 844.
+- [ ] 9 Docs: `docs/deploy.md` (the new table, tickets in memory), this file's record.
+
+## Tests to write (exploits)
+
+Reused ticket (approve twice; approve after refuse) · expired ticket (approve, poll, find) · poll with the ticket id and a wrong seat token · a flood of guessed codes (limit per account and per address; a right code after the limit is still refused) · a play-only token as the cookie on **every** existing account endpoint, with the database unchanged · a play-only token approving another ticket · a guest phone or no cookie approving · approving never takes an account id from the body · a removed TV's token: no session, no account in a room · expired 12-hour token · the ninth TV · a claim twice · a claim by an account that played in the run · a claim of someone else's guest without its token · a claim ticket for a full account's device token · a password reset removes TVs · delete refused while a TV seat is in a room · two approvals of one ticket at once and two claims at once on real PostgreSQL.
+
+## Dev Notes
+
+### What exists (read before writing)
+
+- `auth/guestSession.ts`: `/account/session` resolves cookie then body token through `accounts.findByTokenHash`, else makes a guest. Sets the cookie. One identity per browser: unusable for several TV seats (B12).
+- `auth/ticket.ts`: the join ticket is an HMAC of `accountId.tokenPart.expires` (10 min), bound to the guest token it was issued for. `RunRoom.checkAuth` reads it without a database; `ticketStillCurrent` (RunRoom.ts ~365) then checks that the token's row still names that account, in `onJoin`, `claimResume` and the lobby resume. A null answer seats the player unsaved, never refuses.
+- `db/deviceTokensRepo.ts`: `logIn` (merge of a guest inside one `boundedTransaction`, lock order device rows → account → guest) and `logOut`. `mergeGuest(tx, accountId, guestId)` expects the account row already locked.
+- `db/accountsRepo.ts`: the LOCK ORDER comment at the top is law. New paths: approve = device row `FOR UPDATE` (1) then account `FOR KEY SHARE` (2); claim = guest device row (1), account (2), then `mergeGuest` (3).
+- `db/progressRepo.ts › addSupplies`: PK (run_id, account_id) is "already banked"; a merged guest's seat pays its payee and finds the run's row on either account. That is why a merge is the right claim.
+- `auth/accountDelete.ts` + `accountsRepo.deleteAccount`: the route marks and room-checks every hash from `deviceHashes`; the transaction refuses a device that appeared meanwhile.
+- `net/rateLimit.ts`: `SlidingWindowLimiter(limit, windowMs, now, keyOf)`; `ipKey` groups IPv6 /64.
+- Colyseus routes: `createEndpoint(path, { method: "POST" }, async (ctx) => …)`; `ctx.error(status, { message })`; never zod in `onMessage` (not used here).
+- Client: `net/account.ts › action()` is the pattern for a cookie call; stores are small modules with injected storage; `ui/AccountScreen.tsx` + `ui/accountModel.ts` hold the account forms and texts; `ui/uiState.ts` is the screen union; `main.ts` reads the path once at start.
+- Caddy serves `index.html` for unknown paths, so `/tv-link/<id>` needs no deploy change; the Vite dev server does too.
+
+### Guardrails
+
+- Never log a token, a seat token, a code or a hash. Log account ids and counts.
+- The clear seat token exists only in the create answer and on the TV.
+- Compare secrets with `timingSafeEqual` on hashes.
+- Money transactions (`approve`, claim) in `boundedTransaction`, never `withDbTimeout`.
+- NR-1: remembered profiles only through `tvLinkStore.ts`. NR-2: links from `tvLinkUrl()`, calls from `serverUrl()`; the phone calls rely on the cookie as every account call does today (Story 13.x replaces them together); the TV calls use no cookie at all. NR-3: no bump.
+- Red is allowed in menus. No new art: `.menu .ph .ac` classes.
+- Exact version pins; no new dependency.
+
+### Project Structure Notes
+
+New: `packages/shared/src/net/tvLink.ts`, `apps/server/src/auth/tvTickets.ts`, `auth/tvLinkRoutes.ts`, `db/tvTokensRepo.ts`, `apps/server/drizzle/0013_*.sql`, `apps/client/src/net/tvLinkStore.ts`, `ui/TvLinkScreen.tsx`, `ui/tvLinkModel.ts`, tests beside each. Changed: `db/schema.ts`, `db/accountsRepo.ts`, `db/deviceTokensRepo.ts`, `rooms/RunRoom.ts` (two lines), `app.ts`, `net/limits.ts`, `net/rateLimit.ts`, `net/route.ts`, `ui/share.ts`, `ui/uiState.ts`, `ui/accountModel.ts`, `ui/AccountScreen.tsx`, `ui/App.tsx`, `ui/overlay.css`, `main.ts`.
+
+### References
+
+- [Source: _bmad-output/planning-artifacts/epics.md#Story 17.5]
+- [Source: _bmad-output/planning-artifacts/sprint-change-proposal-2026-12-29-controllers.md] (C5, risks)
+- [Source: apps/server/src/db/accountsRepo.ts] (lock order)
+- [Source: _bmad-output/implementation-artifacts/7-6-upgrade-to-an-account.md], [7-2-earn-and-bank-supplies.md], [10-1 …]
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List

@@ -29,6 +29,10 @@ import { createReportRoute } from "./auth/reportRoute";
 import { feedbackRepo } from "./db/feedbackRepo";
 import { createFeedbackRoutes } from "./auth/feedbackRoute";
 import { feedbackAccountLimiter, feedbackIpLimiter } from "./net/rateLimit";
+import { tvActionAccountLimiter, tvCodeAccountFailures, tvCodeIpFailures, tvPhoneIpLimiter, tvPollIpLimiter, tvSessionIpLimiter, tvTicketIpLimiter } from "./net/rateLimit";
+import { tvTokensRepo } from "./db/tvTokensRepo";
+import { createTvLinkRoutes } from "./auth/tvLinkRoutes";
+import { TvTickets } from "./auth/tvTickets";
 
 export interface GameServerOptions {
   /**
@@ -57,7 +61,7 @@ export interface GameServerOptions {
 }
 
 /**
- * The game server: the `run` room, `GET /health`, `POST /account/session` (Story 7.1), `POST /account/unlock` (7.3), `POST /account/training` (7.5), `POST /account/upgrade|login|recover|logout` (7.6), `POST /account/look` (7.10), `POST /account/settings|delete` (10.1), `POST /account/report` (10.6), `POST /account/feedback/mine|answer|all` (10.13), a WebSocket transport that refuses frames over
+ * The game server: the `run` room, `GET /health`, `POST /account/session` (Story 7.1), `POST /account/unlock` (7.3), `POST /account/training` (7.5), `POST /account/upgrade|login|recover|logout` (7.6), `POST /account/look` (7.10), `POST /account/settings|delete` (10.1), `POST /account/report` (10.6), `POST /account/feedback/mine|answer|all` (10.13), `POST /account/tv/*` (17.5a), a WebSocket transport that refuses frames over
  * 1 KB (Story 2.1 AC 5) and upgrades from other origins (Story 2.2 AC 2), on our own HTTP server
  * that refuses oversized request bodies before Colyseus buffers them (Story 2.1 review).
  * Not listening yet: `index.ts` (or a test) calls `listen(port)`.
@@ -101,9 +105,12 @@ export function createGameServer({
   const accountReport = createReportRoute({ reports: reportsRepo(database), allowedOrigins, ipLimiter: reportIpLimiter, ipDayLimiter: reportIpDayLimiter, logGate: rateLimitLogGate });
   // Story 10.13: the assets feedback page (friends signed in answer; admins read everything)
   const { feedbackMine, feedbackAnswer, feedbackAll } = createFeedbackRoutes({ accounts, feedback: feedbackRepo(database), allowedOrigins, ipLimiter: feedbackIpLimiter, accountLimiter: feedbackAccountLimiter, logGate: rateLimitLogGate });
+  // Story 17.5a: sign in on the TV with your phone (link tickets in memory, play-only tokens, guest claims)
+  const tvTickets = new TvTickets();
+  const tvRoutes = createTvLinkRoutes({ accounts, progress, tvTokens: tvTokensRepo(database), tickets: tvTickets, sessionSecret, allowedOrigins, ticketIpLimiter: tvTicketIpLimiter, pollIpLimiter: tvPollIpLimiter, sessionIpLimiter: tvSessionIpLimiter, phoneIpLimiter: tvPhoneIpLimiter, actionLimiter: tvActionAccountLimiter, codeAccountFailures: tvCodeAccountFailures, codeIpFailures: tvCodeIpFailures, newGuestLimiter, logGate: rateLimitLogGate });
   const server = defineServer({
     rooms: { [RUN_ROOM_NAME]: defineRoom(RunRoom, { allowSoloStart, allowTestScenarios }) },
-    routes: createRouter({ health, accountSession, accountUnlock, accountTraining, accountUpgrade, accountLogin, accountRecover, accountLogout, accountLook, accountSettings, accountDelete, savedRuns, savedRunDelete, accountReport, feedbackMine, feedbackAnswer, feedbackAll }),
+    routes: createRouter({ health, accountSession, accountUnlock, accountTraining, accountUpgrade, accountLogin, accountRecover, accountLogout, accountLook, accountSettings, accountDelete, savedRuns, savedRunDelete, accountReport, feedbackMine, feedbackAnswer, feedbackAll, ...tvRoutes }),
     transport: new WebSocketTransport({
       server: createGuardedHttpServer(),
       maxPayload: MAX_CLIENT_MESSAGE_BYTES,
@@ -122,7 +129,7 @@ export function createGameServer({
   });
   // Story 7.1: close the pool / PGlite after the rooms have closed (graceful stop, redeploy, test teardown).
   server.onShutdown(() => database.close());
-  return Object.assign(server, { saves });
+  return Object.assign(server, { saves, tvTickets });
 }
 
 export type GameServer = ReturnType<typeof createGameServer>;
