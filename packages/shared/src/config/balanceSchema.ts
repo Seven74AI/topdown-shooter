@@ -1071,6 +1071,28 @@ export const tvSchema = z
   .refine((t) => t.edgeM <= t.fitEdgeM, { message: "edgeM must not exceed fitEdgeM" })
   .refine((t) => t.slowFps < t.fastFps, { message: "slowFps must be under fastFps" });
 
+/**
+ * Story 17.1: a PlayStation or Xbox controller (`controls.json › pad`). Read by the client only; not gameplay: the fight's
+ * rules (fire rate, aim assist) are the touch ones. Fractions are of a stick's full tilt (0–1).
+ */
+export const padSchema = z
+  .object({
+    /** The left stick ignores a tilt under this; from here to the rim the speed rises from 0 to full. */
+    moveDeadZone: z.number().min(0).max(0.9).default(0.15),
+    /** The right stick gives no aim under this (stick drift). */
+    aimDeadZone: z.number().min(0).max(0.9).default(0.15),
+    /** The right stick fires from this tilt (pick FR A); between `aimDeadZone` and this it aims without firing. */
+    fireThreshold: z.number().min(0).max(0.95).default(0.35),
+    /** LT / L2 counts as held from this much of its travel. */
+    triggerHold: z.number().min(0.05).max(1).default(0.5),
+    /** The rumble when my survivor is hurt (ms) and its two motors' strength (0–1). */
+    rumbleMs: z.number().int().min(0).max(1000).default(80),
+    rumbleStrong: z.number().min(0).max(1).default(0.6),
+    rumbleWeak: z.number().min(0).max(1).default(0.4),
+  })
+  .strict()
+  .refine((p) => p.aimDeadZone <= p.fireThreshold, { message: "aimDeadZone must not exceed fireThreshold" });
+
 export const controlsSchema = z
   .object({
     moveDeadZone: z.number().min(0).max(0.9),
@@ -1081,6 +1103,8 @@ export const controlsSchema = z
     build: buildControlsSchema.default({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, pendingTimeoutMs: 2000, chainSendGapMs: 250, chainMinStepM: 1, barQuietMs: 300, dragGain: 1, dragStartPx: 8, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150, nearReachM: 1.2, nearKeepM: 0.3 }),
     /** Story 16.4: the TV's screen. */
     tv: tvSchema.prefault({}),
+    /** Story 17.1: controllers. */
+    pad: padSchema.prefault({}),
   })
   .strict();
 

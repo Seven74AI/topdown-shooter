@@ -165,7 +165,9 @@ import { Placement, placeRefusalText, stepPlacement, type PlacementFrame } from 
 import { PlaceFxView } from "../render/PlaceFxView";
 import { routeBuildKeys, type BuildKeysOut } from "./buildKeys";
 import { PLACED_HAPTIC_MS, PlacedSoundPicker, REFUSED_HAPTIC, freshPlace, pickPopScale, placeSoundKind, placeVolume, type PlaceSoundKind } from "../render/placeFeel";
-import { vibrate } from "../audio/haptics";
+import { rumble, setRumblePad, vibrate } from "../audio/haptics";
+import { browserGamepads } from "../input/gamepads";
+import { padLink, padNotice, PAD_LOST_TEXT, type PadLink } from "../input/padLink";
 import { decayLossText, placementHintText, type HintContext } from "./blockText";
 import { ChipText, chipLeft } from "./chipText";
 import { BUILDING_TAP_TOLERANCE_M, RepairPanel, moveRefusalText, repairRefusalText, sellRefusalText, upgradeRefusalText } from "./repairPanel";
@@ -1158,8 +1160,13 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.sticks = new TouchSticks(stickRadiusCss * dpr(), balance.controls.moveDeadZone, balance.controls.aimDeadZone);
-    const router = new InputRouter(this.sticks);
+    const router = new InputRouter(this.sticks, balance.controls.pad);
     this.router = router;
+    // Story 17.1 (AC 4): rumble goes to the controller that is my input (Phaser reuses this scene object: the link state restarts)
+    setRumblePad(() => (router.isPad ? (router.pad?.raw ?? null) : null), balance.controls.pad.rumbleStrong, balance.controls.pad.rumbleWeak);
+    this.padLink.lost = this.padLink.openedMenu = false;
+    padNotice.set(false);
+    this.padRumbleUntilMs = 0;
     const detachDesktop = attachDesktopInput(router, window, document, document.getElementById("game"));
     this.splitCams = this.watchingTv ? new SplitCameras(this, balance.controls.tv, world.map.widthM, world.map.heightM) : null; // Story 16.4
     this.hudModel.split = this.splitCams?.map ?? null;
@@ -1187,6 +1194,7 @@ export class GameScene extends Phaser.Scene {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.readEventInsets, this); // Story 6.8
       this.scene.stop("Hud");
       detachDesktop();
+      setRumblePad(null); // Story 17.1
       this.router = null;
       stressRun.cancel();
       delete (window as { __stress?: unknown }).__stress; // Story 10.2 B2
@@ -1393,6 +1401,27 @@ export class GameScene extends Phaser.Scene {
       hud?.tweens.resumeAll();
       this.hudModel.bannerAtMs += this.time.now - this.pausedAtMs;
     }
+  }
+
+  /** Story 17.1 (AC 3): whether my controller is gone and whether that opened the menu; no rumble before this clock time. */
+  private readonly padLink: PadLink = { lost: false, openedMenu: false };
+  private padRumbleUntilMs = 0;
+
+  /**
+   * Story 17.1 (AC 3, decision B7): my controller disconnected mid-run → the in-run menu opens (solo pauses; online my
+   * survivor stands still by Story 2.11's rule) with a notice; when it is back the menu closes by itself if the
+   * disconnect opened it and it is still on its first page. The rule is `padLink` (pure, unit-tested).
+   */
+  private padLinkFrame(router: InputRouter): void {
+    const screen = uiStore.get();
+    // not over the open shop: I already stand still there (Story 3.3), and the notice says why nothing answers
+    const playing = screen.kind === "playing" && this.running && !this.gameOver && !this.leaving && !this.stressMode && !shopStore.get().open;
+    const act = padLink(this.padLink, router.isPad, router.padLost, playing, screen.kind === "playing" ? screen.menu : "closed");
+    if (act === "open") {
+      this.toasts.pushUnique(PAD_LOST_TEXT);
+      this.onMenu("toggle");
+    } else if (act === "close") this.onMenu("resume");
+    padNotice.set(this.padLink.openedMenu && this.padLink.lost); // review L1: the menu says why it opened
   }
 
   /**
@@ -2672,6 +2701,11 @@ export class GameScene extends Phaser.Scene {
     const aq = this.tvQuality ? "" : autoQuality.frame(performance.now(), { firstWave: !this.stressMode && !this.gameOver && host.world.run.phase === "wave" && host.world.waves.number === 1, hidden: document.hidden, capped: frameCap.on }); // 10.3 review H: not under Battery saver
     if (aq !== "") this.toasts.push(aq);
 
+    // Story 17.1: the controllers, read once per frame before the input is built (the TV's seats are Story 17.3)
+    // Review L6: a page without the focus reads them as untouched (browsers differ on whether they still report input).
+    if (!this.watchingTv) router.pollPads(browserGamepads(), document.hasFocus());
+    router.pingChipsOpen = this.hudModel.ping.open; // review M1: LT takes the right stick only while the chips show
+    this.hudModel.padFamily = router.padFamily;
     // Mouse aim: survivor (last drawn position) → cursor, through the camera that drew that frame.
     const localId = host.localPlayerId;
     const pv = this.playerViews.get(localId);
@@ -2686,7 +2720,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.running) this.input_.swap = false; // nothing swaps before the run is on screen
 
     // Story 2.11: ☰ and Esc toggle the in-run menu (Esc is never game input).
-    let menuKey = router.kbm.takeMenu();
+    let menuKey = router.takeMenu(); // Story 17.1: or Start / Options on the controller
     // Story 8.7 (AC 3): Esc closes an open ping wheel before it opens the menu.
     if (menuKey && this.hudModel.ping.open) {
       this.hudModel.ping.open = false;
@@ -2710,6 +2744,7 @@ export class GameScene extends Phaser.Scene {
       else this.onMenu("toggle");
       if (!this.host) return; // left
     }
+    this.padLinkFrame(router); // Story 17.1 (AC 3): a controller that went away opens the menu; back, it closes it
     const screen = uiStore.get();
     const menuOpen = screen.kind === "playing" && screen.menu !== "closed";
     this.hudModel.menuOpen = menuOpen;
@@ -2722,7 +2757,7 @@ export class GameScene extends Phaser.Scene {
     // everything; neutral moves keep the Predictor standing still too).
     if (standsStill(menuOpen, shopOpen, host.world.run.phase)) neutralizeInput(this.input_);
     // Story 8.7: the ping button, F, 1–4 while the wheel is open (before the build keys take the digit), and the send.
-    pingFrame(this.hudModel, router.kbm, host, linkStore.get().status === "ok", this.running && !this.gameOver && !this.stressMode && screen.kind === "playing", menuOpen || shopOpen, this.placement.active || this.repairPanel.open, this.time.now);
+    pingFrame(this.hudModel, router.kbm, host, linkStore.get().status === "ok", this.running && !this.gameOver && !this.stressMode && screen.kind === "playing", menuOpen || shopOpen, this.placement.active || this.repairPanel.open, this.time.now, router.isPad ? router.padPing : null);
     this.buildKeys(host, router, menuOpen || shopOpen); // Story 5.23: R, Space, 1–7, Z, M (latches taken every frame)
     // Story 5.18 (review M2): the pending placements' frame order lives in `runPendingFrame` (shared with
     // the netsim test): match → placement step … input (`beforeHostStep`) → send → host step → match +
@@ -2770,6 +2805,11 @@ export class GameScene extends Phaser.Scene {
       else if (e.type === "acid.splashed" && e.hitPlayerId !== null && (e.ageS ?? 0) <= ACID_SOUND_MAX_AGE_S) spitHitSound(e.x, e.y);
       const overBag = this.zombieView !== undefined && this.zombieView !== null && this.looterView?.handle(e, localId, this.zombieView) === true; // Story 15.3: this money is told over the bag
       if (this.zombieView) epic14EventSound(e, host.world, localId, this.zombieView.newLook);
+      // Story 17.1 (AC 4, B8): my survivor is hurt: one short rumble (not restarted while it runs)
+      if (e.type === "player.damaged" && e.playerId === localId && this.time.now >= this.padRumbleUntilMs) {
+        const ms = host.world.balance.controls.pad.rumbleMs;
+        if (rumble(ms)) this.padRumbleUntilMs = this.time.now + ms;
+      }
       // Story 4.8 hurt cue; Story 4.11: my hits also queue a "-N" for the HUD.
       routeFireHit(e, localId, this.time.now, this.fireCue, this.hudModel, this.slotOfPlayer);
       // Story 5.4: the flame cones (burst edges) and the flamer's own friendly-fire cue.

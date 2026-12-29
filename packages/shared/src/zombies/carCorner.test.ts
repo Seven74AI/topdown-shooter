@@ -351,5 +351,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * `handShowMs` and `handTvLagMaxMs` change `balance.version` (checked: without them 2808503807 comes back).
  * Wide-body steering: re-pinned (was 4034404209) only because `zombies.json › pathing.wideWedgeS`, `wideBackS`, `wideGiveWayM`
  * and `wideBackTries` change `balance.version` and the wedge records join `progressHash` (checked: without both 4034404209 comes back, with the rule on).
+ * Story 17.1: re-pinned (was 406767955) only because `controls.json › pad` (the controller's dead zones, fire threshold and
+ * rumble; read by the client only) changes `balance.version` (checked: without it 406767955 comes back).
  */
-const GOLDEN_DIGEST = 406767955;
+const GOLDEN_DIGEST = 3507199046;

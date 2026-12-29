@@ -24,7 +24,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = Object.freeze([
     rows: [
       { kind: "switch", key: "aimAssist", label: "Aim assist", hint: "Touch aim bends toward a zombie it would miss" },
       { kind: "switch", key: "alwaysFullSpeed", label: "Always full speed", hint: "Any push on the move stick runs at full speed" },
-      { kind: "switch", key: "haptics", label: "Vibration", hint: "A short buzz when you place a building", needsVibrate: true },
+      { kind: "switch", key: "haptics", label: "Vibration", hint: "A short buzz when you place a building; a controller also rumbles when you are hurt", needsVibrate: true },
     ],
   },
   {

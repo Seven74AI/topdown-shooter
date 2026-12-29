@@ -1,7 +1,8 @@
+import type { PadPing } from "../input/InputRouter";
 import type { KeyboardMouse } from "../input/KeyboardMouse";
 import type { SimHost } from "../sim/SimHost";
 import type { HudModel } from "./hudModel";
-import { markPingSent, pickPing, togglePingWheel } from "./pingWheelState";
+import { closePingWheel, markPingSent, pickPing, togglePingWheel } from "./pingWheelState";
 
 /** Story 8.7 (AC 8): the ping chirp's volume. */
 export const PING_SFX_VOLUME = 0.8;
@@ -26,8 +27,11 @@ export const pingsInPhase = (phase: string): boolean => phase === "build" || pha
  * - A pick (chip tap or digit) is sent once (`host.sendPing`; the server stamps where and who), only while the button
  *   shows; the 1.2 s cooldown starts with the send.
  * - Outside build / wave / vote nobody's ping is shown (the lobby, Results).
+ * - Story 17.1 (decision B5), `pad` = the controller's ping controls while it is my input: LT / L2 down opens the chips
+ *   (only while the button shows, not during the cooldown), holding it keeps them open past the 3 s, a push of the
+ *   right stick ▲ ▶ ▼ ◀ picks chip 1–4 (sent by the same path as a tap), letting go closes them.
  */
-export function pingFrame(m: HudModel, kb: KeyboardMouse, host: SimHost, linkOk: boolean, runOnScreen: boolean, blocked: boolean, busy: boolean, nowMs: number): void {
+export function pingFrame(m: HudModel, kb: KeyboardMouse, host: SimHost, linkOk: boolean, runOnScreen: boolean, blocked: boolean, busy: boolean, nowMs: number, pad: Readonly<PadPing> | null = null): void {
   const w = host.world;
   const phase = w.run.phase;
   const inRun = pingsInPhase(phase);
@@ -36,6 +40,14 @@ export function pingFrame(m: HudModel, kb: KeyboardMouse, host: SimHost, linkOk:
   m.pingButton = host.pings !== null && linkOk && !host.roomFrozen && !m.watching && runOnScreen && inRun && standing && !blocked && !busy; // review L2: not frozen; 8.2: not while waiting (watching)
   m.pingSlot = host.pings !== null ? host.playerInfo(host.localPlayerId).slot : -1;
   if (kb.takePing() && m.pingButton) togglePingWheel(m.ping, nowMs);
+  if (pad) {
+    if (pad.pressed && m.pingButton && !m.ping.open) togglePingWheel(m.ping, nowMs);
+    if (pad.released) closePingWheel(m.ping);
+    else if (pad.held && m.ping.open) {
+      m.ping.openedAtMs = nowMs; // held: the 3 s close waits
+      if (pad.dir >= 0 && m.pingButton) pickPing(m.ping, pad.dir, nowMs);
+    }
+  }
   if (m.ping.open && m.pingButton) {
     const d = kb.takeBuild();
     if (d >= 0 && d < 4) pickPing(m.ping, d, nowMs);
