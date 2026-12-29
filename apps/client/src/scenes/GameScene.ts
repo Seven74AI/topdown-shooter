@@ -1902,6 +1902,7 @@ export class GameScene extends Phaser.Scene {
   private padShopUntilMs = 0;
   /** The controller was my input on the frame before. */
   private padWasInput = false;
+  private padWasIndex = -1;
   /** Story 17.2 (review M1): when the hand last held something, a build button was last pressed or placing was last impossible (`time.now`). */
   private padBusyMs = 0;
 
@@ -1914,9 +1915,11 @@ export class GameScene extends Phaser.Scene {
     const btn = takePadBuild(router.pads, router.padIndex, this.padBtn);
     const c = this.padCtx;
     // the press that makes the controller my input only does that (as in the menus): it places nothing, starts no wave
-    c.isPad = router.isPad && this.padWasInput;
+    // (also the press of ANOTHER controller that takes over from the first one)
+    c.isPad = router.isPad && this.padWasInput && router.padIndex === this.padWasIndex;
     if (router.isPad && !this.padWasInput) padMenu().adopt(router.padIndex);
     this.padWasInput = router.isPad;
+    this.padWasIndex = router.padIndex;
     c.can = this.canPlace(host, blocked) && !padMenuCaptured() && !m.watching;
     c.holding = this.placement.active;
     c.selected = this.repairPanel.open;

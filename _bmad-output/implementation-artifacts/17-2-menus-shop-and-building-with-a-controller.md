@@ -175,6 +175,8 @@ Review of PR #116 at `3dc8e94` (a fresh reviewer session, 2026-12-29): changes r
 | L6 | Two false sentences (story file: "queries the page only when the focus moves"; carCorner comment: "without them"). | Both corrected; the digest claim was re-checked with the two blocks removed from the file and from the schema (4280750095 came back). | `carCorner.test.ts`. |
 | L7 | No change asked. | — | — |
 
+Found by CI while fixing (not a review finding): 17.1's `gamepadDomLayout.test.ts` went red on this branch twice, on two different cases (`['R1', null]` MENU prompt; `[80, 80]` rumbles). Cause, reproduced and not flaky: that test presses ✕ on a SECOND controller in the build phase; the press made that controller my input and, the same frame, was read as A = Ready, so the wave started early (zombies then hit the survivor, the ping chips or a death hid the prompt). Fix: a press that changes which controller is my input only takes over (`GameScene.padBuild`: `padWasIndex`). Test: `padBuildDomLayout` "another controller's first press only takes over" (fails without the fix: `phase: 'wave'`).
+
 Also asked: four stills of the focus ring (B1, not a designer pick yet) under `docs/art/17-2/`: `ring-1-start-screen.png`, `ring-2-settings-menu.png`, `ring-3-build-tiles.jpg`, `ring-4-action-bar.jpg` (real Chromium, 1280×720 at 2×, stubbed controller).
 
 Side effects of the fixes to know: Ready by A needs 1.2 s without a build press (its prompt tells when); a dialog the game opens ignores A / B for 0.4 s; the golden digest is re-pinned again (1362768179) for the two new numbers. The walk test gives itself a clock half a second per poll, so the guard never hides a press there; the M3 case drives real gaps.

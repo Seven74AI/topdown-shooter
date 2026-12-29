@@ -408,6 +408,26 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     expect([after.menu, after.phase, after.holding, after.count]).toEqual(["closed", "build", false, before.count]);
   });
 
+  it("another controller's first press only takes over: its A is not Ready (the 17.1 fight test presses ✕ on a second controller in the build phase)", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    await putAway();
+    await settled();
+    await until(`m.padReadyOk`); // A on the first controller would be Ready now
+    await run(`window.__pad(1, "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)")`);
+    await until(`s.router.pads.count === 2`);
+    const before = await seen();
+    const got = (await page.evaluate(`(async () => {
+      ${FRAMES} ${SCOPE}
+      window.__btn(1, ${BTN.a}, true); await frames(2); window.__btn(1, ${BTN.a}, false); await frames(4);
+      const mid = { phase: w.run.phase, index: s.router.padIndex, count: w.buildings.list.length };
+      window.__btn(0, ${BTN.a}, true); await frames(2); window.__btn(0, ${BTN.a}, false); await frames(4); // and back on the first one
+      return { mid, phase: w.run.phase, index: s.router.padIndex, count: w.buildings.list.length };
+    })()`)) as { mid: Record<string, unknown>; phase: string; index: number; count: number };
+    expect(got.mid).toEqual({ phase: "build", index: 1, count: before.count });
+    expect([got.phase, got.index, got.count]).toEqual(["build", 0, before.count]);
+  });
+
   it("A with empty hands is Ready: the wave starts; in the wave the build buttons do nothing and a wave's presses confirm nothing in a menu opened later", async (ctx) => {
     if (!page) return ctx.skip();
     await settled();
