@@ -167,7 +167,7 @@ import { routeBuildKeys, type BuildKeysOut } from "./buildKeys";
 import { PLACED_HAPTIC_MS, PlacedSoundPicker, REFUSED_HAPTIC, freshPlace, pickPopScale, placeSoundKind, placeVolume, type PlaceSoundKind } from "../render/placeFeel";
 import { rumble, setRumblePad, vibrate } from "../audio/haptics";
 import { browserGamepads } from "../input/gamepads";
-import { padLink, padNotice, PAD_LOST_TEXT, type PadLink } from "../input/padLink";
+import { padLink, padLostNote, padNotice, PAD_LOST_TEXT, type PadLink } from "../input/padLink";
 import { decayLossText, placementHintText, type HintContext } from "./blockText";
 import { ChipText, chipLeft } from "./chipText";
 import { BUILDING_TAP_TOLERANCE_M, RepairPanel, moveRefusalText, repairRefusalText, sellRefusalText, upgradeRefusalText } from "./repairPanel";
@@ -1421,7 +1421,7 @@ export class GameScene extends Phaser.Scene {
       this.toasts.pushUnique(PAD_LOST_TEXT);
       this.onMenu("toggle");
     } else if (act === "close") this.onMenu("resume");
-    padNotice.set(this.padLink.openedMenu && this.padLink.lost); // review L1: the menu says why it opened
+    padNotice.set(padLostNote(this.padLink)); // review L1, re-review L-e: the menu says my controller is gone
   }
 
   /**

@@ -85,6 +85,40 @@ describe("GamepadReader", () => {
     expect(r.take(0, PAD.start)).toBe(false);
   });
 
+  it("re-review L-c: a trigger resting at the hold point does not flicker: held from 50 %, let go only under 40 %", () => {
+    const r = new GamepadReader({ ...CFG, triggerRelease: 0.4 });
+    const g = new FakeGamepad();
+    r.poll([g]);
+    let presses = 0;
+    let releases = 0;
+    // stateful oscillation ±0.004 around 0.5, 600 polls
+    for (let f = 0; f < 600; f++) {
+      g.buttons[PAD.lt] = { pressed: true, value: 0.5 + (f % 2 === 0 ? 0.004 : -0.004) };
+      r.poll([g]);
+      if (r.take(0, PAD.lt)) presses++;
+      if (r.wasReleased(0, PAD.lt)) releases++;
+    }
+    expect([presses, releases, r.isHeld(0, PAD.lt)]).toEqual([1, 0, true]);
+    for (let f = 0; f < 600; f++) {
+      g.buttons[PAD.lt] = { pressed: true, value: 0.4 + (f % 2 === 0 ? 0.004 : -0.004) };
+      r.poll([g]);
+      if (r.take(0, PAD.lt)) presses++;
+      if (r.wasReleased(0, PAD.lt)) releases++;
+    }
+    expect([presses, releases, r.isHeld(0, PAD.lt)]).toEqual([1, 1, false]); // let go once under 40 %, never pressed again at 40 %
+    g.buttons[PAD.lt] = { pressed: true, value: 0.45 };
+    r.poll([g]);
+    expect(r.isHeld(0, PAD.lt)).toBe(false); // between the two numbers from below: not held
+    // without the number (a config made by hand) the old rule holds: one threshold
+    const plain = reader();
+    plain.poll([g]);
+    g.buttons[PAD.lt] = { pressed: true, value: 0.5 };
+    plain.poll([g]);
+    g.buttons[PAD.lt] = { pressed: true, value: 0.49 };
+    plain.poll([g]);
+    expect(plain.isHeld(0, PAD.lt)).toBe(false);
+  });
+
   it("B9: LT / L2 is held from 50 % of its travel; a pad that only reports pressed counts too", () => {
     const r = reader();
     const g = new FakeGamepad();
