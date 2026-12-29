@@ -397,15 +397,16 @@ describe("Story 10.2 B4 (D6): ping arrows keep off the teammate edge arrows", ()
   const labelRect = (marks: TeammateMarker[], w: number, h: number, out: ScreenRect): ScreenRect | null => (teammateLabelRect(marks[0] as TeammateMarker, 1, 120, 20, w, h, out) ? out : null);
 
   for (const [w, h] of MATE_SIZES) {
-    // CI cap (30 s per test, docs/ci.md): one test per case; each sweeps both ways
+    // CI cap (30 s per test, docs/ci.md): one test per case and sweep direction (both ways in one test took 23 s on a CI shard)
     for (const downed of [false, true]) {
       for (const off of [0, 1, 3]) {
-        it(`${w} × ${h}: a ${downed ? "downed " : ""}teammate off screen and a ping ${off}° off their bearing, swept at 0.01° both ways — never overlapping, 30° rule, ≤ 12 jumps per turn`, () => {
+       for (const dir of [1, -1]) {
+        it(`${w} × ${h}: a ${downed ? "downed " : ""}teammate off screen and a ping ${off}° off their bearing, swept at 0.01° ${dir > 0 ? "clockwise" : "the other way"} — never overlapping, 30° rule, ≤ 12 jumps per turn`, () => {
           const controls = waveControlRects(w, h, INSET, 1, newWaveControlRects());
           const marks = createTeammateMarkers();
           const mr: ScreenRect = { x: 0, y: 0, w: 0, h: 0 };
           let frames = 0;
-          for (const dir of [1, -1]) {
+          {
             const m = new PingModel();
             const arrows = newPingArrows();
             const mates: (ScreenRect | null)[] = [null, null, null, null, null, null, null, null];
@@ -436,8 +437,9 @@ describe("Story 10.2 B4 (D6): ping arrows keep off the teammate edge arrows", ()
             // the keep-off moves with the teammate: its spot jumps more often than alone, but never flickers (below)
             expect(big, `${w}x${h} downed=${downed} off=${off}°: jumps > 40 px in one turn`).toBeLessThanOrEqual(12);
           }
-          expect(frames).toBe(2 * 36_001);
+          expect(frames).toBe(36_001);
         }, 120_000);
+       }
       }
     }
 

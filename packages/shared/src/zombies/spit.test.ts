@@ -69,10 +69,16 @@ describe("spits (Story 5.6 AC 3)", () => {
     expect(ev.some((e) => e.type === "player.damaged")).toBe(false);
   });
 
-  it("F2: a survivor who starts sidestepping (4.5 m/s) when the windup starts is never hit at any range ≥ 2 m, any angle", () => {
+  // E8-A8 (docs/ci.md): one test per range band (the whole sweep took 22 s on a CI shard); the totals test below
+  // first checks that every band ran.
+  let f2Spits = 0;
+  let f2Cases = 0;
+  let f2Bands = 0;
+  const F2_BANDS = [20, 30, 40, 50] as const; // dm: 2.0–2.8 m, 3.0–3.8 m, 4.0–4.8 m, 5.0–5.8 m (2 dm steps, as before)
+  it.each(F2_BANDS)("F2: a survivor who starts sidestepping (4.5 m/s) when the windup starts is never hit, any angle, ranges from %i dm (5 ranges, 2 dm apart)", (fromDm) => {
     let spits = 0;
     let cases = 0;
-    for (let rangeDm = 20; rangeDm <= 58; rangeDm += 2) {
+    for (let rangeDm = fromDm; rangeDm < fromDm + 10; rangeDm += 2) {
       for (let deg = 0; deg < 360; deg += 15) {
         for (const side of [1, -1]) {
           const w = createWorld({ balance, seed: 1, systems: NO_WAVES });
@@ -101,9 +107,18 @@ describe("spits (Story 5.6 AC 3)", () => {
         }
       }
     }
-    log(`[spit F2] ${cases} sidestep cases, ${spits} spits released, 0 hits`);
-    expect(spits).toBeGreaterThan(cases / 2); // liveness: most cases really spat (the far ones cancel at release: out of range)
+    expect(cases).toBe(5 * 24 * 2);
+    f2Spits += spits;
+    f2Cases += cases;
+    f2Bands++;
   }, 120_000);
+
+  it("F2 totals: every range band ran (2 m to 5.8 m) and most cases really spat", () => {
+    expect(f2Bands).toBe(F2_BANDS.length);
+    expect(f2Cases).toBe(20 * 24 * 2);
+    log(`[spit F2] ${f2Cases} sidestep cases, ${f2Spits} spits released, 0 hits`);
+    expect(f2Spits).toBeGreaterThan(f2Cases / 2); // liveness: most cases really spat (the far ones cancel at release: out of range)
+  });
 
   it("a survivor who stands still is hit (15) — the camper always pays", () => {
     const w = createWorld({ balance, seed: 1, systems: NO_WAVES });
