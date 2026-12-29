@@ -5,14 +5,14 @@ import { GamepadReader } from "../input/gamepads";
 import { NAV_DOWN, NAV_LEFT, NAV_NONE, NAV_RIGHT } from "../input/focusNav";
 import { cycleTile, nearBuilding, newPadBuildButtons, newPadBuildOut, routePadBuild, takePadBuild, type PadBuildButtons, type PadBuildCtx, type PadBuildHud, type PadBuildState } from "./padBuild";
 
-const hud = (): PadBuildHud => ({ confirmPressed: false, cancelPressed: false, rotatePressed: false, undoPressed: false, readyPressed: false, shopPressed: false, movePressed: false, repairClosePressed: false, padGroup: "", padNav: NAV_NONE, padPress: false });
-const ctx = (over: Partial<PadBuildCtx> = {}): PadBuildCtx => ({ isPad: true, can: true, holding: false, selected: false, bar: true, quiet: false, ...over });
+const hud = (): PadBuildHud => ({ confirmPressed: false, cancelPressed: false, rotatePressed: false, undoPressed: false, readyPressed: false, shopPressed: false, movePressed: false, repairClosePressed: false, padGroup: "", padNav: NAV_NONE, padPress: false, padReadyOk: false });
+const ctx = (over: Partial<PadBuildCtx> = {}): PadBuildCtx => ({ isPad: true, can: true, holding: false, selected: false, bar: true, quiet: false, readyQuiet: false, ...over });
 const btn = (...names: (keyof PadBuildButtons)[]): PadBuildButtons => {
   const b = newPadBuildButtons();
   for (const n of names) b[n] = true;
   return b;
 };
-const pressedFlags = (m: PadBuildHud): string[] => (Object.keys(m) as (keyof PadBuildHud)[]).filter((k) => m[k] === true);
+const pressedFlags = (m: PadBuildHud): string[] => (Object.keys(m) as (keyof PadBuildHud)[]).filter((k) => k !== "padReadyOk" && m[k] === true);
 const ALL: (keyof PadBuildButtons)[] = ["a", "b", "x", "y", "up", "down", "left", "right"];
 
 describe("Story 17.2: building with a controller (routePadBuild)", () => {
@@ -65,6 +65,11 @@ describe("Story 17.2: building with a controller (routePadBuild)", () => {
     };
     expect(run("a").flags).toEqual(["readyPressed"]);
     expect(run("a", ctx({ quiet: true })).flags).toEqual([]);
+    // review M1: nor in the controller's own wait after the hand emptied or a build press (a placing chain's extra A)
+    expect(run("a", ctx({ readyQuiet: true })).flags).toEqual([]);
+    expect(run("a", ctx({ readyQuiet: true })).m.padReadyOk).toBe(false);
+    expect(run("a").m.padReadyOk).toBe(true);
+    expect(run("up", ctx({ readyQuiet: true })).flags).toEqual(["shopPressed"]); // the other buttons don't wait
     expect(run("x").o.pickUp).toBe(true);
     expect(run("y").flags).toEqual(["undoPressed"]);
     expect(run("up").flags).toEqual(["shopPressed"]);

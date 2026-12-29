@@ -172,6 +172,9 @@ export function padNavDir(p: NavPad, prev: number, cfg: NavConfig): number {
   const horizontal = ax > ay;
   const dir = horizontal ? (p.moveX > 0 ? NAV_RIGHT : NAV_LEFT) : p.moveY > 0 ? NAV_DOWN : NAV_UP;
   if (prev === NAV_NONE || dir === prev) return dir;
+  // pointing more than 90° away from the kept direction: that direction is over (a held repeat stops), whatever the tilt
+  const along = prev === NAV_RIGHT ? p.moveX : prev === NAV_LEFT ? -p.moveX : prev === NAV_DOWN ? p.moveY : -p.moveY;
+  if (along < 0) return mag < cfg.stickThreshold ? NAV_NONE : dir;
   // another direction only once the stick is past the threshold and clearly on the other axis / side
   if (mag < cfg.stickThreshold) return prev;
   const prevHorizontal = prev === NAV_RIGHT || prev === NAV_LEFT;

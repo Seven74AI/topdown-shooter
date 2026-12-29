@@ -100,6 +100,9 @@ export class DomFocusHost implements FocusHost<HTMLElement> {
   private readonly onBack: (() => void) | undefined;
   /** The dialog `layer()` found last (reused by `collect` in the same frame). */
   private dialog: HTMLElement | null = null;
+  /** What each text field of the layer held when the layer opened, or when A last pressed one of its buttons (review L1). */
+  private readonly textWas = new WeakMap<HTMLElement, string>();
+  private textDialog: HTMLElement | null = null;
 
   constructor(
     private readonly root: () => ParentNode | null,
@@ -112,7 +115,35 @@ export class DomFocusHost implements FocusHost<HTMLElement> {
   layer(): string {
     const root = this.root();
     this.dialog = root ? topDialog(root) : null;
+    if (this.dialog !== this.textDialog) {
+      this.textDialog = this.dialog;
+      this.noteTexts();
+    }
     return this.dialog ? layerName(this.dialog) : "";
+  }
+
+  /** Remembers what the layer's text fields hold now. */
+  private noteTexts(): void {
+    const d = this.dialog;
+    if (!d) return;
+    const fields = d.querySelectorAll("input, textarea");
+    for (let i = 0; i < fields.length; i++) {
+      const f = fields[i] as HTMLInputElement;
+      if (controlKind(f) === "text") this.textWas.set(f, f.value);
+    }
+  }
+
+  /** A text field of the layer holds text typed since the layer opened (or since A last pressed a button there). */
+  private typedText(): boolean {
+    const d = this.dialog;
+    if (!d || !d.isConnected) return false;
+    const fields = d.querySelectorAll("input, textarea");
+    for (let i = 0; i < fields.length; i++) {
+      const f = fields[i] as HTMLInputElement;
+      const was = this.textWas.get(f);
+      if (was !== undefined && was !== f.value && usable(f)) return true;
+    }
+    return false;
   }
 
   collect(out: HTMLElement[]): number {
@@ -176,10 +207,9 @@ export class DomFocusHost implements FocusHost<HTMLElement> {
     const kind = controlKind(item);
     if (on) item.setAttribute(PAD_RING_ATTR, kind);
     else item.removeAttribute(PAD_RING_ATTR);
-    if (!on) {
-      if (this.domFocus && kind === "text" && item.ownerDocument.activeElement === item) item.blur();
-      return;
-    }
+    // a ring that is only hidden (the mouse moved) leaves the keyboard in its text field: typing goes on (review M4);
+    // a ring that moves on takes the keyboard out of the field below
+    if (!on) return;
     if (item.isConnected && typeof item.scrollIntoView === "function") item.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (!this.domFocus) return;
     if (kind === "text") item.focus({ preventScroll: true });
@@ -201,6 +231,7 @@ export class DomFocusHost implements FocusHost<HTMLElement> {
     press(item, "pointerdown");
     press(item, "pointerup");
     item.click();
+    this.noteTexts(); // the button acted on what was typed (Save, Join): B is free again
   }
 
   adjust(item: HTMLElement, dir: -1 | 1): boolean {
@@ -236,7 +267,10 @@ export class DomFocusHost implements FocusHost<HTMLElement> {
 
   back(): void {
     const d = this.dialog;
-    const btn = d?.isConnected ? (d.querySelector("[data-pad-back]") as HTMLElement | null) : null;
+    if (this.typedText()) return; // B never throws typed text away: leave with the screen's own Back button (review L1)
+    let btn = d?.isConnected ? (d.querySelector("[data-pad-back]") as HTMLElement | null) : null;
+    // a sheet (`data-pad-layer`) is closed by the button that opened it, which stands in the screen around it
+    if (!btn && d?.isConnected && d.hasAttribute("data-pad-layer")) btn = (d.parentElement?.closest(DIALOGS)?.querySelector('[data-pad-back][aria-expanded="true"]') as HTMLElement | null | undefined) ?? null;
     if (btn && usable(btn)) {
       btn.click();
       return;

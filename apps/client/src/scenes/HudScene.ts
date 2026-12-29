@@ -852,6 +852,7 @@ export class HudScene extends Phaser.Scene {
     this.padBuildTexts.length = 0;
     for (let i = 0; i < BUILD_PROMPTS.length; i++) this.padBuildTexts.push(this.add.text(0, 0, "", this.outlinedStyle(PAD_PROMPT_CSS_PX)).setOrigin(0.5, 1).setDepth(1004).setVisible(false));
     this.shownBuildFamily = "";
+    this.padBuildFontPx = 0;
     // Story 3.1: Ready, bottom centre (a touch on it never starts a stick). Story 5.16: Shop is a build-bar tile.
     this.readyBtn = this.add.image(0, 0, HUD_PLATES, FIXED_READY).setOrigin(0, 0).setDepth(1001).setVisible(false);
     this.readyLabel = this.h1Text(READY_TEXT_PX, "600", H1.white, 3).setOrigin(0.5).setDepth(1002).setVisible(false);
@@ -2397,10 +2398,12 @@ export class HudScene extends Phaser.Scene {
    * controller is my input (A on Place, B on ✕, X on ⟳, Y on ↶, A on Ready, ◀ ▶ on Build, ▲ on the Shop chip, X on
    * Move, B on the action bar's ✕). Redrawn only when something changed.
    */
+  private padBuildFontPx = 0;
+
   private drawPadBuild(): void {
     const m = this.model;
     const group = m.padFamily === "" ? "" : m.padGroup;
-    this.padFocus.frame(group, group === "panel" ? PAD_PANEL_IDS : group === "action" ? ACTION_BUTTON_IDS : NO_IDS, group === "panel" ? "ptile0" : "", m.padNav, m.padPress);
+    this.padFocus.frame(group, group === "panel" ? PAD_PANEL_IDS : group === "action" ? ACTION_BUTTON_IDS : NO_IDS, group === "panel" ? "ptile0" : "", m.padNav, m.padPress, group === "action", m.padActionId);
     m.padNav = -1;
     m.padPress = false;
     const f = this.padFocus;
@@ -2432,6 +2435,8 @@ export class HudScene extends Phaser.Scene {
     }
     const k = dpr();
     const size = Math.round(PAD_PROMPT_CSS_PX * k);
+    const resize = size !== this.padBuildFontPx; // a number compared: no string is made per frame
+    this.padBuildFontPx = size;
     for (let i = 0; i < BUILD_PROMPTS.length; i++) {
       const p = BUILD_PROMPTS[i] as (typeof BUILD_PROMPTS)[number];
       const t = this.padBuildTexts[i] as Phaser.GameObjects.Text;
@@ -2439,13 +2444,13 @@ export class HudScene extends Phaser.Scene {
       // with one or two buildings there is no Build button (BU-3): ◀ ▶ shows over the first tile
       if (p.id === "build" && b !== undefined && !(b.visible && b.w > 0)) b = this.buttons.get("quick");
       // Ready answers A, and ◀ ▶ goes to the tiles, only while the ring is on no group (there A presses the ringed button and ◀ ▶ moves the ring)
-      const on = b !== undefined && b.visible && b.w > 0 && ((p.id !== "ready" && p.id !== "build") || group === "") && !(this.model.cinemaOn === true);
+      const on = b !== undefined && b.visible && b.w > 0 && ((p.id !== "ready" && p.id !== "build") || group === "") && (p.id !== "ready" || m.padReadyOk) && !(this.model.cinemaOn === true);
       if (t.visible !== on) t.setVisible(on);
       if (!on || !b) continue;
       const x = b.x + b.w / 2;
       const y = b.y - PAD_PROMPT_GAP_CSS_PX * k;
       if (t.x !== x || t.y !== y) t.setPosition(x, y);
-      if (t.style.fontSize !== `${size}px`) t.setFontSize(size);
+      if (resize) t.setFontSize(size);
     }
   }
 

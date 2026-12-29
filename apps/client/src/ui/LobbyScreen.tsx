@@ -188,7 +188,7 @@ export function LobbyScreen() {
         Progress
       </button>
       {sheet && (
-        <section class="lobby__panel district-sheet" style={place(L.sheet.panel)} aria-label="Districts" data-testid="district-sheet">
+        <section class="lobby__panel district-sheet" style={place(L.sheet.panel)} aria-label="Districts" data-testid="district-sheet" data-pad-layer="districts">
           <ul class="district-sheet__cards">
             {cards.map((d, i) => {
               const at = L.sheet.cards[i];

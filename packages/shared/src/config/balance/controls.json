@@ -110,11 +110,13 @@
       "repeatFirstMs": 400,
       "repeatMs": 120,
       "stickThreshold": 0.5,
-      "stickRelease": 0.35
+      "stickRelease": 0.35,
+      "openGuardMs": 400
     },
     "build": {
       "reachM": 3,
-      "shopWaitMs": 3000
+      "shopWaitMs": 3000,
+      "readyQuietMs": 1200
     }
   }
 }

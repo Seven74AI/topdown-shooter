@@ -79,6 +79,10 @@ export interface HudModel {
   padGroup: "" | "panel" | "action";
   padNav: number;
   padPress: boolean;
+  /** Story 17.2 (review M1): A would be Ready now (the controller's A prompt over Ready shows only then). */
+  padReadyOk: boolean;
+  /** Story 17.2 (review M2): the building the action bar is open on (0 = none): another one restarts the ring on the bar's first action. */
+  padActionId: number;
   /** The in-run menu is open (the HUD drops held sticks and buttons when it opens). */
   menuOpen: boolean;
   /** Story 2.11: the toast line under the wave text ("Bo left"), "" when none. */
@@ -415,6 +419,8 @@ export const createHudModel = (): HudModel => ({
   padGroup: "",
   padNav: -1,
   padPress: false,
+  padReadyOk: false,
+  padActionId: 0,
   menuOpen: false,
   toastText: "",
   toastLoot: false,

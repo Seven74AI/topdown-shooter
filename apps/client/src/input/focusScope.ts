@@ -169,9 +169,17 @@ export class FocusScope<T> {
     this.setCurrent(item);
   }
 
-  /** Forgets every layer's place (a new run, a new seat). */
-  forget(): void {
-    this.memory.clear();
+  /** Forgets every layer's place (a new run, a new seat), or one layer's (it then opens on its first control). */
+  forget(layer?: string): void {
+    if (layer === undefined) this.memory.clear();
+    else this.memory.delete(layer);
+  }
+
+  /** The layer on top starts again on its first control (what it acts on changed: another building's action bar). */
+  restart(): void {
+    if (this.layerKey === "") return;
+    this.collect();
+    this.setCurrent(this.first());
   }
 
   private collect(): void {

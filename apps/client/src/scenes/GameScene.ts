@@ -1896,12 +1896,14 @@ export class GameScene extends Phaser.Scene {
   /** Story 17.2: the controller's build buttons of this frame, what they ask of the scene, and the ring's place (reused). */
   private readonly padBtn = newPadBuildButtons();
   private readonly padOut = newPadBuildOut();
-  private readonly padCtx: PadBuildCtx = { isPad: false, can: false, holding: false, selected: false, bar: false, quiet: false };
+  private readonly padCtx: PadBuildCtx = { isPad: false, can: false, holding: false, selected: false, bar: false, quiet: false, readyQuiet: false };
   private readonly padBuildState: PadBuildState = { tiles: false };
   /** ▲ pressed with full hands or a selection: the shop opens when the build bar is back, until this clock time. */
   private padShopUntilMs = 0;
   /** The controller was my input on the frame before. */
   private padWasInput = false;
+  /** Story 17.2 (review M1): when the hand last held something, a build button was last pressed or placing was last impossible (`time.now`). */
+  private padBusyMs = 0;
 
   /**
    * Story 17.2: building with the controller, once per frame after the building keys (`routePadBuild`, pure). The eight
@@ -1918,9 +1920,14 @@ export class GameScene extends Phaser.Scene {
     c.can = this.canPlace(host, blocked) && !padMenuCaptured() && !m.watching;
     c.holding = this.placement.active;
     c.selected = this.repairPanel.open;
+    m.padActionId = c.selected ? this.repairPanel.id : 0;
     c.bar = m.buildBar;
     c.quiet = this.barQuiet(host);
     const now = this.time.now;
+    // A is Ready only a while after the hand emptied, the last build press (also an A that did nothing: mashing A after
+    // a placing chain never starts the wave) or the moment placing became possible (a dialog closed, the wave ended)
+    c.readyQuiet = now - this.padBusyMs < host.world.balance.controls.pad.build.readyQuietMs;
+    if (!c.isPad || !c.can || c.holding || c.selected || this.padBuildState.tiles || btn.a || btn.b || btn.x || btn.y || btn.up || btn.down || btn.left || btn.right) this.padBusyMs = now;
     if (!c.isPad || !c.can) this.padShopUntilMs = 0;
     else if (now < this.padShopUntilMs && c.bar && !c.quiet && !c.holding && !c.selected) {
       m.shopPressed = true; // ▲ of a moment ago: the bar is back

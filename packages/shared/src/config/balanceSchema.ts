@@ -1102,6 +1102,8 @@ export const padSchema = z
         repeatMs: z.number().int().min(30).max(1000).default(120),
         stickThreshold: z.number().min(0.1).max(0.95).default(0.5),
         stickRelease: z.number().min(0.05).max(0.95).default(0.35),
+        /** A dialog this controller did not open itself (a vote, a notice) takes no A / B for this long after it appears. */
+        openGuardMs: z.number().int().min(0).max(3000).default(400),
       })
       .strict()
       .refine((m) => m.stickRelease <= m.stickThreshold, { message: "stickRelease must not exceed stickThreshold" })
@@ -1115,6 +1117,8 @@ export const padSchema = z
       .object({
         reachM: z.number().min(0.5).max(20).default(3),
         shopWaitMs: z.number().int().min(0).max(5000).default(3000),
+        /** A with empty hands is Ready only this long after the hand emptied or the last build press (a placing chain's extra A starts no wave). */
+        readyQuietMs: z.number().int().min(0).max(5000).default(1200),
       })
       .strict()
       .prefault({}),

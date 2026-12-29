@@ -69,6 +69,33 @@ describe("Story 17.2: the controller's ring on the HUD (HudPadFocus)", () => {
     expect(f.scope.current).toBe("move"); // the action bar opened again (another building): from its first button
   });
 
+  it("review M2: the action bar never opens on the Sell of a moment ago, and another building restarts it on its first action", () => {
+    const { buttons, presses } = hudButtons();
+    const f = new HudPadFocus(buttons);
+    const bar = (nav: number, press: boolean, id: number): void => f.frame("action", ACTION, "", nav, press, true, id);
+    bar(NAV_NONE, false, 7);
+    bar(NAV_RIGHT, false, 7);
+    bar(NAV_RIGHT, false, 7);
+    expect(f.scope.current).toBe("sell");
+    bar(NAV_NONE, true, 7); // A: sold
+    expect(presses).toEqual(["sell"]);
+    f.frame("", [], "", NAV_NONE, false); // the bar closes with the building
+    bar(NAV_NONE, false, 9); // ▼ on another building
+    expect(f.scope.current).toBe("move");
+    bar(NAV_NONE, true, 9);
+    expect(presses).toEqual(["sell", "move"]); // A is the safe first action, not a second Sell
+    // ▼ again with the bar still open: the next building in reach
+    bar(NAV_RIGHT, false, 9);
+    bar(NAV_RIGHT, false, 9);
+    expect(f.scope.current).toBe("sell");
+    bar(NAV_NONE, false, 11);
+    expect(f.scope.current).toBe("move");
+    // the same building, redrawn frames: the ring stays
+    bar(NAV_RIGHT, false, 11);
+    bar(NAV_NONE, false, 11);
+    expect(f.scope.current).toBe("repair");
+  });
+
   it("a ringed button that hides hands the ring to the nearest shown one; a hidden button is never pressed", () => {
     const { buttons, presses } = hudButtons();
     const f = new HudPadFocus(buttons);

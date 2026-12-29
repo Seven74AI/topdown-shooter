@@ -122,6 +122,17 @@ describe("Story 17.2: a controller's direction (padNavDir)", () => {
     expect(padNavDir(pad(0, -0.9, 0), NAV_NONE, CFG)).toBe(NAV_LEFT);
   });
 
+  it("review L4: a stick pointed the other way lets the kept direction go, also between 35 % and 50 %", () => {
+    // held right, then swung to 40 % left: no longer right (a held repeat stops), not yet left
+    expect(padNavDir(pad(0, -0.4, 0), NAV_RIGHT, CFG)).toBe(NAV_NONE);
+    expect(padNavDir(pad(0, -0.4, 0.1), NAV_RIGHT, CFG)).toBe(NAV_NONE);
+    expect(padNavDir(pad(0, 0, 0.45), NAV_UP, CFG)).toBe(NAV_NONE);
+    // past 50 % it is the new direction at once
+    expect(padNavDir(pad(0, -0.6, 0), NAV_RIGHT, CFG)).toBe(NAV_LEFT);
+    // within 90° of the kept direction the hysteresis still holds
+    expect(padNavDir(pad(0, 0.3, 0.3), NAV_RIGHT, CFG)).toBe(NAV_RIGHT);
+  });
+
   it("a stick held near a diagonal does not flicker between two directions", () => {
     let dir = padNavDir(pad(0, 0.62, 0.6), NAV_NONE, CFG);
     expect(dir).toBe(NAV_RIGHT);

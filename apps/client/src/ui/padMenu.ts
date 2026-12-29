@@ -36,6 +36,8 @@ type Listener = (s: PadMenuState) => void;
 
 /** How long after the last dialog closed the Game scene still drops the build buttons (an A that closed a menu must not place). */
 const RELEASE_MS = 150;
+/** A dialog that appears within this long of the controller's own A, B, Start or ▲ counts as opened by it (no A / B guard). */
+const OWN_OPEN_MS = 600;
 /** With no controller plugged in, the browser's list is read only this often (frames). */
 const IDLE_POLL_FRAMES = 30;
 
@@ -59,7 +61,7 @@ export class PadMenu {
   readonly reader: GamepadReader;
   readonly scope: FocusScope<HTMLElement>;
   private readonly host: DomFocusHost;
-  private readonly cfg: NavConfig;
+  private readonly cfg: NavConfig & { openGuardMs: number };
   private readonly repeat = new NavRepeat();
   private readonly dirState = { dir: NAV_NONE };
   private readonly input = { dir: NAV_NONE, confirm: false, back: false };
@@ -71,12 +73,18 @@ export class PadMenu {
   private lastLayerMs = Number.NEGATIVE_INFINITY;
   private nowMs = 0;
   private frames = 0;
+  /** The frame `poll` last ran in (`captured` looks again when asked in a later one: review L3). */
+  private polledFrame = 0;
+  /** When this controller last pressed something that may open a dialog (A / B in a menu, Start or ▲ in the run). */
+  private ownActMs = Number.NEGATIVE_INFINITY;
+  /** Until then A and B are dropped: a dialog appeared that this controller did not open (a vote, a notice). */
+  private guardUntilMs = Number.NEGATIVE_INFINITY;
   private sendingKey = false;
   private mouseX = Number.NaN;
   private mouseY = Number.NaN;
   private stop: (() => void) | null = null;
 
-  constructor(root: () => ParentNode | null, padCfg: PadConfig & { menu: NavConfig } = loadBalance().controls.pad) {
+  constructor(root: () => ParentNode | null, padCfg: PadConfig & { menu: NavConfig & { openGuardMs: number } } = loadBalance().controls.pad) {
     this.reader = new GamepadReader(padCfg);
     this.cfg = padCfg.menu;
     this.host = new DomFocusHost(root, {
@@ -106,6 +114,12 @@ export class PadMenu {
    * True whatever the input is (a mouse player's menu also blocks the build buttons).
    */
   get captured(): boolean {
+    if (this.polledFrame !== this.frames) {
+      // no controller was known to this reader on the last frames (it then looks only now and then): look now
+      this.polledFrame = this.frames;
+      this.layerUp = this.scope.sync();
+      if (this.layerUp) this.lastLayerMs = this.nowMs = typeof performance === "undefined" ? this.nowMs : performance.now();
+    }
     return this.layerUp || this.nowMs - this.lastLayerMs < RELEASE_MS;
   }
 
@@ -117,6 +131,7 @@ export class PadMenu {
   /** One frame: `list` = the browser's controllers. */
   poll(list: ArrayLike<GamepadLike | null | undefined> | null | undefined, nowMs: number): void {
     this.nowMs = nowMs;
+    this.polledFrame = this.frames;
     const r = this.reader;
     r.poll(list);
     const used = r.activeIndex(this.padIndex);
@@ -129,7 +144,9 @@ export class PadMenu {
       }
     }
     const scope = this.scope;
+    const layerWas = scope.layer;
     this.layerUp = scope.sync();
+    const opened = this.layerUp && scope.layer !== layerWas;
     if (this.layerUp) this.lastLayerMs = nowMs;
     scope.setShown(this.active && this.layerUp);
     if (this.active && this.layerUp) {
@@ -138,13 +155,27 @@ export class PadMenu {
     }
     if (!this.active || !this.layerUp || tookOver || this.padIndex < 0) {
       // nothing a controller pressed before the menus were its own acts later (the first press only takes over)
+      // Start and ▲ in the run open the in-run menu and my shop: those dialogs are this controller's own
+      if (this.active && !this.layerUp && !tookOver && this.padIndex >= 0 && (r.take(this.padIndex, PAD.start) || r.take(this.padIndex, PAD.up))) this.ownActMs = nowMs;
       for (let i = 0; i < MAX_PADS; i++) r.clearPressed(i);
       this.repeat.reset();
       // a direction held while taking over moves only after it was let go
       this.dirState.dir = tookOver && this.padIndex >= 0 ? padNavDir(r.states[this.padIndex] as PadState, NAV_NONE, this.cfg) : NAV_NONE;
       if (tookOver) this.repeat.step(this.dirState.dir, nowMs + 1e9, this.cfg); // held: swallowed until released
     } else {
+      if (opened) {
+        // review M3: a dialog that appears takes nothing that was already going on. A direction held (walking with the
+        // stick) moves the ring only after it was let go; and a dialog this controller did not open itself (a vote, a
+        // notice) takes no A / B for `openGuardMs` (an A meant for the game casts no vote).
+        this.repeat.reset();
+        this.dirState.dir = padNavDir(r.states[this.padIndex] as PadState, NAV_NONE, this.cfg);
+        this.repeat.step(this.dirState.dir, nowMs + 1e9, this.cfg);
+        if (nowMs - this.ownActMs > OWN_OPEN_MS) this.guardUntilMs = nowMs + this.cfg.openGuardMs;
+      }
+      if (nowMs < this.guardUntilMs) r.clearPressed(this.padIndex);
+      this.input.confirm = this.input.back = false;
       frameScope(scope, r, this.padIndex, this.repeat, this.dirState, nowMs, this.cfg, this.input);
+      if (this.input.confirm || this.input.back) this.ownActMs = nowMs;
       // every other controller's presses are dropped (one player on a computer)
       for (let i = 0; i < MAX_PADS; i++) if (i !== this.padIndex) r.clearPressed(i);
     }

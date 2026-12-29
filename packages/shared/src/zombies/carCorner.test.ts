@@ -355,7 +355,8 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * rumble; read by the client only) changes `balance.version` (checked: without it 406767955 comes back).
  * Story 17.1 follow-up: re-pinned (was 3507199046) only because `controls.json › pad.triggerRelease` (client only) changes
  * `balance.version` (checked: without it 3507199046 comes back).
- * Story 17.2: re-pinned (was 4280750095) only because `controls.json › pad.menu` and `pad.build` (the menus' repeat and stick
- * numbers, the controller's building reach; read by the client only) change `balance.version` (checked: without them 4280750095 comes back).
+ * Story 17.2: re-pinned (was 4280750095) only because `controls.json › pad.menu` and `pad.build` (the menus' repeat, stick and
+ * guard numbers, the controller's building reach and waits; read by the client only) change `balance.version` (checked: with
+ * the two blocks removed from the file AND from the schema, whose defaults would fill them in, 4280750095 comes back).
  */
-const GOLDEN_DIGEST = 395011683;
+const GOLDEN_DIGEST = 1362768179;

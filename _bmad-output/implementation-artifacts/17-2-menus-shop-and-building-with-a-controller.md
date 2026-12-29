@@ -87,7 +87,7 @@ The fight set (17.1) is the two sticks, RB / R1, LB / L1, LT / L2 and Start. The
 - **Layers.** The DOM layer is the last shown dialog in document order inside the host's container (a nested or later card wins; `inert` subtrees are skipped). Its name is test id + label text, so a menu and its confirm step are two layers and each remembers its place; when a panel closes the layer under it gets its focus back.
 - **Kept on redraw.** The focused control is found again by key (test id, id, or tag + label); when it is gone the layer's default (`data-pad-default`, `autofocus`) or the control nearest to where it was.
 - **Story 17.4.** A scope has no global state: `new FocusScope(new DomFocusHost(() => seatPanelEl, { domFocus: false }), padIndex)` per seat, stepped with `frameScope(scope, reader, padIndex, …)` (exported from `ui/padMenu.ts`). The ring is an attribute on the seat's own control, so four rings can show at once; `domFocus: false` because four players cannot share the page's one keyboard focus. The HUD host takes any `HudButtons`.
-- **No allocation per frame in a run:** `routePadBuild`, `takePadBuild`, `HudPadFocus.frame` and the scope's `sync` reuse their objects; the DOM host queries the page only when the focus moves or its control is gone. With no controller plugged in the browser's list is read every 30th frame.
+- **No allocation per frame in a run:** `routePadBuild`, `takePadBuild`, `HudPadFocus.frame` and the scope's `sync` reuse their objects; the DOM host looks for the dialog on top every frame a controller is known (one `querySelectorAll` over `#ui`, whose result list is the browser's own), and collects the layer's controls only when the focus moves or its control is gone. With no controller plugged in the browser's list is read every 30th frame.
 - NR-1: nothing saved. NR-2: `navigator.getGamepads` is guarded (`browserGamepads`); no Gamepad API = nothing happens. NR-3: no protocol change.
 - §5: no new texture (the HUD ring is a `Graphics`, the prompts are Phaser texts); no gameplay number inline (`controls.pad.menu`, `controls.pad.build`); menu timers are wall-clock ms (menus are not the simulation).
 
@@ -127,7 +127,7 @@ Claude (Claude Code cloud session)
 - Menus: `ui/padMenu.ts` reads the controllers with its own `GamepadReader` (the fight's router keeps its own latches), one animation-frame loop, started in `main.ts` except on `/tv`.
 - Building: `scenes/padBuild.ts › routePadBuild` (pure, table-tested) sets the same `HudModel` press flags the mouse, touch and keys set; nothing new in the simulation, no net message, no protocol change.
 - Tests: 5 unit files (focusNav 16, focusScope, padBuild, hudPadFocus, padHints: 47 tests); `tools/checks/padMenusDomLayout.test.ts` (29 screens × 2 sizes + 5 step tests = 63) and `tools/checks/padBuildDomLayout.test.ts` (14: the page load and the run start are four short cases, not `beforeAll` work, to stay under CI's 30 s outside tests) in Chromium; 17.1's `gamepadDomLayout.test.ts` still green (7).
-- `carCorner.test.ts` golden digest re-pinned (now 395011683 on master d1ef7158): only `balance.version` changed (checked: without the two new keys the old digest comes back).
+- `carCorner.test.ts` golden digest re-pinned (now 1362768179 on master d1ef7158 with the review's two numbers): only `balance.version` changed (checked: without the two new keys the old digest comes back).
 
 **Not verified**
 
@@ -153,11 +153,34 @@ Claude (Claude Code cloud session)
 
 ### File List
 
-New: `apps/client/src/input/focusNav.ts`, `focusNav.test.ts`, `focusScope.ts`, `focusScope.test.ts`; `apps/client/src/ui/domFocus.ts`, `padMenu.ts`, `PadHints.tsx`, `padHints.test.ts`; `apps/client/src/scenes/padBuild.ts`, `padBuild.test.ts`, `hudPadFocus.ts`, `hudPadFocus.test.ts`; `tools/checks/padMenusDomLayout.test.ts`, `padBuildDomLayout.test.ts`, `padStub.ts`.
+New: `docs/art/17-2/` (four ring stills); `apps/client/src/input/focusNav.ts`, `focusNav.test.ts`, `focusScope.ts`, `focusScope.test.ts`; `apps/client/src/ui/domFocus.ts`, `padMenu.ts`, `PadHints.tsx`, `padHints.test.ts`; `apps/client/src/scenes/padBuild.ts`, `padBuild.test.ts`, `hudPadFocus.ts`, `hudPadFocus.test.ts`; `tools/checks/padMenusDomLayout.test.ts`, `padBuildDomLayout.test.ts`, `padStub.ts`.
 
 Changed: `packages/shared/src/config/balanceSchema.ts`, `packages/shared/src/config/balance/controls.json`, `packages/shared/src/zombies/carCorner.test.ts`, `tools/checks/progressionWiring.test.ts` (one count: a third `buildBarItems(…, localUnlocks(host))` use); `apps/client/src/main.ts`; `apps/client/src/input/HudButtons.ts`, `padPrompts.ts`; `apps/client/src/scenes/GameScene.ts`, `HudScene.ts`, `hudModel.ts`; `apps/client/src/ui/App.tsx`, `overlay.css`, `shopStore.ts`, `AccountScreen.tsx`, `GfxNotice.tsx`, `InRunMenu.tsx`, `LobbyScreen.tsx`, `ProgressScreen.tsx`, `ReportScreen.tsx`, `ResultsScreen.tsx`, `SettingsScreen.tsx`, `ShopScreen.tsx`, `SurvivorEditor.tsx`, `TvLinkScreen.tsx`.
+
+## Senior Developer Review (AI)
+
+Review of PR #116 at `3dc8e94` (a fresh reviewer session, 2026-12-29): changes requested, 0 high, 4 medium, 7 low. Reachability was clean (30 screens × 3 sizes, nothing unreachable). Every finding below is fixed on `story-17-2` with its test.
+
+| # | Finding | Fix | Test |
+|---|---|---|---|
+| M1 | A = Ready fired right after a placing chain (only 5.18's 300 ms): with a small wallet the hand empties and the next A started the wave. | New `controls.json › pad.build.readyQuietMs` (1200). A is Ready only that long after the hand last held something, the last build press (also an A that did nothing, so mashing A never becomes Ready) or the moment placing became possible. The A prompt over Ready shows only when A would be Ready (`HudModel.padReadyOk`). | `padBuild.test.ts` (readyQuiet); browser: `padBuildDomLayout` "review M1" (B, then twenty A presses two frames apart: no wave). |
+| M2 | The action bar remembered Sell: after a Sell, ▼ on another building opened on Sell and A sold it. | The action bar keeps no place (`HudPadFocus.frame(..., forget, subject)`, `FocusScope.forget(layer)` / `restart()`): it always opens on its first action, also when ▼ goes to the next building with the bar still open (`HudModel.padActionId`). The tiles keep their place. | `hudPadFocus.test.ts` "review M2"; browser: `padBuildDomLayout` "review M2". |
+| M3 | A dialog that opened took a held stick and A at once (walking + the in-run menu: the ring ran to Leave; an A two frames after the vote appeared cast a vote). | `PadMenu.poll`: on every layer change a held direction moves nothing until it is let go; a dialog this controller did not open itself (no A / B in a menu, Start or ▲ in the run in the last 600 ms) takes no A / B for `pad.menu.openGuardMs` (400). | browser: `padMenusDomLayout` "review M3" (vote and in-run menu, the case's own clock; fails without the fix). |
+| M4 | A mouse nudge blurred the text field being typed in. | `DomFocusHost.mark`: a ring that is only hidden leaves the keyboard where it is. | browser: `padMenusDomLayout` "review M4 + L1" (fails without the fix). |
+| L1 | B dropped typed text. | B does nothing while a text field of the layer holds text typed since the layer opened or since A last pressed one of its buttons (leave with the screen's own Back button, or clear the field). | same browser case. |
+| L2 | With the district sheet open the ring walked onto lobby controls under it. | The sheet is a layer (`data-pad-layer`); B closes it through the line that opened it (`[data-pad-back][aria-expanded="true"]` in the screen around a sheet). | browser: `padMenusDomLayout` "review L2" (24 steps, none outside the sheet); the sheet's kit now counts its own 3 controls. |
+| L3 | `captured` could be stale while no controller was known to the menu driver (it then looks only every 30th frame). | `captured` looks again when asked in a frame without a poll. | covered by the build browser cases (menu / shop open: nothing built). Not separately reproduced. |
+| L4 | A stick between 35 % and 50 % kept its old direction when pointed the opposite way. | `padNavDir`: more than 90° away from the kept direction lets it go (none under 50 %, the new direction from 50 %). | `focusNav.test.ts` "review L4". |
+| L5 | A string made per frame in `HudScene.drawPadBuild`. | The font size is kept as a number and set only when it changes. | — (read). |
+| L6 | Two false sentences (story file: "queries the page only when the focus moves"; carCorner comment: "without them"). | Both corrected; the digest claim was re-checked with the two blocks removed from the file and from the schema (4280750095 came back). | `carCorner.test.ts`. |
+| L7 | No change asked. | — | — |
+
+Also asked: four stills of the focus ring (B1, not a designer pick yet) under `docs/art/17-2/`: `ring-1-start-screen.png`, `ring-2-settings-menu.png`, `ring-3-build-tiles.jpg`, `ring-4-action-bar.jpg` (real Chromium, 1280×720 at 2×, stubbed controller).
+
+Side effects of the fixes to know: Ready by A needs 1.2 s without a build press (its prompt tells when); a dialog the game opens ignores A / B for 0.4 s; the golden digest is re-pinned again (1362768179) for the two new numbers. The walk test gives itself a clock half a second per poll, so the guard never hides a press there; the M3 case drives real gaps.
 
 ## Change Log
 
 - 2026-12-29: Story written from the code and built (branch `story-17-2` on `story-17-1`): the focus system, the menus' driver, building by controller, tests. Status → review.
 - 2026-12-29: CI fix (the build check split for CI's frame rate, `shopWaitMs` 3000); master merged (17.1 + review fixes, 17.5a); the layers' memory became a trail; 17.5a's screens added to the walk.
+- 2026-12-29: review fixes (M1–M4, L1–L6): Ready wait and prompt, action bar opens on its first action, dialogs take no held direction and (when not opened by the controller) no A / B for 0.4 s, typing survives a mouse nudge, B keeps typed text, the district sheet is a layer, stale `captured`, stick reversal, per-frame string, two false sentences; four ring stills in `docs/art/17-2/`. Master merged twice (17.1, 17.5a, 17.1 follow-up); build browser check's load moved out of `beforeAll`.

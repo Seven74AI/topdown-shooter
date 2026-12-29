@@ -190,7 +190,9 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     expect([a.phase, a.holding, a.count, a.group]).toEqual(["build", false, before.count, ""]);
     expect(a.prompts).toContain("◀ ▶"); // the tiles
     expect(a.prompts).toContain("▲"); // my shop
-    expect(a.prompts).toContain("A"); // Ready
+    await until(`m.padReadyOk`); // Ready's A comes only after the controller's wait (review M1; its absence is checked in the M1 case)
+    await frames(2);
+    expect((await seen()).prompts).toContain("A"); // Ready
   });
 
   it("◀ ▶ puts the ring on a tile, A takes it, X turns it, A places it", async (ctx) => {
@@ -279,6 +281,56 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     expect([closed.count, closed.holding]).toEqual([one.count, false]);
   });
 
+  it("review M2: after a Sell, ▼ on another building opens its action bar on the first action, never on Sell", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    await putAway();
+    const start = await seen();
+    // a second building two metres further (the survivor is moved there by the test)
+    await run(`${SCOPE} p.x += 2;`);
+    await frames(3);
+    await take();
+    await tap(BTN.a);
+    await until(`w.buildings.list.length === ${start.count + 1}`);
+    await putAway();
+    await settled();
+    await tap(BTN.down);
+    await until(`s.repairPanel.open && m.padGroup === "action" && hud.padFocus.ringOn`);
+    const first = await seen();
+    expect(first.ring).not.toBe("sell");
+    for (let i = 0; i < 5 && (await seen()).ring !== "sell"; i++) await tap(BTN.right);
+    expect((await seen()).ring).toBe("sell");
+    await tap(BTN.a); // sold
+    await until(`w.buildings.list.length === ${start.count} && !s.repairPanel.open`);
+    await settled();
+    await tap(BTN.down); // the building that is left
+    await until(`s.repairPanel.open && m.padGroup === "action" && hud.padFocus.ringOn`);
+    const next = await seen();
+    expect(next.ring).toBe(first.ring); // the bar's first action
+    expect(next.count).toBe(start.count); // and nothing else was sold
+    await tap(BTN.b);
+    await until(`!s.repairPanel.open`);
+  });
+
+  it("review M1: A pressed again and again after the hand emptied starts no wave; the A prompt over Ready is hidden meanwhile", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    await take();
+    const before = await seen();
+    // one round trip: B puts the building away, then twenty A presses two frames apart (the real numbers: every gap is
+    // far under `pad.build.readyQuietMs`, also at CI's frame rate)
+    const got = (await page.evaluate(`(async () => {
+      ${FRAMES} ${SCOPE}
+      const press = async (b) => { window.__btn(0, b, true); await frames(1); window.__btn(0, b, false); await frames(1); };
+      await press(${BTN.b});
+      let ok = false;
+      for (let i = 0; i < 20; i++) { await press(${BTN.a}); ok = ok || m.padReadyOk; }
+      return { phase: w.run.phase, holding: s.placement.active, count: w.buildings.list.length, readyOk: ok };
+    })()`)) as Record<string, unknown>;
+    expect(got).toEqual({ phase: "build", holding: false, count: before.count, readyOk: false });
+    expect((await seen()).prompts).not.toMatch(/(^|,)A(,|$)/);
+  });
+
   it("▲ with a building in hand puts it away and opens my shop, the ring on the first card", async (ctx) => {
     if (!page) return ctx.skip();
     await holdBuild();
@@ -359,6 +411,8 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
   it("A with empty hands is Ready: the wave starts; in the wave the build buttons do nothing and a wave's presses confirm nothing in a menu opened later", async (ctx) => {
     if (!page) return ctx.skip();
     await settled();
+    await until(`m.padReadyOk`); // the controller's wait after the last build press is over (review M1)
+    expect((await seen()).prompts).toMatch(/(^|,)A(,|$)/); // the A prompt over Ready is back
     await tap(BTN.a); // Ready
     await until(`w.run.phase !== "build"`);
     const wave = await seen();

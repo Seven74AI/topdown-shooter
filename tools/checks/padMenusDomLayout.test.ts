@@ -74,7 +74,10 @@ const HELPERS = `
   const pm = (await import("/src/ui/padMenu.ts")).padMenu();
   const B = { a: 0, b: 1, up: 12, down: 13, left: 14, right: 15 };
   const DIR = [B.up, B.right, B.down, B.left];
-  const poll = () => pm.poll(navigator.getGamepads(), performance.now());
+  // every poll of the walk is half a second after the last one: a dialog the controller did not open takes no A / B
+  // for 400 ms (review M3), and the walk presses one button per poll. The M3 cases drive the clock themselves.
+  window.__padClock = window.__padClock || { t: performance.now() + 5000 };
+  const poll = () => pm.poll(navigator.getGamepads(), (window.__padClock.t += 500));
   const press = (b) => { window.__btn(0, b, true); poll(); window.__btn(0, b, false); poll(); };
   const ring = () => document.querySelector("[data-pad-ring]");
   const name = (e) => !e ? "none" : (e.getAttribute("data-testid") || e.getAttribute("aria-label") || (e.textContent || "").trim().slice(0, 30) || e.tagName);
@@ -229,7 +232,7 @@ const account = (view: string, extra = ""): string => `${extra} ui.uiStore.set({
 const KITS: readonly Kit[] = [
   { id: "start screen", setup: ``, layer: "", min: 4, back: `u.kind === "start"` },
   { id: "lobby (host)", setup: `room("lobby"); ui.uiStore.set({ kind: "lobby", code: "ABCD" });`, layer: "", min: 4, back: `u.kind === "lobby"` },
-  { id: "lobby: district, difficulty and city sheet", setup: `room("lobby"); ui.uiStore.set({ kind: "lobby", code: "ABCD" }); await wait(120); document.querySelector("button.lobby__district").click();`, layer: "", min: 5, back: `!document.querySelector("[data-testid=district-sheet]") && u.kind === "lobby"` },
+  { id: "lobby: district, difficulty and city sheet", setup: `room("lobby"); ui.uiStore.set({ kind: "lobby", code: "ABCD" }); await wait(120); document.querySelector("button.lobby__district").click();`, layer: "", min: 3, back: `!document.querySelector("[data-testid=district-sheet]") && u.kind === "lobby"` },
   { id: "lobby: remove a player?", setup: `room("lobby"); ui.uiStore.set({ kind: "lobby", code: "ABCD" }); await wait(120); document.querySelector("[data-testid=lobby-remove]").click();`, layer: "", min: 2, back: `u.kind === "lobby" && document.querySelectorAll("[role=alertdialog]").length === 0` },
   { id: "progress (unlocks)", setup: `ui.uiStore.set({ kind: "progress", back: { kind: "start" } });`, layer: "progress-hub", min: 3, back: `u.kind === "start"` },
   { id: "progress: training", setup: `ui.uiStore.set({ kind: "progress", back: { kind: "start" } }); await wait(120); document.querySelector('[data-tab="training"]').click();`, layer: "progress-hub", min: 3, back: `u.kind === "start"` },
@@ -415,6 +418,118 @@ describe.skipIf(!pw)("Story 17.2: every screen by controller only (Chromium, stu
       return { typed, focused, active, ringOn, left: ring() !== f && document.activeElement !== f, still: pm.isActive };
     `)) as Record<string, unknown>;
     expect(got).toEqual({ typed: "Pad", focused: true, active: true, ringOn: true, left: true, still: true });
+  });
+
+  it("review M4 + L1: a mouse nudge leaves the typing in its field; B never throws typed text away", async (ctx) => {
+    if (!page) return ctx.skip();
+    await inPage(`
+      await reset();
+      takeOver();
+      ui.uiStore.set({ kind: "account", back: { kind: "start" } });
+      await wait(150); poll();
+      const field = dom.topDialog(document.getElementById("ui")).querySelector("input[type=text], input[type=email], input:not([type])");
+      pm.scope.focus(field); poll();
+      window.__field = field;
+      window.__was = field.value;
+    `);
+    await page.keyboard.type("ab");
+    await page.mouse.move(300, 300);
+    await page.mouse.move(340, 330); // > 4 px: the menus are the mouse's again, the ring hides
+    await page.keyboard.type("c");
+    const got = (await inPage(`
+      await wait(40);
+      const f = window.__field;
+      const out = { typed: f.value === window.__was + "abc", focused: document.activeElement === f, mouse: !pm.isActive && ring() === null };
+      press(B.b); // takes over again (does nothing else)
+      press(B.b); await wait(60);
+      out.bKeeps = ui.uiStore.get().kind === "account" && f.value === window.__was + "abc";
+      f.value = window.__was; f.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(40); poll();
+      press(B.b); await wait(60);
+      out.bGoesBack = ui.uiStore.get().kind;
+      return out;
+    `)) as Record<string, unknown>;
+    expect(got).toEqual({ typed: true, focused: true, mouse: true, bKeeps: true, bGoesBack: "start" });
+  });
+
+  it("review L2: with the district sheet open the ring stays on the sheet; B closes it and the room is kept", async (ctx) => {
+    if (!page) return ctx.skip();
+    const got = (await inPage(`
+      await reset();
+      room("lobby"); ui.uiStore.set({ kind: "lobby", code: "ABCD" });
+      await wait(120);
+      takeOver();
+      document.querySelector("button.lobby__district").click();
+      await wait(120); poll();
+      const sheet = document.querySelector("[data-testid=district-sheet]");
+      let outside = 0, steps = 0;
+      for (const d of DIR) for (let i = 0; i < 6; i++) { press(d); steps++; if (!ring() || !sheet.contains(ring())) outside++; }
+      press(B.b); await wait(80); poll();
+      return { outside, steps, closed: !document.querySelector("[data-testid=district-sheet]"), kind: ui.uiStore.get().kind, back: name(ring()) };
+    `)) as Record<string, unknown>;
+    expect(got.outside).toBe(0);
+    expect(got.steps).toBe(24);
+    expect(got.closed).toBe(true);
+    expect(got.kind).toBe("lobby");
+    expect(String(got.back)).toMatch(/district/i); // the ring is back on the line that opened the sheet
+  });
+
+  it("review M3: a vote that appears while the stick is held takes neither the held direction nor an A meant for the game", async (ctx) => {
+    if (!page) return ctx.skip();
+    const got = (await inPage(`
+      await reset();
+      room("build"); ui.uiStore.set({ kind: "playing", menu: "closed", online: true });
+      await wait(60);
+      takeOver();
+      const stop = pm.start(); stop(); // this case drives every poll itself (its own clock)
+      const taps = [];
+      vm.voteStore.handle((c) => taps.push(c));
+      const t0 = (window.__padClock.t += 20000);
+      const at = (ms) => pm.poll(navigator.getGamepads(), t0 + ms);
+      const out = {};
+      try {
+        at(0);
+        window.__axes(0, 1, 0, 0, 0); at(16); // walking right
+        vote(0);
+        await wait(150);
+        at(32); // the vote is seen here
+        out.opensOn = name(ring());
+        window.__btn(0, B.a, true); at(48); window.__btn(0, B.a, false); at(64); // A two frames later: meant for the game
+        out.tapsEarly = taps.length;
+        for (let ms = 80; ms <= 1500; ms += 16) at(ms); // the stick is still held: no step, no repeat
+        out.heldMoves = name(ring()) !== out.opensOn;
+        window.__axes(0, 0, 0, 0, 0); at(1516);
+        window.__btn(0, B.a, true); at(1532); window.__btn(0, B.a, false); at(1548); // the guard is over
+        out.tapsLater = taps.length;
+        window.__axes(0, 1, 0, 0, 0); at(1564); // let go and pushed again: it moves
+        out.movesAfterRelease = name(ring()) !== out.opensOn;
+        window.__axes(0, 0, 0, 0, 0); at(1580);
+        // the in-run menu the controller did not open (walking down): the ring stays on its first button
+        vm.voteStore.set(vm.CLOSED_VOTE);
+        await wait(80); at(3000);
+        window.__axes(0, 0, 1, 0, 0); at(3016);
+        ui.uiStore.set({ kind: "playing", menu: "open", online: true });
+        await wait(150);
+        at(3032);
+        out.menuOpensOn = name(ring());
+        for (let ms = 3048; ms <= 4500; ms += 16) at(ms);
+        out.menuRan = name(ring()) !== out.menuOpensOn;
+        // a dialog the controller opens itself has no A guard: A on Settings, then A at once on its first control
+        window.__axes(0, 0, 0, 0, 0); at(4516);
+        window.__padClock.t = t0 + 6000;
+      } finally {
+        window.__axes(0, 0, 0, 0, 0);
+        vm.voteStore.handle(null);
+        pm.start();
+      }
+      return out;
+    `)) as Record<string, unknown>;
+    expect(got.tapsEarly).toBe(0);
+    expect(got.heldMoves).toBe(false);
+    expect(got.tapsLater).toBe(1);
+    expect(got.movesAfterRelease).toBe(true);
+    expect(got.menuRan).toBe(false);
+    expect(String(got.menuOpensOn)).toMatch(/resume/i);
   });
 
   it("the focus comes back where it was when a confirm step closes (Settings → Delete my progress? → Cancel)", async (ctx) => {

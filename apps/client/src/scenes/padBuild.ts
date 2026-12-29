@@ -61,6 +61,8 @@ export interface PadBuildHud {
   padGroup: "" | "panel" | "action";
   padNav: number;
   padPress: boolean;
+  /** A would be Ready now (the A prompt over Ready shows only then). */
+  padReadyOk: boolean;
 }
 
 /** What the scene knows this frame. */
@@ -77,6 +79,8 @@ export interface PadBuildCtx {
   bar: boolean;
   /** 5.18's quiet window after the hand emptied (a press meant for Place does nothing else). */
   quiet: boolean;
+  /** `pad.build.readyQuietMs` has not passed since the hand emptied or the last build press: A is not Ready yet. */
+  readyQuiet: boolean;
 }
 
 /** The ring is on the Build panel's tiles (kept between frames by the scene). */
@@ -106,6 +110,7 @@ export function routePadBuild(btn: Readonly<PadBuildButtons>, m: PadBuildHud, ct
   out.panel = "";
   m.padNav = NAV_NONE;
   m.padPress = false;
+  m.padReadyOk = false;
   if (!ctx.isPad || !ctx.can) {
     // the mouse or touch took over, a wave, a menu: no ring on the HUD, nothing pressed (the panel itself stays as it is)
     st.tiles = false;
@@ -159,6 +164,7 @@ export function routePadBuild(btn: Readonly<PadBuildButtons>, m: PadBuildHud, ct
     return out;
   }
   m.padGroup = "";
+  m.padReadyOk = !ctx.quiet && !ctx.readyQuiet;
   if (btn.left || btn.right) {
     st.tiles = true;
     m.padGroup = "panel";
@@ -166,7 +172,7 @@ export function routePadBuild(btn: Readonly<PadBuildButtons>, m: PadBuildHud, ct
   } else if (btn.x) out.pickUp = true;
   else if (btn.down) out.select = true;
   else if (btn.up) m.shopPressed = true;
-  else if (btn.a && !ctx.quiet) m.readyPressed = true;
+  else if (btn.a && !ctx.quiet && !ctx.readyQuiet) m.readyPressed = true;
   return out;
 }
 
