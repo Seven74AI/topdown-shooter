@@ -63,10 +63,12 @@ describe("InputRouter with a controller", () => {
     expect([i.aimX, i.aimY, i.fire]).toEqual([0, 0, false]); // stick at rest: no aim (the sim faces the walk)
   });
 
-  it("a stick leaving its dead zone also takes over; under it, it does not", () => {
+  it("a stick pushed to the fire threshold also takes over; under it, it does not (review M2)", () => {
     const { router, pad, frame } = setup();
     frame();
     pad.left(0.1, 0);
+    frame();
+    pad.left(0.3, 0);
     frame();
     expect(router.source).toBe("touch");
     pad.left(0.5, 0);
@@ -183,7 +185,7 @@ describe("InputRouter with a controller", () => {
     expect(Math.hypot(i.aimX, i.aimY)).toBeCloseTo(lobAimLength(lob as never, 9), 6);
   });
 
-  it("B5: LT / L2 held: the right stick picks a ping way once per push and does not fire, nor after until it is back under 35 %", () => {
+  it("B5: LT / L2 holding the chips open: the right stick picks a ping way once per push and does not fire, nor after until it is back under 35 %", () => {
     const { router, pad, frame } = setup();
     pad.right(1, 0);
     frame();
@@ -191,15 +193,16 @@ describe("InputRouter with a controller", () => {
     pad.press(PAD.lt).right(0, 0);
     let i = frame();
     expect([router.padPing.pressed, router.padPing.held, router.padPing.dir, i.fire]).toEqual([true, true, -1, false]);
-    expect([i.aimX, i.aimY]).toEqual([1, 0]); // the last aim is kept: the survivor does not turn
+    router.pingChipsOpen = true; // the scene: the press opened the chips
     pad.right(0, -1);
     i = frame();
-    expect([router.padPing.pressed, router.padPing.dir, i.fire, i.aimX]).toEqual([false, 0, false, 1]);
-    frame();
-    expect(router.padPing.dir).toBe(-1); // held the same way: not again
+    expect([router.padPing.pressed, router.padPing.dir, i.fire, i.aimX, i.aimY]).toEqual([false, 0, false, 0, 0]); // the last aim is kept: the survivor does not turn
+    router.pingChipsOpen = false; // the pick closed them; LT and the stick are still held
+    i = frame();
+    expect([router.padPing.dir, i.fire]).toEqual([-1, false]); // held the same way: not again, and no shot
     pad.right(1, 0);
-    frame();
-    expect(router.padPing.dir).toBe(1);
+    i = frame();
+    expect([router.padPing.dir, i.fire]).toEqual([1, false]);
     pad.release(PAD.lt);
     i = frame(); // let go with the stick still pushed: no shot
     expect([router.padPing.held, router.padPing.released, i.fire]).toEqual([false, true, false]);
@@ -209,6 +212,131 @@ describe("InputRouter with a controller", () => {
     expect(router.padPing.released).toBe(false);
     pad.right(1, 0);
     expect(frame().fire).toBe(true);
+  });
+
+  it("review H1: LT pressed with the stick already tilted sends nothing, however long; centre, then push sends once", () => {
+    const { router, pad, frame } = setup();
+    pad.right(1, 0);
+    frame();
+    frame();
+    pad.press(PAD.lt); // the stick is still pushed right, as in any fight (FR A)
+    const dirs: number[] = [];
+    for (let f = 0; f < 120; f++) {
+      frame();
+      if (f === 0) router.pingChipsOpen = true;
+      dirs.push(router.padPing.dir);
+    }
+    expect(dirs.every((d) => d === -1)).toBe(true);
+    pad.right(0.9, 0.1); // still tilted, another angle in the same way: nothing
+    frame();
+    pad.right(0, 1); // another way without passing the centre: nothing either
+    frame();
+    expect(router.padPing.dir).toBe(-1);
+    pad.right(0.2, 0); // back under the fire threshold: armed
+    frame();
+    expect(router.padPing.dir).toBe(-1);
+    pad.right(0, 1);
+    frame();
+    expect(router.padPing.dir).toBe(2);
+    let more = 0;
+    for (let f = 0; f < 30; f++) {
+      frame();
+      if (router.padPing.dir >= 0) more++;
+    }
+    expect(more).toBe(0);
+    // the next hold starts unarmed again
+    pad.release(PAD.lt);
+    frame();
+    pad.press(PAD.lt);
+    frame();
+    expect(router.padPing.dir).toBe(-1);
+  });
+
+  it("review M1: LT held where no chips open (solo, downed, the cooldown, the menu) changes nothing: the stick still aims and fires", () => {
+    const { pad, frame } = setup();
+    pad.right(1, 0);
+    frame();
+    pad.press(PAD.lt);
+    for (let f = 0; f < 10; f++) {
+      const i = frame(); // pingChipsOpen stays false: nothing opened
+      expect([i.fire, i.aimX]).toEqual([true, 1]);
+    }
+    pad.right(0, 1);
+    const i = frame();
+    expect([i.fire, i.aimY]).toEqual([true, 1]);
+    pad.release(PAD.lt);
+    expect(frame().fire).toBe(true);
+  });
+
+  it("review M2: a stick resting at the dead-zone edge does not take the input back from the mouse; a real push does, once", () => {
+    const { router, pad, frame } = setup();
+    let takeOvers = 0;
+    router.onSourceChange = (s) => {
+      if (s === "pad") takeOvers++;
+    };
+    frame();
+    for (let f = 0; f < 600; f++) {
+      pad.left(0.15 + (f % 2 === 0 ? 0.004 : -0.004), 0);
+      router.pointerDown(1, 10, 10, false, 0, false, W); // the player is on the mouse
+      frame();
+    }
+    expect([takeOvers, router.source]).toEqual([0, "mouse"]);
+    for (let f = 0; f < 600; f++) {
+      pad.left(0.35 + (f % 2 === 0 ? 0.004 : -0.004), 0);
+      frame();
+      router.pointerDown(1, 10, 10, false, 0, false, W);
+    }
+    expect(takeOvers).toBe(1); // one take-over at the first crossing, then the mouse keeps the input
+  });
+
+  it("review L2: presses made on a controller before I followed it do nothing once I do; dropPadPresses drops untaken ones", () => {
+    const { router } = setup();
+    const out = { ...NEUTRAL_INPUT } as MutablePlayerInput;
+    const a = new FakeGamepad(0);
+    const b = new FakeGamepad(1);
+    const frame = () => {
+      router.pollPads([a, b]);
+      return router.build(out, false, 0, 0, 5, 0);
+    };
+    frame();
+    a.press(PAD.a);
+    frame(); // I follow controller 0
+    b.press(PAD.lt).press(PAD.start);
+    frame(); // controller 1 pressed LT and Start: I follow it now, those presses are this poll's: kept
+    expect([router.padIndex, router.padPing.pressed, router.takeMenu()]).toEqual([1, true, true]);
+    a.release(PAD.a);
+    frame();
+    b.release(PAD.lt).release(PAD.start);
+    frame();
+    // an untaken press on controller 0 (X is taken by nobody in a fight) …
+    a.press(PAD.x);
+    frame();
+    expect(router.padIndex).toBe(0);
+    a.release(PAD.x);
+    frame();
+    b.press(PAD.y);
+    frame();
+    a.press(PAD.b); // … is gone when I come back to controller 0 later: only this poll's B is left
+    frame();
+    expect([router.pads.take(0, PAD.x), router.pads.take(0, PAD.b)]).toEqual([false, true]);
+    a.press(PAD.y);
+    frame();
+    router.dropPadPresses();
+    expect([router.pads.take(0, PAD.y), router.pads.take(1, PAD.y)]).toEqual([false, false]);
+  });
+
+  it("review L6: with the page not focused the controller reads as untouched and takes nothing over; it stays connected (no padLost)", () => {
+    const { router, pad, build } = setup();
+    router.pollPads([pad]);
+    pad.press(PAD.a).left(1, 0).right(1, 0);
+    router.pollPads([pad]);
+    expect(build().fire).toBe(true);
+    router.pollPads([pad], false);
+    const i = build();
+    expect([i.moveX, i.fire, router.padLost, router.source]).toEqual([0, false, false, "pad"]);
+    router.pointerDown(1, 10, 10, false, 0, false, W);
+    router.pollPads([pad], false);
+    expect(router.source).toBe("mouse"); // an unfocused controller never takes over
   });
 
   it("AC 3: a disconnect stops every input and reports padLost; back, it plays again with no press carried over", () => {

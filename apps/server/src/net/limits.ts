@@ -188,3 +188,24 @@ export const REPORT_DAY_WINDOW_MS = 24 * 60 * 60_000;
 
 /** Story 10.13: the feedback page's reads and writes per IP per minute (before the body is parsed or the database is touched). */
 export const MAX_FEEDBACK_CALLS_PER_IP_PER_MIN = 120;
+
+/**
+ * Story 17.5a: "Sign in on the TV with your phone" (`auth/tvLinkRoutes.ts`), per address per minute, checked before
+ * any work. A TV with 4 seats makes 4 tickets every 2 minutes and polls each every 1.5 s (160 a minute).
+ */
+export const MAX_TV_TICKETS_PER_IP_PER_MIN = 20;
+export const MAX_TV_POLLS_PER_IP_PER_MIN = 300;
+export const MAX_TV_SESSIONS_PER_IP_PER_MIN = 60;
+/** The phone's TV calls (find, approve, refuse, accept, list, remove) per address per minute. */
+export const MAX_TV_PHONE_CALLS_PER_IP_PER_MIN = 30;
+/** Approve / accept / remove per account per minute. */
+export const MAX_TV_ACTIONS_PER_ACCOUNT_PER_MIN = 10;
+/**
+ * Story 17.5a (B5): WRONG 6-digit codes per account and per address in 10 minutes. With 100 tickets alive, 10 guesses
+ * find one with probability 0.1 %. A guessed SIGN-IN code only lets the guesser sign THEIR OWN account in on that TV seat.
+ * A guessed CLAIM code does gain something (review L1): a stranger's guest seat's rewards go to the guesser, and the
+ * friend at that TV gets "already taken". Same odds, same limit; the QR link (128 random bits) is not guessable.
+ */
+export const MAX_TV_WRONG_CODES_PER_ACCOUNT = 5;
+export const MAX_TV_WRONG_CODES_PER_IP = 10;
+export const TV_WRONG_CODE_WINDOW_MS = 600_000;

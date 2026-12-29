@@ -5,10 +5,11 @@
  */
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Database } from "./client";
-import { accounts, deviceTokens, paidBags, progress, runRewards, savedRunPlayers, savedRuns } from "./schema";
+import { accounts, deviceTokens, paidBags, progress, runRewards, savedRunPlayers, savedRuns, tvTokens } from "./schema";
 import { DB_TIMEOUT_MS, withDbTimeout } from "./timeout";
 import { boundedTransaction } from "./boundedTx";
 import { scrubSeats } from "./scrubSeats";
+import { TV_REMEMBER_IDLE_MS } from "@topdown/shared";
 
 /**
  * LOCK ORDER (Story 10.1 re-review rounds 1–2): every transaction that locks more than one of these takes them in this
@@ -66,13 +67,23 @@ export type DeleteAccountResult =
   | { outcome: "new_device" };
 
 export interface AccountsRepo {
+  /**
+   * The account a DEVICE plays as (`device_tokens` only). Story 17.5a (B3): a TV seat's play-only token is never found
+   * here, so every endpoint that names its account this way refuses it.
+   */
   findByTokenHash(tokenHash: string): Promise<Account | null>;
+  /**
+   * Story 17.5a (AC 5): the account a ROOM SEAT may play as: a device's account, else a live play-only token's (a TV
+   * seat). Only the room's ticket re-check calls it. Never an admin for a play-only token.
+   */
+  findSeatByTokenHash(tokenHash: string): Promise<Account | null>;
   /**
    * Creates a guest account, its device row and its empty progress row in one transaction. If another request created
    * the same token's account first (two tabs at once), returns that one instead.
    */
   createGuest(tokenHash: string, displayName: string): Promise<Account>;
-  setDisplayName(accountId: string, displayName: string): Promise<void>;
+  /** Story 17.5a (B11): with `deviceTokenHash`, only when that token is a DEVICE of the account (a TV seat never renames it). */
+  setDisplayName(accountId: string, displayName: string, deviceTokenHash?: string): Promise<void>;
   /**
    * Review N2: marks a device row as used (at most once a day: one write per device per day), so rows no phone holds
    * any more (a double-submitted login's spare row, a lost phone) can be told apart and cleaned (docs/deploy.md).
@@ -85,7 +96,7 @@ export interface AccountsRepo {
    * only while the row has no username and was never merged. `taken` = the lower-cased name exists (unique index).
    */
   setCredentials(accountId: string, c: { username: string; passwordHash: string; recoveryCodeHash: string }): Promise<SetCredentialsResult>;
-  /** Story 10.1 (AC 9): every device-token hash of an account (the route checks each against the live rooms). */
+  /** Story 10.1 (AC 9): every device-token hash of an account (the route checks each against the live rooms). Story 17.5a (B14): and its TV seats' hashes. */
   deviceHashes(accountId: string): Promise<string[]>;
   /**
    * Story 10.1 (AC 8, B12; retro E7-A8): deletes the account the device `tokenHash` plays as, in ONE bounded
@@ -130,7 +141,8 @@ export function accountsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS): Acc
         async () => {
           const db = await database.db();
           const rows = await db.select({ h: deviceTokens.tokenHash }).from(deviceTokens).where(eq(deviceTokens.accountId, accountId));
-          return rows.map((r) => r.h);
+          const tvs = await db.select({ h: tvTokens.tokenHash }).from(tvTokens).where(eq(tvTokens.accountId, accountId));
+          return [...rows, ...tvs].map((r) => r.h);
         },
         timeoutMs,
       ),
@@ -151,6 +163,9 @@ export function accountsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS): Acc
         // Review M2: a device row added after the route's room check (a login that held the account lock first).
         const devices = await tx.select({ h: deviceTokens.tokenHash }).from(deviceTokens).where(eq(deviceTokens.accountId, id));
         if (devices.some((d) => !checkedHashes.has(d.h))) return { outcome: "new_device" };
+        // Story 17.5a (B14): …or a TV seat approved meanwhile (its hash was not marked and room-checked either).
+        const tvs = await tx.select({ h: tvTokens.tokenHash }).from(tvTokens).where(eq(tvTokens.accountId, id));
+        if (tvs.some((d) => !checkedHashes.has(d.h))) return { outcome: "new_device" };
         const guests = (await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.mergedInto, id))).map((r) => r.id);
         const mine = [id, ...guests];
         const mineSet = new Set(mine);
@@ -179,6 +194,26 @@ export function accountsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS): Acc
         return { outcome: "deleted", kind: a.username === null ? "guest" : "account", guests: guests.length, savedRunsDeleted: solo.length, seatsRemoved };
       }),
     findByTokenHash: (tokenHash) => withDbTimeout("accounts.findByTokenHash", () => byToken(tokenHash), timeoutMs),
+    findSeatByTokenHash: (tokenHash) =>
+      withDbTimeout(
+        "accounts.findSeatByTokenHash",
+        async () => {
+          const device = await byToken(tokenHash);
+          if (device !== null) return device;
+          const db = await database.db();
+          const rows = await db
+            .select({ id: accounts.id, displayName: accounts.displayName, username: accounts.username, expiresAt: tvTokens.expiresAt, lastUsedAt: tvTokens.lastUsedAt })
+            .from(tvTokens)
+            .innerJoin(accounts, eq(accounts.id, tvTokens.accountId))
+            .where(eq(tvTokens.tokenHash, tokenHash))
+            .limit(1);
+          const r = rows[0];
+          const now = Date.now();
+          if (!r || (r.expiresAt !== null ? r.expiresAt.getTime() <= now : r.lastUsedAt.getTime() < now - TV_REMEMBER_IDLE_MS)) return null;
+          return { id: r.id, displayName: r.displayName, username: r.username }; // no `isAdmin`: a TV seat is never an admin
+        },
+        timeoutMs,
+      ),
     createGuest: (tokenHash, displayName) =>
       withDbTimeout(
         "accounts.createGuest",
@@ -186,6 +221,8 @@ export function accountsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS): Acc
           const db = await database.db();
           try {
             return await db.transaction(async (tx) => {
+              // Story 17.5a (B3): a TV seat's play-only token never becomes a device (the caller plays unsaved).
+              if ((await tx.select({ id: tvTokens.id }).from(tvTokens).where(eq(tvTokens.tokenHash, tokenHash)).limit(1)).length > 0) throw new Error("play-only token");
               const existing = await tx.select({ accountId: deviceTokens.accountId }).from(deviceTokens).where(eq(deviceTokens.tokenHash, tokenHash)).limit(1);
               if (existing[0] !== undefined) {
                 const row = await tx.select(columns).from(accounts).where(eq(accounts.id, existing[0].accountId)).limit(1);
@@ -207,12 +244,13 @@ export function accountsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS): Acc
         },
         timeoutMs,
       ),
-    setDisplayName: (accountId, displayName) =>
+    setDisplayName: (accountId, displayName, deviceTokenHash) =>
       withDbTimeout(
         "accounts.setDisplayName",
         async () => {
           const db = await database.db();
-          await db.update(accounts).set({ displayName }).where(eq(accounts.id, accountId));
+          const isDevice = deviceTokenHash === undefined ? undefined : sql`exists (select 1 from ${deviceTokens} where ${deviceTokens.tokenHash} = ${deviceTokenHash} and ${deviceTokens.accountId} = ${accounts.id})`;
+          await db.update(accounts).set({ displayName }).where(and(eq(accounts.id, accountId), isDevice));
         },
         timeoutMs,
       ),

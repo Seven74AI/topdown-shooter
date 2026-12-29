@@ -167,7 +167,7 @@ import { routeBuildKeys, type BuildKeysOut } from "./buildKeys";
 import { PLACED_HAPTIC_MS, PlacedSoundPicker, REFUSED_HAPTIC, freshPlace, pickPopScale, placeSoundKind, placeVolume, type PlaceSoundKind } from "../render/placeFeel";
 import { rumble, setRumblePad, vibrate } from "../audio/haptics";
 import { browserGamepads } from "../input/gamepads";
-import { padLink, PAD_LOST_TEXT, type PadLink } from "../input/padLink";
+import { padLink, padNotice, PAD_LOST_TEXT, type PadLink } from "../input/padLink";
 import { cycleTile, nearBuilding, newPadBuildButtons, newPadBuildOut, routePadBuild, takePadBuild, type PadBuildCtx, type PadBuildState } from "./padBuild";
 import { padMenu, padMenuCaptured } from "../ui/padMenu";
 import { decayLossText, placementHintText, type HintContext } from "./blockText";
@@ -1167,6 +1167,7 @@ export class GameScene extends Phaser.Scene {
     // Story 17.1 (AC 4): rumble goes to the controller that is my input (Phaser reuses this scene object: the link state restarts)
     setRumblePad(() => (router.isPad ? (router.pad?.raw ?? null) : null), balance.controls.pad.rumbleStrong, balance.controls.pad.rumbleWeak);
     this.padLink.lost = this.padLink.openedMenu = false;
+    padNotice.set(false);
     this.padRumbleUntilMs = 0;
     const detachDesktop = attachDesktopInput(router, window, document, document.getElementById("game"));
     this.splitCams = this.watchingTv ? new SplitCameras(this, balance.controls.tv, world.map.widthM, world.map.heightM) : null; // Story 16.4
@@ -1422,6 +1423,7 @@ export class GameScene extends Phaser.Scene {
       this.toasts.pushUnique(PAD_LOST_TEXT);
       this.onMenu("toggle");
     } else if (act === "close") this.onMenu("resume");
+    padNotice.set(this.padLink.openedMenu && this.padLink.lost); // review L1: the menu says why it opened
   }
 
   /**
@@ -2781,7 +2783,9 @@ export class GameScene extends Phaser.Scene {
     if (aq !== "") this.toasts.push(aq);
 
     // Story 17.1: the controllers, read once per frame before the input is built (the TV's seats are Story 17.3)
-    if (!this.watchingTv) router.pollPads(browserGamepads());
+    // Review L6: a page without the focus reads them as untouched (browsers differ on whether they still report input).
+    if (!this.watchingTv) router.pollPads(browserGamepads(), document.hasFocus());
+    router.pingChipsOpen = this.hudModel.ping.open; // review M1: LT takes the right stick only while the chips show
     this.hudModel.padFamily = router.padFamily;
     // Mouse aim: survivor (last drawn position) → cursor, through the camera that drew that frame.
     const localId = host.localPlayerId;

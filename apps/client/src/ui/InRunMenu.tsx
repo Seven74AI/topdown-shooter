@@ -7,6 +7,7 @@ import { pendingPlacements } from "./pendingPlacements";
 import { SettingsPanel } from "./SettingsPanel";
 import { SETTINGS_TEXT } from "./settingsRows";
 import { REPORT_TEXT, ReportCard } from "./ReportScreen";
+import { PAD_LOST_TEXT, padNotice } from "../input/padLink";
 
 /** Story 10.6: a stable callback (the card's Esc listener depends on it). */
 const closeReport = () => uiStore.request("menu", "back");
@@ -22,6 +23,8 @@ const closeReport = () => uiStore.request("menu", "back");
 export function InRunMenu() {
   const [screen, setScreen] = useState<UiScreen>(uiStore.get());
   const [lobby, setLobby] = useState<LobbySnapshot>(lobbyStore.get());
+  const [padLost, setPadLost] = useState(padNotice.get());
+  useEffect(() => padNotice.subscribe(setPadLost), []);
   useEffect(() => uiStore.subscribe(setScreen), []);
   useEffect(() => lobbyStore.subscribe(setLobby), []);
   const [saving, setSaving] = useState<SaveQuitState>(saveQuitStore.get());
@@ -183,6 +186,12 @@ export function InRunMenu() {
         {MENU_TEXT.title}
       </h2>
       <p class="in-run-menu__note">{online ? `${MENU_TEXT.online} · ${difficultyName(lobby.difficulty)}` : MENU_TEXT.solo}</p>
+      {/* Story 17.1 (review L1): the disconnect opened this menu: say so here, not only as a toast */}
+      {padLost && (
+        <p class="in-run-menu__note" role="alert" data-testid="pad-lost-note">
+          {PAD_LOST_TEXT}
+        </p>
+      )}
       {/* Story 14.2: the note ends with the level this run is played on */}
       <div class="in-run-menu__items">
         {visibleMenuItems({ online, isHost, phase: lobby.phase }).map((item, i) => {

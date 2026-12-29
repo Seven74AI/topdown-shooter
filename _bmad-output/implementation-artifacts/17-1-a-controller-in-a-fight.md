@@ -4,7 +4,7 @@ baseline_commit: 77d39f39a93da17e43041e61d859ed7c4ce7d32e
 
 # Story 17.1: A controller in a fight
 
-Status: review
+Status: done
 
 ## Story
 
@@ -58,7 +58,7 @@ so that I can play from the sofa.
 - `apps/client/src/input/InputRouter.ts`: owns `TouchSticks` + `KeyboardMouse`; `source: "touch" | "mouse"`; `build(out, hudSwap, …)` fills the one reused `PlayerInput` per frame; the touch branch sets `isMouse = !settings.aimAssist` (the "no assist" bit). `apply()` runs `selectSource` and resets the other device. **Keep:** every existing call and the 208-line `selectSource.test.ts` behaviour for touch ↔ mouse.
 - `selectSource.ts`: pure; the last meaningful event wins. Add `"pad"` as an event and a source; from `"pad"` the existing events behave as from `"touch"` (the mouse must move > 4 px from where it was when the pad took over: the router's anchor).
 - `KeyboardMouse.ts`: latches taken once (`takeSwap`, `takeMenu`, `takePing` …). The pad's latches follow the same "true once per press" contract; `LocalSimHost` / `NetSimHost` latch `swap` / `consumable` per input seq already.
-- `TouchSticks.ts` / `stick.ts`: `stickVector(originX, originY, x, y, radius, deadZone, out, fullSpeed)` is the move maths (dead zone, linear to the rim): reuse it for the pad's left stick with origin 0, radius 1.
+- `TouchSticks.ts` / `stick.ts`: `stickVector(originX, originY, x, y, radius, deadZone, out, fullSpeed)` is the move maths (dead zone, linear to the rim). As built (review L8): the reader re-implements the same rule in `gamepads.ts › sticks` (no origin or radius, raw tilt kept for the take-over rule) instead of calling it.
 - `lobAim.ts › touchLobDistance(lob, deflection, deadZone)`: reuse with the pad's deflection and `fireThreshold`.
 - `GameScene.ts` ~2660–2730 (`update`): `router.build(...)` → `takeMenu` (Esc: closes the ping wheel, then the Build panel, then puts a held building away, then the shop, then toggles the menu) → `standsStill` → `pingFrame` → `buildKeys`. The pad's Start joins `menuKey`; nothing else of the order changes.
 - `GameScene.onMenu("toggle")` opens the menu and calls `router.releaseAll()`.
@@ -80,7 +80,7 @@ so that I can play from the sofa.
 
 ### Testing
 
-- Unit (vitest `unit`): `gamepads.test.ts`, `padPrompts.test.ts`, `selectSource.test.ts` (+pad), `InputRouter.pad.test.ts`, `pingFrame` pad cases, `haptics.test.ts`.
+- Unit (vitest `unit`): `gamepads.test.ts`, `padPrompts.test.ts`, `InputRouter.pad.test.ts` (the `selectSource` pad cases are in it too, review L8), `padLink.test.ts`, `pingFrame` pad cases, `haptics.test.ts`.
 - Browser (`slow`, shard 1's DOM checks): `tools/checks/gamepadDomLayout.test.ts`, Practice solo via the Vite dev client like `textureFailureDomLayout.test.ts`; asserts that something happened (the survivor moved ≥ 0.5 m, a shot event, the weapon changed).
 - Not verifiable here: a real controller (button layout per browser and OS, Bluetooth delay, real rumble, stick drift), Safari and Firefox.
 
@@ -114,7 +114,7 @@ Claude (Claude Code cloud session)
 
 - **Gate:** `npm run gate:fast` green (typecheck, lint, the unit project, build + cheat scan; load 5 on 4 cores); `tools/checks/gamepadDomLayout.test.ts` 7 / 7 in Chromium. `carCorner.test.ts`'s golden digest re-pinned (406767955 → 3507199046) only because `controls.pad` changes `balance.version` (checked: without it the old digest comes back). Two `objective.test.ts` cases timed out once while two gate runs overlapped on this box (49 s against the 30 s limit); they pass alone and in the clean gate run.
 
-**Not verified:** a real controller (layout per browser and system, Bluetooth delay, real rumble, drift against the dead zones); Safari and Firefox; several real controllers at once; the ping chips' arrows and the LT / L2 prompt in a real browser (pings are online only: unit-tested, not screenshotted); how the "Controller disconnected" notice reads under the open menu.
+**Not verified:** a real controller (layout per browser and system, Bluetooth delay, real rumble, drift against the dead zones); Safari and Firefox; several real controllers at once; the ping chips' arrows and the LT / L2 prompt in a real browser (pings are online only: unit-tested, not screenshotted); how the "Controller disconnected" notice reads under the open menu. After the review: the Vibration row appearing when a controller is plugged in with Settings open (L5: no browser test), and the unfocused-page rule on real hardware (L6).
 
 ### Notes for the merge (files 17.2 and 17.3 will also touch)
 
@@ -129,6 +129,13 @@ Claude (Claude Code cloud session)
 - `packages/shared/src/config/balanceSchema.ts` + `balance/controls.json`: `controls.pad`.
 - `apps/client/src/ui/SettingsPanel.tsx`: the Vibration row's rule.
 - sprint-status: not touched by this branch (the main session sets it).
+- **After the review (additions only, nothing renamed or removed):**
+  - `GamepadReader.poll(list, neutral = false)` and `InputRouter.pollPads(list, focused = true)`: a second, optional argument (L6).
+  - `PadState`: new fields `down` (this poll's presses), `moveTilt` (left stick's raw tilt) and internal `stale`.
+  - `GamepadReader.clearAllPressed()`, `GamepadReader.keepNewPresses(i)`, `InputRouter.dropPadPresses()` (L2). **17.2: a press nobody takes stays latched** (A / B / X / Y / d-pad are taken by nobody in a fight), so call `router.dropPadPresses()` on every screen change (menu, shop, building bar opening or closing) before reading buttons there. When the router starts following another controller it keeps only that poll's presses.
+  - `InputRouter.pingChipsOpen` (public field, set by the scene each frame before `build`) (M1).
+  - `padLink.ts › padNotice` (a small store: the in-run menu's "Controller disconnected" line) (L1). `InRunMenu.tsx` and `settingsRows.ts` (the Vibration hint) are touched: 17.2 touches the menu too.
+  - Behaviour 17.2 / 17.3 should know: a stick takes the input over only from the fire threshold (35 %), a button press as before (M2); `activity` follows that rule.
 
 ### File List
 
@@ -150,6 +157,36 @@ Changed:
 - packages/shared/src/config/balanceSchema.ts, balance/controls.json
 - packages/shared/src/zombies/carCorner.test.ts (golden digest re-pinned)
 
+## Open items for the designer
+
+- **Ping chips with a controller (review L4):** the arrows ▲ ▶ ▼ ◀ pick chips 1–4 in list order, but the chips are not laid out up / right / down / left on screen, and the quality plate sits over chip 1's arrow. No change in this story; to decide with a look proposal (lay the chips out as a cross under a controller, or keep the row and move the arrows).
+
+## Senior Developer Review (AI)
+
+Review by a fresh agent on PR #115 at `ab60118e` (2026-12-29): changes needed — 1 high, 3 medium, lows. All fixed on `story-17-1`, each with its test.
+
+| # | Finding | Fix | Test |
+|---|---|---|---|
+| H1 | LT / L2 pressed while the right stick is already tilted sent a ping at once; the chips never showed | `InputRouter.buildPad`: a direction is emitted only after the stick was under the fire threshold once since LT went down (`padPingArmed`) | `InputRouter.pad.test.ts` "review H1" (120 frames tilted: nothing; another way without centring: nothing; centre then push: once) |
+| M1 | LT held blocked firing even where no chips can open (solo, downed, cooldown, menu) | the aim is locked only while the chips are open (`router.pingChipsOpen`, set by the scene from `hudModel.ping.open`), then until the stick is back under 35 % | "review M1"; "B5" case updated |
+| M2 | A stick resting at the dead-zone edge stole the input from keyboard / mouse on every crossing | `gamepads.ts`: a stick counts as use from the fire threshold (35 %, `controls.json › pad.fireThreshold`) and stops counting only back under its dead zone (hysteresis); no new number | `gamepads.test.ts` "review M2" (600 frames ±0.004 at 0.15: 0 edges; at 0.35: 1 edge, both sticks); router "review M2" (0 take-overs at 0.15, 1 at 0.35 against the mouse) |
+| M3 | A disconnect outside "playing" (the shop open) was swallowed for good | `padLink`: returns "none" without setting `lost` until a run is on screen | `padLink.test.ts` "review M3" ×2 |
+| L1 | The notice was only a toast | `padNotice` store + an alert line in the in-run menu while the disconnect opened it and the controller is still gone | browser check (line present with role=alert after the unplug, absent after Start); store test |
+| L2 | Untaken presses stayed latched for ever | `keepNewPresses` on a controller change, `clearAllPressed` / `dropPadPresses` for 17.2 | reader and router "review L2" |
+| L3 | ±Infinity axes got through; `padUsable` did not check `axes` / `buttons` | `Number.isFinite`; `padUsable` requires both lists | "review L3" |
+| L5 | The Vibration row did not appear when a controller was plugged in with Settings open; the hint spoke of the phone only | the panel re-renders on `gamepadconnected` / `gamepaddisconnected`; hint: "A short buzz when you place a building; a controller also rumbles when you are hurt" | not tested in a browser (the stub fires no such event): see Not verified |
+| L6 | A page without the focus still read the controller | `poll(list, neutral)`: connected but untouched, held buttons let go, and back in focus a button still down presses nothing | reader and router "review L6". **Needs a check on real hardware** (browsers differ on what they report to an unfocused page) |
+| L7 | — | one line in `docs/controllers/delay-17-1.md`: a tap shorter than one picture is lost (polling) | — |
+| L8 | Two story-file nits | fixed above (Dev Notes, Testing) | — |
+| L4 | Chip arrows vs places | no change; listed under "Open items for the designer" | — |
+
+Checks after the fixes: `apps/client/src/input`, `pingFrame`, `ui` unit tests green; `tools/checks/gamepadDomLayout.test.ts` 7 / 7 in Chromium; gate:fast after the fixes: typecheck 0, test:fast 0 (8074 passed), release:check 0; lint failed once on an unused variable in a new test, fixed and re-run green (lint 0).
+
 ## Change Log
 
 - 2026-12-29: Story 17.1 built (controller reader, router source, prompts, ping, disconnect, rumble, browser check, delay report).
+- 2026-12-29: Review fixes (H1, M1–M3, L1–L3, L5–L8); L4 left as an open item for the designer.
+
+## Main session close-out
+
+PR #115 merged as eac2a189 on 2026-12-29 after the full review and one narrow re-review (clean). Re-review lows L-c (trigger hysteresis), L-d (schema refine for moveDeadZone), L-e (notice when the controller dies in an open menu) go to a small follow-up; L-a and L-b are accepted (judge in play).

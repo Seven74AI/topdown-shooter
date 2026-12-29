@@ -4,6 +4,8 @@ import { ACCOUNT_TEXT, EMPTY_FIELDS, VIEW_ACTION, VIEW_TITLE, formState, inRoom,
 import { accountStore } from "../net/accountStore";
 import { progressStore } from "../net/progressStore";
 import { logInAccount, logOutAccount, recoverAccount, upgradeAccount } from "../net/account";
+import { TvLinkView, TvListView } from "./TvLinkScreen";
+import { inTvFlow } from "./tvLinkModel";
 
 /** Back (and Esc): the screen the account screen was opened from. */
 function goBack(): void {
@@ -36,6 +38,12 @@ export function AccountScreen() {
     setCopied(false);
     if (view === "save" || view === "login" || view === "forgot") firstRef.current?.focus({ preventScroll: true });
   }, [view]);
+  const upright = inTvFlow(screen);
+  useEffect(() => {
+    // Story 17.5a: the TV screens (and the forms opened from them) are shown upright too (`overlay.css`).
+    document.documentElement.classList.toggle("tv-link-flow", upright);
+    return () => document.documentElement.classList.remove("tv-link-flow");
+  }, [upright]);
   useEffect(() => {
     // D3: the code card closes only with "I saved it" (no Esc there).
     if (view === null || view === "code") return;
@@ -120,6 +128,10 @@ export function AccountScreen() {
       </div>
     );
   }
+
+  // Story 17.5a: "Play as <name> on this TV?" / the code entry, and "My TVs".
+  if (screen.view === "tv") return <TvLinkView screen={screen} key={screen.ticket ?? "code"} />;
+  if (screen.view === "tvs") return <TvListView screen={screen} />;
 
   const form = screen.view;
   const state = formState(form, fields);
@@ -265,6 +277,9 @@ export function AccountLineView({ line, from, compact = false }: { line: import(
             <span class="ac-line__prefix">{ACCOUNT_TEXT.loggedInAs} </span>
             <b class="ac-line__name">{line.username}</b>
           </span>
+          <button type="button" class="ac-link" onClick={() => uiStore.set(openAccount("tvs", from))} data-testid="ac-open-tvs">
+            {ACCOUNT_TEXT.tvs}
+          </button>
           <button type="button" class="ac-link" onClick={() => uiStore.set(openAccount("logout", from))} data-testid="ac-open-logout">
             {ACCOUNT_TEXT.logOut}
           </button>

@@ -206,6 +206,17 @@ Run that command right away: after a failed `up`, the site is usually down (Cadd
 - Log lines: `run_saved {runId, bytes, ms, kind}`, `run_save_failed`, `run_resumable {runId, why}`, `run_resumed {runId, wave, seatsBack, newcomers}`, `run_save_deleted {why: lost|ended|pruned}`, `saved_runs_released`.
 - Saves expire after 7 days; each account keeps its newest 3 (older links are pruned at the next save).
 
+## Sign in on the TV with your phone (Story 17.5a)
+
+- A new table, `tv_tokens` (migration `0013_tv_tokens`, applied at server start like the others): one row per TV an
+  account is signed in on. Only the SHA-256 of the TV's play-only token is stored. Rows go with their account
+  (cascade), on a password reset, when the phone removes the TV and when the TV says "Forget me".
+- Sign-in and claim tickets (the QR link, the 6-digit code) live **in the server's memory** for 2 minutes: a restart
+  or a deploy drops the ones on screen (the TV asks for a new code) and never a signed-in TV. This needs the single
+  game-server process the stack runs; with more than one, tickets would have to move to the database.
+- `/tv-link/<ticket>` is served by Caddy like any other page path (index.html); nothing to configure.
+- Nothing is logged about a ticket, a code or a token. `tv_signed_in`, `tv_guest_claimed`, `tv_removed` and `tv_guest_seat` log the account id; `tv_forgotten` logs nothing else.
+
 ## Database: first start, migrations, backups, restore test (Story 7.1)
 
 Progress (guest accounts, later Supplies and unlocks) lives in **PostgreSQL 18** (`postgres` service, image `postgres:18.6-alpine3.24`), on the named volume **`topdown_pgdata`**. It is never published to the host; only the server and `docker compose exec` reach it.

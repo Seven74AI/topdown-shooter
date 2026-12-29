@@ -495,6 +495,8 @@ export {
   type DeleteRequest,
   type DeleteResponse,
 } from "./net/account";
+// Story 17.5a: sign in on the TV with your phone (link tickets, play-only seat sessions, guest claims).
+export * from "./net/tvLink";
 // Story 10.1: the player settings (one schema for the store, the sync body and progress.settings).
 export {
   playerSettingsSchema,

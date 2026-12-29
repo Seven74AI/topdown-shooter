@@ -19,3 +19,18 @@ export function parseJoinPath(pathname: string, base = "/"): string | null {
   const m = JOIN_PATH_RE.exec(pathname.slice(base.length));
   return m?.[1] ? normalizeRoomCode(m[1]) : null;
 }
+
+/** Story 17.5a: `tv-link/<ticket id>` after the base path: the link a phone scans from a TV seat (32 hex characters). */
+const TV_LINK_PATH_RE = /^tv-link\/([0-9a-f]{32})\/?$/i;
+
+/**
+ * The ticket id in a TV sign-in link, lowercase, or null for any other path. `"tv-link"` alone (no id, or a malformed
+ * one) gives `""`: the phone still opens the TV screen and asks for the 6-digit code instead of the start screen.
+ */
+export function parseTvLinkPath(pathname: string, base = "/"): string | null {
+  if (!pathname.startsWith(base)) return null;
+  const rest = pathname.slice(base.length);
+  const m = TV_LINK_PATH_RE.exec(rest);
+  if (m?.[1]) return m[1].toLowerCase();
+  return /^tv-link(\/[^/]*)?\/?$/i.test(rest) ? "" : null;
+}
