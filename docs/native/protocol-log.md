@@ -30,3 +30,5 @@ Why the log exists: the iOS app (Epic 13) can't be reloaded the way a browser ta
 | 20 | 16.8 | 2026-12-26 | All rooms: `PlayerState.who` (a person's number in the room) and an optional `who` in `host.remove`. TV rooms only: `lobby.resume` (the host opens a saved game in the lobby, or takes the choice back) and its refusal `lobby.resume_refused`; opening one can move players to their saved seats, and each moved phone gets `run.joined` again with its new seat | Yes in a normal room (the new field is appended last and `who` can be left out); in a TV room an old controller could play but not open a saved game |
 
 Next free number: **21**. **Last bump: Story 16.8** (its merge restarts the 14-day gate).
+
+**No bump:** Story 17.3 (controller seats on the TV, 2026-12-29) changed nothing on the wire: each seat is one more ordinary room connection opened by the TV page (ADR-09), sending the messages a phone controller sent. A room without a TV sends the same bytes as before (`RunRoom.tvSeats.test.ts`).

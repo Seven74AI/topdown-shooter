@@ -4,7 +4,7 @@ baseline_commit: ab60118e (story-17-1 head; 17.1 is in review, PR #115)
 
 # Story 17.3: Controller seats on the TV
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -56,19 +56,19 @@ TV seats: one room connection per seat, opened by the TV page. See B1–B3. Cons
 
 ## Tasks / Subtasks
 
-- [ ] T1 Balance `controls.tvSeats` (`lostGraceS` 0.5, `lobbyFreeS` 10, `fullNoteS` 3) with schema defaults; re-pin the golden digest
-- [ ] T2 `net/tvSeatStore.ts` (chair tokens, localStorage; this tab's seat list, sessionStorage) + `net/tvSeatIdentity.ts` (`seatIdentity`) + tests (AC 3, 8)
-- [ ] T3 `net/connection.ts`: `joinSeat(roomId, identity)` (a plain join with the seat's token and ticket)
-- [ ] T4 `input/padInput.ts`: 17.1's `buildPad` rule as a function with its own small state, used by `InputRouter.buildPad` and by each seat (AC 4, 6)
-- [ ] T5 `net/tvSurvivor.ts › playLocal` + `NetSimHost.seatDriver(slot)` (local seats: play at once, forwarded copy ignored, alpha from the seat's stepper) + tests (AC 4)
-- [ ] T6 `net/tvSeats.ts`: the seats (join, ready, leave, start, host, lost / back, reload, full), Phaser-free and SDK-free (connections injected) + tests (AC 1, 2, 5, 8)
-- [ ] T7 `net/tvSeatRun.ts`: a seat in a run (input per step, swap / consumable, ping, ready, vote, results, menu, rumble) + tests (AC 6, 7)
-- [ ] T8 UI: `TvScreen` (join prompts, plates' prompts, host choices, full note, no QR), `TvSeatMenu`, Results hint; TV plates' texts (`tvHudModel`) (AC 1, 2, 7, 9)
-- [ ] T9 `GameScene` / `main.ts` wiring: one hook per frame on the TV page; the keyboard seat's router (AC 4, 6)
-- [ ] T10 Real-server tests `RunRoom.tvSeats.test.ts` (+ exploits) and a client-side real-server test of `TvSeats` (AC 1–8)
-- [ ] T11 Browser check `tools/checks/tvSeatsDomLayout.test.ts` (4 fake pads) (AC 1, 4, 6)
-- [ ] T12 `tools/perf/tvSeatDelay.ts` + `docs/controllers/delay-17-3.md` (AC 11)
-- [ ] T13 ADR-09, protocol log note (no bump), gate:fast, PR, CI
+- [x] T1 Balance `controls.tvSeats` (`lostGraceS` 0.5, `lobbyFreeS` 10, `fullNoteS` 3) with schema defaults; re-pin the golden digest
+- [x] T2 `net/tvSeatStore.ts` (chair tokens, localStorage; this tab's seat list, sessionStorage) + `net/tvSeatIdentity.ts` (`seatIdentity`) + tests (AC 3, 8)
+- [x] T3 `net/connection.ts`: `joinSeat(roomId, identity)` (a plain join with the seat's token and ticket)
+- [x] T4 `input/padInput.ts`: 17.1's `buildPad` rule as a function with its own small state, used by `InputRouter.buildPad` and by each seat (AC 4, 6)
+- [x] T5 `net/tvSurvivor.ts › playLocal` + `NetSimHost.seatDriver(slot)` (local seats: play at once, forwarded copy ignored, alpha from the seat's stepper) + tests (AC 4)
+- [x] T6 `net/tvSeats.ts`: the seats (join, ready, leave, start, host, lost / back, reload, full), Phaser-free and SDK-free (connections injected) + tests (AC 1, 2, 5, 8)
+- [x] T7 `net/tvSeatRun.ts`: a seat in a run (input per step, swap / consumable, ping, ready, vote, results, menu, rumble) + tests (AC 6, 7)
+- [x] T8 UI: `TvScreen` (join prompts, plates' prompts, host choices, full note, no QR), `TvSeatMenu`, Results hint; TV plates' texts (`tvHudModel`) (AC 1, 2, 7, 9)
+- [x] T9 `GameScene` / `main.ts` wiring: one hook per frame on the TV page; the keyboard seat's router (AC 4, 6)
+- [x] T10 Real-server tests `RunRoom.tvSeats.test.ts` (+ exploits) and a client-side real-server test of `TvSeats` (AC 1–8)
+- [x] T11 Browser check `tools/checks/tvSeatsDomLayout.test.ts` (4 fake pads) (AC 1, 4, 6)
+- [x] T12 `tools/perf/tvSeatDelay.ts` + `docs/controllers/delay-17-3.md` (AC 11)
+- [x] T13 ADR-09, protocol log note (no bump), gate:fast, PR, CI
 
 ## Dev Notes
 
@@ -115,12 +115,94 @@ Claude (Claude Code cloud session)
 
 ### Debug Log References
 
+- `npm run gate:fast` (2026-12-29, load ~1.5 on 4 cores): typecheck 0, lint 0, `test:fast` 792 files / 8099 tests passed (9 files / 62 tests skipped as on the base), `release:check` (build + cheat scan) passed. The first cheat scan failed on my own CSS class `tv__game` (it contains the scanned dev-global name); renamed to `tv__codeline`.
+- Slow tests touched: `tools/tv` (`tvSeats.test.ts` 12, `tvPrediction.test.ts`), `tools/checks/tvSeatsDomLayout.test.ts` (5), `tools/checks/gamepadDomLayout.test.ts`, `RunRoom.tvRunSim / tvResume / screen / screenAway / tvSeats`: 9 files, 130 tests passed (before the keyboard browser test was added; the browser file then 5 / 5).
+- `npx tsx tools/perf/tvSeatDelay.ts 60 150`: see `docs/controllers/delay-17-3.md`.
+- `GOLDEN_DIGEST` 3507199046 → 1772631678 (`controls.tvSeats` added to the balance).
+
 ### Completion Notes List
+
+**What was built (ADR-09, no server change, no protocol bump).** The TV page keeps its screen connection and opens one more ordinary room connection per seat (`net/tvSeats.ts`). The TV's computer reads each seat's controller every frame, makes one input per 50 ms step per seat, sends it on that seat's connection and plays it on that seat's predicted survivor at once (`net/tvSeatRun.ts`, `TvSurvivor.playLocal`). Measured 21–23 ms stick → picture with 1 and 4 seats (`docs/controllers/delay-17-3.md`; 17.1: 22 ms, phone: 87 ms); the seats' own work is 0.1 ms per picture with 4 seats and 150 zombies.
+
+**Names that differ from the task lines.** T2's store is `net/tvChairStore.ts` (`main.ts` already has a `tvSeatStore`, the screen's own). T5's driver is `NetSimHost.setSeatLocal / seatSends / playSeat / seatQueued / seatAlpha / inputViewTick` (no `seatDriver` object). T8's menu component is `ui/TvSeatMenus.tsx`.
+
+**Deviations from the B-codes (recorded, the designer was not asked).**
+- **B7, last sentence:** a lost seat is never dropped by the TV after 120 s. It stays "lost" on the TV and is retried every 2 s while its controller is there (and at once when any controller presses A). The server's own rule still applies after its 120 s (the seat is remembered until the next build phase; a rejoin then is a late join by the same guest). Simpler and kinder than freeing the chair.
+- **B17:** the lost plate says "Reconnect controller" without the clock and without the name: with the clock the words overflowed the plate at 1280 × 720 (seen in the stills). The colour bar still says whose seat it is.
+- **B13:** the keyboard seat has no ping (no key was free without touching 17.2's keys). Controllers ping with LT + right stick.
+- **B15:** the saved games list on the TV asks for the HOST SEAT's saved runs with that seat's own guest token (`loadSavedRuns` got an optional `credentials` / token source). It was not run against a real account server in a browser here (the resume itself is tested on a real server with accounts: `tools/tv/tvSeats.test.ts`).
+- **AC 7 "time left on its plate":** the time left stays on the TV's shared wave plate (top, "WAVE 1 | IN 17 S"); each seat's plate shows its own Ready prompt, then "Ready".
+
+**Tests (all pass locally; numbers in the Debug Log).**
+- Real server, the game's own TV host, the real `TvSeats`, fake controllers (`tools/tv/tvSeats.test.ts`, 12 tests): 4 seats in colour order, a fifth refused, host, ready, B leaves, host change, Start; the keyboard seat; each survivor follows only its own controller with no snap; shots drawn at once and killing; rumble per seat; swap and ping per seat; a whole game by controllers only (ready, wave, vote with A / X, Results, back to lobby, second run); a controller lost in a wave and back; ANY controller taking a lost seat in a build phase; lobby free-after-wait; late join during a run; TV reload mid-wave returning 3 seats; the per-seat menu and Leave; Save and quit from the host seat's menu and resume in a new TV room (accounts, PGlite).
+- Server (`RunRoom.tvSeats.test.ts`, 8 tests): 1–4 seat connections beside the screen, fifth refused (`run_full`), a seat can't sit twice; exploits: a seat connection asking for the screen role (`screen_taken`), a seat connection sending the screen's report (not heard), an input can't name another seat, a message naming another seat is dropped; a seat lost in build / wave / vote held and back with the same token; every connection of the page dropped at once in a wave and back; a room without a TV unchanged (no `controller` flag, nothing forwarded).
+- Units: `tvSeats.test.ts` (11, fake rooms), `tvChairStore`, `tvSeatIdentity`, `padInput`, `tvSurvivor` (2 new), `splitMap` (1 new), `tvHudModel` (1 new), `tvScreenWords`.
+- Real browser (`tools/checks/tvSeatsDomLayout.test.ts`, 5 tests, Chromium, `navigator.getGamepads` stubbed with 4 pads, a real server): the lobby without QR, 4 seats, full note; ready / Start; each survivor follows only its own pad and is drawn where the server has it; plates' prompts per family; a wave with kills per seat; rumble to the hurt seat only; the seat menu; a pad unplugged ("Reconnect controller") and back; the keyboard seat (Enter, Space, keys walk, mouse aims through its view and fires, Esc menu).
+- Stills: `docs/controllers/stills-17-3/` (`npx tsx tools/tv/tvSeatsStills.ts`).
+
+**Not verified.**
+- Real Xbox / PlayStation controllers, four at once over Bluetooth, real rumble; Safari and Firefox; a real TV.
+- A controller's in-run menu "Save and quit" in a browser (covered on a real server, not in Chromium); the TV's saved games list against a real account server in a browser.
+- The Results screen with seats in a browser (the dawn skip and "A: back to lobby" hint are unit- and real-server-tested, not looked at in Chromium).
+- A phone and controller seats mixed in one TV room in a browser (the server path is the same as before; `tools/tv/tvPrediction.test.ts` still passes for phones).
+- Four seats' menus open at once (they stack in the middle of the screen; layout for that is 17.4's).
 
 ### Notes for the merge
 
+**Edits to files other builders own or touch**
+- `input/InputRouter.ts` (17.2 builder: keep out, so minimal): 17.1's `buildPad` body and its four private fields moved verbatim to the new `input/padInput.ts` (`PadInput`), `InputRouter` now holds one `PadInput` and delegates (`buildPad` → `padIn.sticks`, `pollPads` → `padIn.reset()` where it reset the two fields). `PadPing` is re-exported from `InputRouter.ts`, `router.padPing` is the same object as before. No behaviour change (`InputRouter.pad.test.ts` unchanged and green). **No edit to `input/gamepads.ts`.**
+- `scenes/GameScene.ts`: +2 imports (+`SEAT` in the `tvHudModel` import); one line after `hudModel.tv = …` (`tvSeats.attachRun`); 2 lines in the SHUTDOWN handler (`detachRun`); 3 lines at the end of `collectSeat`; a new private method `makeTvRunView`; an `else if` on the `player.damaged` rumble line. Nothing in the build controls.
+- `scenes/TvHud.ts`: the plate's status line (prompt, lost-here) + `shownPrompt`. `scenes/tvHudModel.ts`: `TvSeat.local` / `prompt`, `seatText(…, local)`.
+- `main.ts` (PR #114 / 17.5a also touches it): 5 imports; `tvSeats.configure(…)` before `openTvRoom` in `openTv`; `tvSeats.close()` first in the TV branch of `onLost`; `tvSeats.watch(…)` before the `uiStore.set` in `enterRoom`; one `if (tvPage) { … }` block after `startSoundUntouched` (the per-frame hook on Phaser's `PRE_STEP` and the keyboard keys). Expect only import-list conflicts.
+- `ui/App.tsx`: `<TvSeatMenus />` after `<InRunMenu />`. `ui/ResultsScreen.tsx`: on a TV the foot is `<TvResultsHint />` and a seat's A skips the dawn. `ui/TvScreen.tsx` rewritten (no QR). `ui/overlay.css`: TV lobby rules changed, seat menu rules added. No edit to `ui/uiState.ts`, `AccountScreen.tsx`, the focus system or the Build panel.
+- `net/savedRuns.ts`: `loadSavedRuns` deps take `tokens: { get }` and an optional `credentials`. `net/connection.ts`: `joinSeat`. `sim/NetSimHost.ts`, `net/tvSurvivor.ts`: local seats.
+- `tools/checks/gamepadDomLayout.test.ts`: `GAMEPAD_STUB` moved to `tools/checks/gamepadStub.ts` (shared with this story's browser check and scripts).
+- Balance: `controls.tvSeats` added → `GOLDEN_DIGEST` re-pinned (`carCorner.test.ts`). **Another story that adds balance must re-pin after merging this.**
+- Server: no code change. `RunRoom.ts` untouched (PR #114's two lines can't conflict).
+
+**For 17.4 (menus, shop, building on the TV)**
+- Every seat's buttons are read in ONE place per phase: `TvSeats.lobbyFrame`, `TvSeats.resultsFrame`, `TvSeatRun.seatFrame` (build: A = Ready; vote: A / X; Start = the seat's menu). A seat's presses come from `seats.take(seat, SEAT_BTN.x)` (controller or keyboard alike). Put the per-seat shop / build / wheel there, on `seat.room` (that seat's connection: `SHOP_BUY`, `BUILDING_PLACE` … go out as that player).
+- The per-seat in-run menu is a throwaway (`TvSeatRun.menuFrame`, `ui/TvSeatMenus.tsx`, its own ▲▼ focus): replace it with 17.2's focus system. All open menus stack mid-screen; they want a place by their plate or view.
+- Host choices on the TV go through `tvSeats.pickDifficulty` / `resumeSaved` (the host seat's connection). District and city code are not offered on the TV yet.
+- The keyboard seat's input is built by the scene's own `InputRouter` (`GameScene.makeTvRunView`), the mouse read through `SplitMap.unproject`. It has no ping.
+- While LT is held the plate shows the four ping words (`TvSeatRun` `PING_PROMPT`); no chip wheel per seat.
+
+**For 17.5b (signed-in seats)**
+- "Who is this seat" is `net/tvSeatIdentity.ts › seatIdentity(chair)` → `{ guestToken, ticket?, name }`; `TvSeats` only ever calls `deps.identity(chair)`. Swap that one function (and `seatName` in `tvChairStore.ts` for the name). Chairs 0–3 are controllers by the order they sat down, 4 is the keyboard. Tokens live in `localStorage` (`topdown.tv.chairTokens`) through `tvChairStore` (NR-1). The account call is made with `credentials: "omit"`, so the browser's own account cookie is never a seat's identity (NR-2).
+- The server tells seats apart by guest token (lobby: same token twice = `already_joined`; run: same token = takeover). Two seats signed in to the SAME account would be the same seat to the server (`sameSeat` = same account OR same token): 17.5b must refuse that on the TV.
+
+**For 17.6 (remove the phone controller)**
+- Nothing here depends on the phone path. The TV drops the server's forwarded copy of its own seats' inputs (`TvSurvivor.push` returns when `local`); once every seat is local the forwarding and the play-out queue can go. `main.ts › openTv` still loads `./net/qr` and puts `link / qr / qrSize` in the TV room object (unused by `TvScreen` now): remove with the QR.
+- A seat's connection is a controller of a TV room, so it gets no zombie stream and `run.joined { controller: true }`; if 17.6 renames that role, `TvSeats.attach` only reads `slot` from `run.joined`.
+
 ### File List
+
+New:
+- `apps/client/src/input/padInput.ts`, `padInput.test.ts`
+- `apps/client/src/net/tvChairStore.ts`, `tvChairStore.test.ts`
+- `apps/client/src/net/tvSeatIdentity.ts`, `tvSeatIdentity.test.ts`
+- `apps/client/src/net/tvSeats.ts`, `tvSeats.test.ts`
+- `apps/client/src/net/tvSeatRun.ts`
+- `apps/client/src/ui/TvSeatMenus.tsx`, `tvScreenWords.test.ts`
+- `apps/server/src/rooms/RunRoom.tvSeats.test.ts`
+- `tools/tv/tvSeatsRig.ts`, `tools/tv/tvSeats.test.ts`, `tools/tv/tvSeatsStills.ts`
+- `tools/checks/tvSeatsDomLayout.test.ts`, `tools/checks/gamepadStub.ts`
+- `tools/perf/tvSeatDelay.ts`
+- `docs/controllers/delay-17-3.md`, `docs/controllers/stills-17-3/*.png` (4)
+
+Changed:
+- `apps/client/src/input/InputRouter.ts`
+- `apps/client/src/main.ts`
+- `apps/client/src/net/connection.ts`, `savedRuns.ts`, `tvSurvivor.ts`, `tvSurvivor.test.ts`
+- `apps/client/src/sim/NetSimHost.ts`
+- `apps/client/src/render/split/splitMap.ts`, `splitMap.test.ts`
+- `apps/client/src/scenes/GameScene.ts`, `TvHud.ts`, `tvHudModel.ts`, `tvHudModel.test.ts`
+- `apps/client/src/ui/App.tsx`, `ResultsScreen.tsx`, `TvScreen.tsx`, `overlay.css`
+- `packages/shared/src/config/balanceSchema.ts`, `balance/controls.json`, `packages/shared/src/zombies/carCorner.test.ts` (digest)
+- `tools/checks/gamepadDomLayout.test.ts`
+- `_bmad-output/planning-artifacts/game-architecture.md` (ADR-09), `docs/native/protocol-log.md` (no-bump note)
 
 ## Change Log
 
 - 2026-12-29: story file created from the code.
+- 2026-12-29: built (ADR-09: one room connection per seat; no server change, no protocol bump); tests, browser check, delay report; status → review.

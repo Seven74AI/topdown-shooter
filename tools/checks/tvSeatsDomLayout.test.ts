@@ -1,0 +1,265 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the page's own globals */
+import { isZombieAlive, spawnZombie, type World } from "@topdown/shared";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { RunRoom } from "../../apps/server/src/rooms/RunRoom";
+import { bootTestServer } from "../../apps/server/src/test/bootTestServer";
+import { GAMEPAD_STUB } from "./gamepadStub";
+
+/**
+ * Story 17.3: four controllers at the TV, in a REAL browser (Chromium + the Vite dev client) on a real game server.
+ * `navigator.getGamepads` is stubbed by an init script (no real controller can be plugged into CI); the test presses the
+ * stub's buttons and reads the TV page's own state and the server's World.
+ *
+ * - the TV lobby shows no QR code and asks for a press; four presses of A / ✕ open four seats in colour order, each row
+ *   in its controller's own words; the keyboard, a fifth, is told the game is full;
+ * - A readies each seat, the host's Start starts; in the run each survivor follows only its own controller and is drawn
+ *   where the server has it; each seat's plate shows its own prompt;
+ * - a wave: each seat's right stick fires its own survivor's weapon and kills; rumble goes to the hurt seat's controller;
+ * - Start opens that seat's own menu on the TV, the others play on; an unplugged controller's plate says "Reconnect
+ *   controller" and the same controller takes the seat back.
+ *
+ * NOT checked here: real controllers (Bluetooth, four at once, their layouts per browser and OS, real motors), Safari
+ * and Firefox, a real TV. Skipped (never failed) where Chromium + Playwright are not installed.
+ */
+const CLIENT = join(__dirname, "..", "..", "apps", "client");
+const WAIT = { timeout: 20_000, polling: 50 };
+const XBOX = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";
+const DUALSENSE = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
+
+let pw: { chromium: { launch(o?: object): Promise<any> } } | null = null;
+try {
+  pw = createRequire(__filename)("playwright") as typeof pw;
+} catch {
+  pw = null;
+}
+
+let web: { listen(): Promise<unknown>; close(): Promise<void>; httpServer: { address(): unknown } | null } | null = null;
+let game: Awaited<ReturnType<typeof bootTestServer>> | null = null;
+let browser: any = null;
+let page: any = null;
+let room: RunRoom | null = null;
+const errors: string[] = [];
+
+const run = (js: string): Promise<unknown> => page.evaluate(`(async () => { ${js} })()`);
+const until = (cond: string, timeout = WAIT.timeout): Promise<unknown> =>
+  page.waitForFunction(`(() => { const g = window.__game; const s = g && g.scene.isActive("Game") ? g.scene.getScene("Game") : null; const h = s && s.host; const seats = window.__seats.get().seats; return ${cond}; })()`, undefined, { ...WAIT, timeout });
+/** One press: down, seen by frames, up, seen by frames. */
+const tap = async (index: number, b: number): Promise<void> => {
+  await run(`window.__btn(${index}, ${b}, true); window.__f0 = window.__game.loop.frame;`);
+  await page.waitForFunction(`window.__game.loop.frame >= window.__f0 + 3`, undefined, WAIT);
+  await run(`window.__btn(${index}, ${b}, false); window.__f0 = window.__game.loop.frame;`);
+  await page.waitForFunction(`window.__game.loop.frame >= window.__f0 + 3`, undefined, WAIT);
+};
+const waitFor = async (what: string, ok: () => boolean, ms = 15_000): Promise<void> => {
+  const end = Date.now() + ms;
+  while (!ok()) {
+    if (Date.now() > end) throw new Error(`waited ${ms} ms for: ${what}`);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+};
+const world = (): World => room!.controller!.world;
+const truth = (slot: number) => world().players.get(`p${slot}`)!;
+/** Where the TV draws each survivor, and what its plate says. */
+const drawn = async (): Promise<{ x: number; y: number; prompt: string; state: number; local: boolean }[]> =>
+  (await page.evaluate(`(() => { const s = window.__game.scene.getScene("Game"); return [0, 1, 2, 3].map((i) => { const v = s.playerViews.get("p" + i); const t = s.hudModel.tv.seats[i]; return { x: v ? v.x : NaN, y: v ? v.y : NaN, prompt: t.prompt, state: t.state, local: t.local }; }); })()`)) as never;
+const text = (testId: string): Promise<string> => page.locator(`[data-testid="${testId}"]`).first().innerText();
+
+describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed navigator.getGamepads, a real server)", () => {
+  beforeAll(async () => {
+    game = await bootTestServer();
+    const { createServer } = await import("vite");
+    web = (await createServer({
+      root: CLIENT,
+      configFile: join(CLIENT, "vite.config.ts"),
+      logLevel: "silent",
+      server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false, proxy: { "/api": { target: `http://127.0.0.1:${game.port}`, ws: true, rewrite: (p: string) => p.replace(/^\/api/, "") } } },
+    })) as unknown as typeof web;
+    await web!.listen();
+    try {
+      browser = await pw!.chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+    } catch {
+      browser = null;
+      return;
+    }
+    page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    page.on("pageerror", (e: Error) => errors.push(String(e?.message ?? e)));
+    await page.addInitScript({ content: GAMEPAD_STUB });
+    await page.goto(`http://127.0.0.1:${(web!.httpServer!.address() as { port: number }).port}/tv`);
+    await page.locator('[data-testid="tv-code"]').waitFor({ timeout: 60_000 });
+    await run(`window.__seats = (await import("/src/net/tvSeats.ts")).tvSeats;`);
+    const code = (await text("tv-code")).trim();
+    room = game.colyseus.getRoomById(code) as unknown as RunRoom;
+  }, 90_000);
+  afterAll(async () => {
+    await page?.close();
+    await browser?.close();
+    await web?.close();
+    await game?.colyseus.shutdown();
+  });
+
+  it("the lobby asks for a press and shows no QR code; four presses open four seats in colour order; a fifth is told the game is full", async (ctx) => {
+    if (!page) return ctx.skip();
+    expect(await page.locator('[data-testid="tv-qr"], .tv__qr, canvas.qr, img[alt*="QR"]').count()).toBe(0);
+    expect(await text("tv-press")).toMatch(/Press/);
+    expect(await page.locator('[data-testid="tv-kb-join"]').count()).toBe(1);
+    const ids = [XBOX, DUALSENSE, XBOX, DUALSENSE];
+    for (let i = 0; i < 4; i++) {
+      await run(`window.__pad(${i}, ${JSON.stringify(ids[i])})`);
+      await tap(i, 0);
+      await until(`seats.length === ${i + 1} && seats[${i}].slot === ${i} && seats[${i}].state === "in"`);
+    }
+    await waitFor("four members", () => room!.members.size === 4);
+    expect([...room!.members.values()].map((m) => [m.playerId, m.name])).toEqual([["p0", "Player 1"], ["p1", "Player 2"], ["p2", "Player 3"], ["p3", "Player 4"]]);
+    await page.waitForFunction(`document.querySelectorAll('[data-testid="tv-player"]').length === 4`, undefined, WAIT);
+    const rows = (await page.locator('[data-testid="tv-player"]').allInnerTexts()) as string[];
+    expect(rows[0]).toMatch(/Player 1/);
+    expect(rows[0]).toMatch(/A: ready/);
+    expect(rows[1]).toMatch(/✕: ready/);
+    expect(await page.locator('[data-testid="tv-kb-join"]').count()).toBe(1);
+    // the keyboard is a fifth
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(`document.querySelector('[data-testid="tv-start"]').innerText.includes("The game is full")`, undefined, WAIT);
+    expect(room!.members.size).toBe(4);
+  }, 30_000);
+
+  it("A readies each seat, the host's Start starts; each survivor follows only its own controller and is drawn where the server has it", async (ctx) => {
+    if (!page) return ctx.skip();
+    for (let i = 0; i < 4; i++) await tap(i, 0);
+    await waitFor("everyone ready", () => [...room!.state.players.values()].every((p) => p.ready));
+    await page.waitForFunction(`document.querySelector('[data-testid="tv-start"]').innerText.includes("MENU: start")`, undefined, WAIT);
+    await tap(2, 9); // Start on a seat that is not the host: nothing
+    expect(room!.state.phase).toBe("lobby");
+    await tap(0, 9);
+    await waitFor("the run", () => room!.controller?.world.run.phase === "build", 20_000);
+    world().debug.godMode = true;
+    world().debug.bossWaves = [];
+    await until(`s && s.splitCams && [0, 1, 2, 3].every((i) => h.tvSurvivors[i].ready && h.tvSurvivors[i].local && s.playerViews.get("p" + i))`, 25_000);
+    await until(`[0, 1].every((i) => s.hudModel.tv.seats[i].prompt !== "")`);
+    const before = await drawn();
+    expect(before.map((d) => d.prompt)).toEqual(["A Ready", "✕ Ready", "A Ready", "✕ Ready"]);
+    expect(before.every((d) => d.local)).toBe(true);
+    const from = [0, 1, 2, 3].map((s) => ({ x: truth(s).x, y: truth(s).y }));
+    // only controller 3 pushes its stick
+    await run(`window.__axes(2, 1, 0, 0, 0)`);
+    await waitFor("survivor 3 walked 2 m", () => truth(2).x - from[2]!.x > 2);
+    await run(`window.__axes(2, 0, 0, 0, 0)`);
+    await until(`Math.abs(s.playerViews.get("p2").x - ${"__X__"}) < 10`.replace("__X__", "s.host.world.players.get('p2').x"));
+    await new Promise((r) => setTimeout(r, 500));
+    for (const s of [0, 1, 3]) expect(Math.hypot(truth(s).x - from[s]!.x, truth(s).y - from[s]!.y)).toBeLessThan(0.01);
+    const after = await drawn();
+    for (const s of [0, 1, 3]) expect(Math.hypot(after[s]!.x - before[s]!.x, after[s]!.y - before[s]!.y)).toBeLessThan(0.05);
+    expect(after[2]!.x - before[2]!.x).toBeGreaterThan(2);
+    expect(Math.hypot(after[2]!.x - truth(2).x, after[2]!.y - truth(2).y)).toBeLessThan(0.1); // drawn where the server has it
+  }, 30_000);
+
+  it("a wave: each seat's right stick fires its own survivor's weapon and kills; a hit rumbles that seat's controller only", async (ctx) => {
+    if (!page) return ctx.skip();
+    for (let i = 0; i < 4; i++) await tap(i, 0);
+    await waitFor("the wave", () => room!.state.phase === "wave");
+    const w = world();
+    w.waves.paused = true;
+    const targets = [0, 1, 2, 3].map((s) => spawnZombie(w, "walker", truth(s).x + 3, truth(s).y, true));
+    const ammo = [0, 1, 2, 3].map((s) => truth(s).loadout.slots[0].ammo);
+    // seats 1 and 4 fire first: only their weapons fire (the survivors stand in a row: a bullet may reach a neighbour's zombie)
+    for (const i of [0, 3]) await run(`window.__axes(${i}, 0, 0, 1, 0)`);
+    await waitFor("the first two kills", () => !isZombieAlive(w.zombies, targets[0]!) && !isZombieAlive(w.zombies, targets[3]!));
+    expect([1, 2].map((s) => truth(s).loadout.slots[0].ammo)).toEqual([ammo[1], ammo[2]]);
+    for (const i of [1, 2]) await run(`window.__axes(${i}, 0, 0, 1, 0)`);
+    await waitFor("the other two kills", () => !isZombieAlive(w.zombies, targets[1]!) && !isZombieAlive(w.zombies, targets[2]!));
+    for (let i = 0; i < 4; i++) await run(`window.__axes(${i}, 0, 0, 0, 0)`);
+    // hurt
+    await run(`window.__rumbled = [0, 0, 0, 0]; window.__pads.forEach((p, i) => (p.vibrationActuator = { playEffect: () => { window.__rumbled[i]++; return Promise.resolve("complete"); } }));`);
+    w.debug.godMode = false;
+    const z = spawnZombie(w, "walker", truth(1).x + 0.5, truth(1).y, true);
+    await page.waitForFunction(`window.__rumbled[1] > 0`, undefined, WAIT);
+    w.debug.godMode = true;
+    w.zombies.hp[z] = 0.01;
+    expect(await page.evaluate(`window.__rumbled`)).toMatchObject([0, expect.any(Number), 0, 0]);
+    await run(`window.__axes(1, 0, 0, 1, 0)`);
+    await waitFor("that one too", () => !isZombieAlive(w.zombies, z));
+    await run(`window.__axes(1, 0, 0, 0, 0)`);
+  }, 30_000);
+
+  it("Start opens that seat's own menu on the TV and the others play on; an unplugged controller's plate says so and the controller takes its seat back", async (ctx) => {
+    if (!page) return ctx.skip();
+    await tap(3, 9);
+    await page.locator('[data-testid="tv-seat-menu"][data-slot="3"]').waitFor({ timeout: 10_000 });
+    expect(await page.locator('[data-testid="tv-seat-menu"]').count()).toBe(1);
+    expect(await text("tv-seat-menu")).toMatch(/Back to game[\s\S]*Leave the game/);
+    const x = [truth(0).x, truth(3).x];
+    await run(`window.__axes(0, 1, 0, 0, 0); window.__axes(3, 1, 0, 0, 0);`);
+    await waitFor("seat 1 walks on", () => truth(0).x - x[0]! > 1);
+    expect(Math.abs(truth(3).x - x[1]!)).toBeLessThan(0.01); // the menu's seat stands still
+    await run(`window.__axes(0, 0, 0, 0, 0); window.__axes(3, 0, 0, 0, 0);`);
+    await tap(3, 1); // B closes
+    await page.waitForFunction(`document.querySelectorAll('[data-testid="tv-seat-menu"]').length === 0`, undefined, WAIT);
+    // the second controller's battery dies
+    await run(`window.__kept = window.__pads[1]; window.__pads[1] = null;`);
+    await waitFor("the server holds the seat", () => room!.state.players.get("p1")!.heldUntilTick > 0);
+    await until(`s.hudModel.tv.seats[1].state === 5 || s.hudModel.tv.seats[1].local`);
+    await page.waitForFunction(`(() => { const hud = window.__game.scene.getScene("Hud"); const texts = []; hud.children.list.forEach((c) => c.text && c.visible && texts.push(c.text)); return texts.some((t) => t.startsWith("Reconnect controller")); })()`, undefined, WAIT);
+    expect(room!.members.size).toBe(4);
+    await run(`window.__pads[1] = window.__kept;`);
+    await waitFor("the seat is back", () => room!.state.players.get("p1")!.heldUntilTick === 0);
+    await until(`seats[1].state === "in" && seats[1].slot === 1 && h.tvSurvivors[1].ready && h.tvSurvivors[1].local`);
+    const x1 = truth(1).x;
+    await run(`window.__axes(1, -1, 0, 0, 0)`);
+    await waitFor("it walks again", () => x1 - truth(1).x > 1);
+    await run(`window.__axes(1, 0, 0, 0, 0)`);
+    expect(errors).toEqual([]);
+  }, 30_000);
+
+  it("the keyboard and mouse hold one seat: Enter joins and readies, Space starts, the keys walk, the mouse aims and fires through its own view, Esc opens its menu", async (ctx) => {
+    if (!browser) return ctx.skip();
+    const kb = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const kbErrors: string[] = [];
+    kb.on("pageerror", (e: Error) => kbErrors.push(String(e?.message ?? e)));
+    try {
+      await kb.addInitScript({ content: GAMEPAD_STUB });
+      await kb.goto(`http://127.0.0.1:${(web!.httpServer!.address() as { port: number }).port}/tv`);
+      await kb.locator('[data-testid="tv-code"]').waitFor({ timeout: 60_000 });
+      const r = game!.colyseus.getRoomById(((await kb.locator('[data-testid="tv-code"]').first().innerText()) as string).trim()) as unknown as RunRoom;
+      await kb.keyboard.press("Enter");
+      await waitFor("the keyboard's seat", () => r.members.size === 1);
+      expect([...r.members.values()][0]!.name).toBe("Keyboard");
+      await kb.waitForFunction(`document.querySelector('[data-testid="tv-player"]')?.innerText.includes("Enter: ready")`, undefined, WAIT);
+      expect(await kb.locator('[data-testid="tv-kb-join"]').count()).toBe(0);
+      await kb.keyboard.press("Enter");
+      await waitFor("ready", () => r.state.players.get("p0")?.ready === true);
+      await kb.waitForFunction(`document.querySelector('[data-testid="tv-start"]').innerText.includes("Space: start")`, undefined, WAIT);
+      await kb.keyboard.press("Space");
+      await waitFor("the run", () => r.controller?.world.run.phase === "build", 20_000);
+      const w = r.controller!.world;
+      w.debug.godMode = true;
+      const me = w.players.get("p0")!;
+      await kb.waitForFunction(`(() => { const g = window.__game; const s = g.scene.isActive("Game") && g.scene.getScene("Game"); return s && s.host.tvSurvivors[0].ready && s.host.tvSurvivors[0].local && s.playerViews.get("p0") && s.hudModel.tv.seats[0].prompt === "Enter: Ready"; })()`, undefined, { ...WAIT, timeout: 25_000 });
+      // the keys walk
+      const x = me.x;
+      await kb.keyboard.down("KeyD");
+      await waitFor("walked 2 m right", () => me.x - x > 2);
+      await kb.keyboard.up("KeyD");
+      // the mouse aims: at a point up and left of where the survivor is drawn on the screen, and fires there
+      const at = (await kb.evaluate(`(() => { const s = window.__game.scene.getScene("Game"); const v = s.playerViews.get("p0"); const c = s.cameras.main; const k = window.__game.canvas.getBoundingClientRect().width / window.__game.canvas.width; return { x: (v.x - c.worldView.x) * c.zoom * k, y: (v.y - c.worldView.y) * c.zoom * k }; })()`)) as { x: number; y: number };
+      const ammo = me.loadout.slots[0].ammo;
+      await kb.mouse.move(at.x - 150, at.y - 150, { steps: 4 });
+      await kb.mouse.down();
+      await waitFor("fired", () => me.loadout.slots[0].ammo < ammo);
+      await kb.mouse.up();
+      expect(me.lastAimX).toBeLessThan(-0.5);
+      expect(me.lastAimY).toBeLessThan(-0.5);
+      // Enter readies between waves; Esc is its menu
+      await kb.keyboard.press("Escape");
+      await kb.locator('[data-testid="tv-seat-menu"][data-slot="0"]').waitFor({ timeout: 10_000 });
+      expect(await kb.locator(".in-run-menu").count()).toBe(0); // the seat's menu, not the page's
+      await kb.keyboard.press("Escape");
+      await kb.waitForFunction(`document.querySelectorAll('[data-testid="tv-seat-menu"]').length === 0`, undefined, WAIT);
+      await kb.keyboard.press("Enter");
+      await waitFor("the wave", () => r.state.phase === "wave");
+      expect(kbErrors).toEqual([]);
+    } finally {
+      await kb.close();
+    }
+  }, 30_000);
+});

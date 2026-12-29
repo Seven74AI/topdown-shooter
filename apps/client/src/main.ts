@@ -270,8 +270,6 @@ function openTv(note = tvNote): void {
   uiStore.set({ kind: "tv", room: null, note: note || TV_TEXT.opening, button: "" });
   void Promise.all([import("./net/connection"), import("./net/qr")])
     .then(async ([c, { qrPath }]) => {
-      const r = await openTvRoom(tvSeatStore, c);
-      if (!r.ok) return r.error;
       // Story 17.3 (ADR-09): each controller seat is one more connection of this page (the SDK came with `c`)
       tvSeats.configure({
         join: c.joinSeat,
@@ -285,6 +283,8 @@ function openTv(note = tvNote): void {
         },
         resumeRefusedText: (m) => resumeRefusedText(m as Parameters<typeof resumeRefusedText>[0]),
       });
+      const r = await openTvRoom(tvSeatStore, c);
+      if (!r.ok) return r.error;
       tvReloadStore.clear();
       tvNote = "";
       const link = shareLink(r.value.roomId);

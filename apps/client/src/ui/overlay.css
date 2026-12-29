@@ -4932,7 +4932,7 @@ button.lobby__district {
 .tv__kb {
   margin-top: calc(var(--tv-u) * 2);
 }
-.tv__game {
+.tv__codeline {
   margin-top: calc(var(--tv-u) * 3);
 }
 .tv__host {
@@ -5456,7 +5456,7 @@ button.lobby__district {
   color: var(--tv-dim);
   font-size: calc(var(--tvu) * 28);
 }
-.tv-page .tv__game {
+.tv-page .tv__codeline {
   margin-top: calc(var(--tvu) * 36);
   font-size: calc(var(--tvu) * 28);
 }

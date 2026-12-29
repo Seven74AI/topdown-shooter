@@ -250,7 +250,7 @@ export class TvSeats {
 
   /** Whether this slot's seat is driven here and its controller is gone (its plate says "Reconnect controller"). */
   localLost(slot: number): boolean {
-    for (const s of this.seats) if (s.slot === slot) return s.state === "lost" || !this.present(s);
+    for (const s of this.seats) if (s.slot === slot) return s.state === "lost" || s.goneS >= (this.deps?.cfg.lostGraceS ?? 0);
     return false;
   }
 

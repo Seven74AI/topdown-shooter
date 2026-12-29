@@ -152,7 +152,7 @@ export function TvScreen() {
                 Enter: join with the keyboard
               </button>
             )}
-            <p class="tv__label tv__game">
+            <p class="tv__label tv__codeline">
               Game{" "}
               <span class="tv__code" data-testid="tv-code" aria-label={`Game code ${room.code.split("").join(" ")}`}>
                 {room.code}
