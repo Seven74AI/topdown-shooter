@@ -343,7 +343,8 @@ development_status:
   17-2-menus-shop-and-building-with-a-controller: backlog
   17-3-controller-seats-on-the-tv: backlog
   17-4-shop-building-vote-and-results-on-the-tv: backlog
-  17-5-sign-in-on-the-tv-with-your-phone: backlog
+  17-5-sign-in-on-the-tv-with-your-phone: backlog  # split: 17.5a (server + phone side) and 17.5b (the TV seat UI, later)
+  17-5a-sign-in-ticket-and-the-phones-side: review
   17-6-remove-the-phone-controllers: backlog
   17-7-a-controller-paired-to-a-phone: backlog
   17-8-game-night-with-controllers: backlog  # the designer's evening

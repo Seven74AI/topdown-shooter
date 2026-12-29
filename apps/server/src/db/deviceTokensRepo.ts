@@ -22,7 +22,7 @@ import type { Account } from "./accountsRepo";
 import { boundedTransaction, type BoundedOptions, type Tx } from "./boundedTx";
 import type { Database } from "./client";
 import { readStats, type Progress } from "./progressRepo";
-import { accounts, deviceTokens, progress, savedRunPlayers, type ProgressRow } from "./schema";
+import { accounts, deviceTokens, progress, savedRunPlayers, tvTokens, type ProgressRow } from "./schema";
 
 /** Compile-time half of the merge-writers check (`mergeRules.test.ts` is the runtime half): every column has a rule. */
 type MissingMergeRule = Exclude<keyof ProgressRow, keyof typeof import("../meta/merge").MERGE_RULES>;
@@ -73,8 +73,11 @@ const viewOf = (r: Pick<ProgressRow, "accountId" | "supplies" | "lifetimeSupplie
   settings: r.settings === null ? null : parseStoredSettings(r.settings), // Story 10.1: a login on a new phone gets them
 });
 
-/** The account row is already locked by the caller (device → account → guest: review L4); the guest is locked here. */
-async function mergeGuest(tx: Tx, accountId: string, guestId: string): Promise<{ guestId: string; refunds: MergeRefunds } | null> {
+/**
+ * The account row is already locked by the caller (device → account → guest: review L4); the guest is locked here.
+ * Story 17.5a: also the guest claim of a TV seat (`tvTokensRepo.claimGuest`), under the same lock order.
+ */
+export async function mergeGuest(tx: Tx, accountId: string, guestId: string): Promise<{ guestId: string; refunds: MergeRefunds } | null> {
   const [lo, hi] = accountId < guestId ? [accountId, guestId] : [guestId, accountId];
   const locked = await tx
     .select({ id: accounts.id, username: accounts.username, mergedInto: accounts.mergedInto })
@@ -144,6 +147,7 @@ export function deviceTokensRepo(database: Database, opts: BoundedOptions = {}):
               .where(eq(accounts.id, input.accountId));
             // Review M2: a reset logs out EVERY other device of the account (a thief who knew the old password included).
             await tx.delete(deviceTokens).where(eq(deviceTokens.accountId, input.accountId));
+            await tx.delete(tvTokens).where(eq(tvTokens.accountId, input.accountId)); // Story 17.5a (B14): …and every TV
           } else if (input.expectPasswordHash !== undefined && t.passwordHash !== input.expectPasswordHash) {
             // The password changed (a reset) between the verify and this transaction: the old password no longer logs in.
             return { outcome: "stale_credentials" };

@@ -90,3 +90,34 @@ export async function countReportsForTest(database: Database): Promise<number> {
   const rows = await db.select({ n: sql<number>`count(*)::int` }).from(problemReports);
   return rows[0]?.n ?? 0;
 }
+
+/**
+ * Story 17.5a (tests only): everything an account endpoint could change for one account, as one comparable string: its
+ * `accounts` row, its `progress` row, its device and TV rows, its feedback answers and saved-run links.
+ */
+export async function accountStateForTest(database: Database, accountId: string): Promise<string> {
+  const db = await database.db();
+  const rows = async (q: ReturnType<typeof sql>): Promise<unknown[]> => ((await db.execute(q)) as unknown as { rows: unknown[] }).rows;
+  return JSON.stringify({
+    account: await rows(sql`select * from accounts where id = ${accountId}::uuid`),
+    progress: await rows(sql`select * from progress where account_id = ${accountId}::uuid`),
+    devices: await rows(sql`select token_hash from device_tokens where account_id = ${accountId}::uuid order by token_hash`),
+    tvs: await rows(sql`select id, remembered, expires_at from tv_tokens where account_id = ${accountId}::uuid order by id`),
+    feedback: await rows(sql`select * from asset_feedback where account_id = ${accountId}::uuid`),
+    saves: await rows(sql`select saved_run_id from saved_run_players where account_id = ${accountId}::uuid`),
+    reports: await rows(sql`select id from problem_reports where account_id = ${accountId}::uuid`),
+  });
+}
+
+/** Story 17.5a (tests only): move an account's TV rows back in time (`ms` ago), as if approved and last used then. */
+export async function ageTvTokensForTest(database: Database, accountId: string, ms: number): Promise<void> {
+  const db = await database.db();
+  const s = `${Math.round(ms / 1000)} seconds`;
+  await db.execute(sql`update tv_tokens set created_at = created_at - ${s}::interval, last_used_at = last_used_at - ${s}::interval, expires_at = expires_at - ${s}::interval where account_id = ${accountId}::uuid`);
+}
+
+/** Story 17.5a (tests only): an account's display name and `merged_into`. */
+export async function accountRowForTest(database: Database, accountId: string): Promise<{ displayName: string; mergedInto: string | null } | undefined> {
+  const db = await database.db();
+  return (await db.select({ displayName: accounts.displayName, mergedInto: accounts.mergedInto }).from(accounts).where(eq(accounts.id, accountId)))[0];
+}

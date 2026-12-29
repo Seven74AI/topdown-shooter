@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ipKey, roomCreateLimiter, SlidingWindowLimiter } from "./rateLimit";
+import { FailureLimiter, ipKey, roomCreateLimiter, SlidingWindowLimiter } from "./rateLimit";
 
 function limiter(limit = 3, windowMs = 1000) {
   let now = 0;
@@ -109,5 +109,37 @@ describe("roomCreateLimiter", () => {
     } finally {
       roomCreateLimiter.reset();
     }
+  });
+});
+
+describe("FailureLimiter (Story 17.5a)", () => {
+  it("blocks at the limit inside the window and lets go after it", () => {
+    let t = 1_000_000;
+    const l = new FailureLimiter(3, 1000, () => t);
+    for (let i = 0; i < 3; i++) {
+      expect(l.blocked("a")).toBe(false);
+      l.fail("a");
+    }
+    expect(l.blocked("a")).toBe(true);
+    expect(l.blocked("b")).toBe(false);
+    t += 1001;
+    expect(l.blocked("a")).toBe(false);
+  });
+
+  it("review L3: keys that are never asked about again are dropped (a sweep in fail, at most once per window)", () => {
+    let t = 1_000_000;
+    const l = new FailureLimiter(3, 1000, () => t);
+    for (let i = 0; i < 50; i++) l.fail(`idle-${i}`);
+    expect(l.size).toBe(50);
+    t += 500;
+    l.fail("later"); // inside the window: nothing is old yet, and no second sweep
+    expect(l.size).toBe(51);
+    t += 600; // the 50 are past their window; "later" is not
+    l.fail("now");
+    expect(l.size).toBe(2);
+    expect(l.blocked("later")).toBe(false);
+    t += 1001;
+    l.fail("last");
+    expect(l.size).toBe(1);
   });
 });

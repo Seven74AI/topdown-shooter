@@ -370,7 +370,7 @@ export async function ticketStillCurrent(accountId: string, guestTokenHash: stri
     timer = setTimeout(() => resolve("late"), TICKET_ROW_CHECK_MS);
   });
   try {
-    const found = repo.findByTokenHash(guestTokenHash);
+    const found = repo.findSeatByTokenHash(guestTokenHash); // Story 17.5a: a device's account, or a TV seat's play-only token
     found.catch(() => undefined);
     const r = await Promise.race([found, late]);
     if (r === "late") return accountId;
@@ -770,7 +770,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.log.info({ accountId: auth.accountId }, "join_account");
     const accounts = roomAccountsRepo();
     if (auth.accountId === null || accounts === null) return;
-    accounts.setDisplayName(auth.accountId, auth.name).catch(() => undefined);
+    accounts.setDisplayName(auth.accountId, auth.name, auth.guestTokenHash).catch(() => undefined); // Story 17.5a (B11): a TV seat's play-only token never renames
   }
 
   private join(client: RunClient): void {

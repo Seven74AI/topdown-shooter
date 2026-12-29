@@ -376,7 +376,7 @@ describe("Story 7.6 review L1: old tickets stop seating", () => {
   it("P3: the save server down or slow → the ticket counts as before (never refused, never waits past the bound)", async () => {
     const repo = roomAccountsRepo();
     if (!repo) throw new Error("no repo");
-    const spy = vi.spyOn(repo, "findByTokenHash").mockRejectedValueOnce(new Error("db down"));
+    const spy = vi.spyOn(repo, "findSeatByTokenHash").mockRejectedValueOnce(new Error("db down"));
     expect(await ticketStillCurrent("0b9f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4", "a".repeat(64))).toBe("0b9f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
     spy.mockImplementationOnce(() => new Promise(() => {})); // never answers
     const t0 = performance.now();
