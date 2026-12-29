@@ -4737,3 +4737,117 @@ As a designer, I want to test the whole mode on my TV, so that it feels good bef
 **When** the designer plays with 2 and then 4 phones on a computer plugged into the TV
 **Then** delay, frame rate, the split, readability and spawns near small views are judged and the findings fixed
 **And** the TV browsers tried are listed as working or not
+
+## Epic 17: Controllers (PlayStation and Xbox)
+
+Up to 4 controllers on the computer that drives the TV replace the phones as controllers; a controller also works on a computer alone or online, and paired to a phone. Each player on the TV plays as their own account, signed in by scanning a code with their phone. Designer 2026-12-29: "I think we can remove the tv with mobile connected. Because there are way too much lag. But it could work with controllers. The only problem I see, is how player can use their own account when playing on a single TV". Picks (2026-12-29, page `docs/controllers/index.html`): **TV A** (phone controllers removed), **SC B and C** (TV, a computer alone or online, and a controller paired to a phone), **FR A** (tilt the right stick to aim and fire), **AC A** (scan with the phone; a 6-digit code as fallback), **RM A** (the phone asks "Remember me on this TV" each time, off by default), **GU A** (a guest plays at once and can keep the rewards by scanning on Results), **KB A** (the keyboard and mouse are one seat). Kept from Epic 16: the screen seat, the diagonal split, darkness per view, the TV's display and sound, the whole run and resume. Same server, same fight rules (`sprint-change-proposal-2026-12-29-controllers.md`). Order: 17.1 → (17.2 ∥ 17.3) → (17.4 ∥ 17.5) → 17.6 → 17.8; 17.7 any time after 17.2.
+
+Button map (all stories): left stick move; right stick aim and fire; RB / R1 swap weapon; LB / L1 consumable; hold LT / L2 ping wheel (right stick picks); RT / R2 free; Start menu. Building and menus: A / ✕ place, confirm, Ready; B / ○ put away, back; X / □ rotate, or pick up a building with empty hands; Y / △ undo; d-pad ◀ ▶ previous / next build tile and menu focus; d-pad ▲ my shop. Starting numbers, in the balance files, tuned by play: move dead zone 15 %, aim-and-fire threshold 35 %, aim assist 8° as on touch, 80 ms rumble when hurt.
+
+### Story 17.1: A controller in a fight
+
+As a player on a computer, I want to fight with my controller, so that I can play from the sofa.
+
+**Acceptance Criteria:**
+
+**Given** an Xbox or PlayStation controller connected by cable or Bluetooth to a computer (Chrome, Edge, Safari, Firefox)
+**When** I press a button in the game
+**Then** the controller becomes my input: sticks, swap, consumable, ping wheel and menu follow the button map, with the same fire rule and aim assist as touch (FR A)
+**And** the prompts on screen follow the controller's family (A B X Y or ✕ ○ □ △), and the mouse or keyboard takes over again when used
+**And** a controller that disconnects mid-run opens the in-run menu and stops all input (Story 2.11's stand-still rule); it resumes when it is back
+**And** rumble follows today's vibration setting, with a no-op fallback (NR-2)
+**And** the input code is one module that can read several controllers at once (17.3), allocates nothing per frame, and its numbers are in the balance files
+**And** a report gives the measured delay from a button to the picture against the phone controller's 87 ms
+
+### Story 17.2: Menus, shop and building with a controller
+
+As a player, I want to do everything with the controller, so that I never reach for the mouse.
+
+**Acceptance Criteria:**
+
+**Given** a controller as my input on a computer
+**When** I am in the lobby, the shop, the build phase, the vote, Results, Settings or the in-run menu
+**Then** the d-pad or left stick moves a visible focus, A confirms and B goes back, on every screen
+**And** building uses Story 5.23's no-pointer path: the building is carried in front of my survivor; A places, B puts away, X rotates or picks up, Y undoes, d-pad ◀ ▶ changes tile, d-pad ▲ opens my shop
+**And** text fields (name, room code) take focus from the controller and are typed on the keyboard
+**And** every action is reachable; a test walks each screen by controller only
+
+### Story 17.3: Controller seats on the TV
+
+As a group on a sofa, I want each of us to join by pressing a button, so that we play at once.
+
+**Acceptance Criteria:**
+
+**Given** the TV page with 1 to 4 controllers
+**When** a player presses A
+**Then** a seat in the next free colour opens for that controller; the first seat is host; the keyboard and mouse can hold one seat (KB A); a fifth is told the room is full
+**And** each seat is a player of the room with its own guest or account identity, as a phone was; the server's fight rules, rewards, saves and votes are unchanged
+**And** the TV reads each controller itself and moves that survivor on the next picture, corrected to the server like a player's own survivor today
+**And** a controller that dies holds its survivor by the 8.1 rules (safe, 120 s) and its plate says "Reconnect controller"; it comes back to the same seat
+**And** the TV no longer shows a QR code to join as a controller, and a room without a TV is unchanged
+**And** any protocol bump is logged (NR-3), and an ADR records how several seats share the TV's connection
+
+### Story 17.4: Shop, building, vote and Results on the TV
+
+As a player on the TV, I want my own shop and my own choices, so that nobody waits for me.
+
+**Acceptance Criteria:**
+
+**Given** a run on the TV with controller seats
+**When** a build phase starts
+**Then** each player's shop opens in their own part of the screen, all at once, driven by their own controller; the build phase stays 30 s (a TV-only number in the balance files)
+**And** each player builds with the carry rules of 17.2 in their own view
+**And** the vote, the in-run menu and Results take each player's own controller; host choices are the first seat's
+**And** everything is readable from the sofa with 4 views
+
+### Story 17.5: Sign in on the TV with your phone
+
+As a player, I want to be myself on a friend's TV, so that I keep my unlocks and earn my rewards.
+
+**Acceptance Criteria:**
+
+**Given** a seat on the TV
+**When** it opens
+**Then** it shows a QR code (from `shareLink()`, NR-2) and offers B to play as a guest
+**And** scanning it on a signed-in phone asks "Play as <name> on this TV?" with "Remember me on this TV", off by default (RM A); Yes gives the seat my name, look and unlocks
+**And** the code works once and for 2 minutes; the TV never sees a password; a 6-digit code typed with the controller is the fallback
+**And** a remembered name is picked with the controller next time; it is saved through a `*Store.ts` module (NR-1) and can only play: no spending, no look change, no account change from the TV
+**And** the phone's Account screen lists the TVs that remember me, with Remove; the TV has "Forget me"
+**And** a guest plays with the starter kit, and on Results the seat shows a code that puts this run's rewards on the account that scans it, once (GU A)
+**And** the same account cannot hold two seats in one room
+
+### Story 17.6: Remove the phone controllers
+
+As a designer, I want the laggy mode gone, so that nobody lands on it.
+
+**Acceptance Criteria:**
+
+**Given** 17.3 to 17.5 on master
+**When** the phone controller screen, its shop and building, the input forwarding and the TV's use of a controller's view tick are removed
+**Then** a phone opening a TV room's link is told the TV is played with controllers
+**And** a normal room sends the same bytes as before; the protocol bump is logged (NR-3)
+**And** the TV game night plan and the GDD's mode lines are rewritten for controllers
+
+### Story 17.7: A controller paired to a phone
+
+As a phone player, I want to use a Bluetooth controller, so that my thumbs don't hide the screen.
+
+**Acceptance Criteria:**
+
+**Given** a controller paired to an Android phone or an iPhone
+**When** I press a button
+**Then** the touch sticks hide and the prompts follow the controller; a touch on the play area hands control back to touch, a tap on a menu does not
+**And** a text field takes focus from the controller; where the phone's keyboard does not open by itself, the field shows "tap to type"
+**And** everything else is as in 17.1 and 17.2
+**And** what could not be checked without a real phone is listed for the designer's phone test
+
+### Story 17.8: Game night with controllers
+
+As a designer, I want to test the TV with controllers, so that it feels good before friends rely on it.
+
+**Acceptance Criteria:**
+
+**Given** 17.1 to 17.6 done and deployed
+**When** the designer plays with 2 and then 4 controllers on a computer plugged into the TV
+**Then** delay, the buttons, the shop on the TV, signing in by scan and remembered names are judged and the findings fixed
+**And** the controllers and browsers tried are listed as working or not

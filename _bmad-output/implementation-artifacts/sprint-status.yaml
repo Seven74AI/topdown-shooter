@@ -50,7 +50,7 @@
 # - 8.12 and Epic 12 are in epics.md since 2026-11-26. Order: 8.12 -> 12.1 (+12.4) -> 12.2 -> 12.3, before 10.2 / 10.8 / 10.9.
 
 generated: 11-21-2026 18:20
-last_updated: 2026-12-26
+last_updated: 2026-12-29
 project: topdown-shooter
 project_key: NOKEY
 tracking_system: file-system
@@ -327,7 +327,7 @@ development_status:
 
   # Epic 16: TV mode (sprint-change-proposal-2026-12-25-tv-mode.md; picks SP B, PH A, BD A, MX A, DV A; WH: before v1, 16.2+ after 15.8)
   # Build order: 16.1 -> 16.2 -> (16.3 || 16.4) -> 16.5 -> (16.6 || 16.7) -> 16.8 -> 16.9
-  epic-16: in-progress
+  epic-16: done  # 2026-12-29: 16.9 closed by the designer's finding; phone controllers are removed by 17.6
   16-1-delay-and-split-screen-spike: done  # go: input forwarding for the delay, 4 diagonal views cost about 2x to draw; docs/art/tv-mode/spike/report.md
   16-2-the-tvs-seat: done  # PR #103, 2026-12-25, protocol 17
   16-3-phones-as-controllers: done  # PR #104, 2026-12-25
@@ -336,5 +336,15 @@ development_status:
   16-6-tv-display-and-sound: done  # part A PR #110, part B PR #111 (picks PL A, TP A, BO A, LN B), 2026-12-26
   16-7-shop-and-building-with-a-phone: done  # PR #107, 2026-12-26, protocol 19
   16-8-the-whole-run-on-the-tv: done  # PR #109, 2026-12-26, protocol 20
-  16-9-game-night-on-a-real-tv: ready-for-dev  # the designer's evening; plan docs/playtests/tv-game-night.md; 909198ad live since 2026-12-26
+  16-9-game-night-on-a-real-tv: done  # designer 2026-12-29: "way too much lag" with phones as controllers, replaced by Epic 17; was: the designer's evening; plan docs/playtests/tv-game-night.md; 909198ad live since 2026-12-26
   epic-16-retrospective: optional
+  epic-17: in-progress  # controllers; picks TV A, SC B+C, FR A, AC A, RM A, GU A, KB A (designer 2026-12-29); sprint-change-proposal-2026-12-29-controllers.md
+  17-1-a-controller-in-a-fight: backlog
+  17-2-menus-shop-and-building-with-a-controller: backlog
+  17-3-controller-seats-on-the-tv: backlog
+  17-4-shop-building-vote-and-results-on-the-tv: backlog
+  17-5-sign-in-on-the-tv-with-your-phone: backlog
+  17-6-remove-the-phone-controllers: backlog
+  17-7-a-controller-paired-to-a-phone: backlog
+  17-8-game-night-with-controllers: backlog  # the designer's evening
+  epic-17-retrospective: optional

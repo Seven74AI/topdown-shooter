@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controller proposal</title>
+<meta name="claude:search" content="A design proposal for playing a co-op zombie shooter on one TV with PlayStation or Xbox controllers instead of phones. It shows the button layout on a drawn controller, how each player signs in to their own account on a shared TV by scanning a code, and the stories to build. The reader taps one choice per question and copies the answer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one reading column; each question is a block with tap choices; a sticky answer bar at the bottom. Wet-asphalt neutrals, sodium-lamp accent. */
+:root{
+  --bg:#f3f2ee; --panel:#ffffff; --ink:#1d2024; --muted:#5d636b; --line:#d9d7d0;
+  --accent:#b26a00; --accent-ink:#ffffff; --good:#2f7d4f; --bad:#b3372f; --pick:#fff3dc;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15181c; --panel:#1e2227; --ink:#e8e6e0; --muted:#9aa0a8; --line:#343a42;
+    --accent:#f0a83a; --accent-ink:#1a1408; --good:#5fc08a; --bad:#ef7a70; --pick:#3a2e17;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15181c; --panel:#1e2227; --ink:#e8e6e0; --muted:#9aa0a8; --line:#343a42;
+  --accent:#f0a83a; --accent-ink:#1a1408; --good:#5fc08a; --bad:#ef7a70; --pick:#3a2e17;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 var(--body)}
+main{max-width:760px;margin:0 auto;padding:28px 18px 150px;display:flex;flex-direction:column;gap:34px}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:44px} h2{font-size:27px;padding-bottom:8px;border-bottom:2px solid var(--accent)} h3{font-size:21px}
+p{margin:0;max-width:65ch}
+.date{font:600 14px var(--body);color:var(--accent);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.lead{font-size:20px;line-height:1.4;margin-top:14px}
+section{display:flex;flex-direction:column;gap:14px}
+.note{color:var(--muted);font-size:15px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 13px var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+td:first-child{white-space:nowrap;font-weight:600}
+.lag{display:grid;grid-template-columns:auto 1fr auto;gap:8px 12px;align-items:center;font-size:15.5px}
+.lag .b{height:14px;border-radius:3px;background:var(--bad)} .lag .b.g{background:var(--good)}
+.lag .v{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+svg{width:100%;min-width:640px;height:auto;display:block}
+svg text{font-family:var(--body);fill:var(--ink)}
+.pad-body{fill:var(--panel);stroke:var(--ink);stroke-width:2.5}
+.pad-part{fill:var(--bg);stroke:var(--ink);stroke-width:2}
+.lead-line{stroke:var(--accent);stroke-width:1.5;fill:none}
+.lbl{font-size:15px;font-weight:600} .sub{font-size:13px;fill:var(--muted)!important}
+.q{display:flex;flex-direction:column;gap:10px}
+.q>p.code{font:600 13px var(--body);color:var(--accent);letter-spacing:.08em}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{font:inherit;color:inherit;text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:11px 13px;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:baseline}
+.opt b.c{font:700 20px var(--display);color:var(--accent);white-space:nowrap}
+.opt span.t{font-weight:600} .opt span.d{grid-column:2;color:var(--muted);font-size:15px;line-height:1.35}
+.opt .rec{display:inline-block;margin-left:6px;font:600 11.5px var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--good);border:1px solid currentColor;border-radius:99px;padding:1px 7px;vertical-align:2px;white-space:nowrap}
+.opt[aria-pressed="true"]{border-color:var(--accent);background:var(--pick)}
+.opt:focus-visible,.bar button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.tv{background:#0e1114;border:3px solid #2b3037;border-radius:8px;padding:14px;color:#e8e6e0;display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.seat{border:2px solid var(--c);border-radius:6px;padding:10px;min-height:118px;display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:1.3;min-width:0}
+.seat b{font:700 19px var(--display);color:var(--c)}
+.seat small{color:#9aa0a8;font-size:13px}
+.qr{width:54px;height:54px;border-radius:3px;background:
+  conic-gradient(#fff 25%,#111 0 50%,#fff 0 75%,#111 0) 0 0/18px 18px,#fff;border:4px solid #fff;flex:none}
+.row{display:flex;gap:10px;align-items:center}
+.btn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#e8e6e0;color:#111;font:700 13px var(--body);flex:none}
+ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px;max-width:65ch}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 18px calc(10px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar output{flex:1 1 220px;font:500 14.5px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;min-width:0}
+.bar button{font:600 16px var(--body);border-radius:8px;padding:10px 14px;cursor:pointer;border:2px solid var(--accent)}
+#copy{background:var(--accent);color:var(--accent-ink)} #reco{background:transparent;color:var(--ink)}
+@media (max-width:440px){ h1{font-size:36px} .tv{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="date">Proposal · 29 December 2026</div>
+  <h1>Controllers on the TV</h1>
+  <p class="lead">Up to 4 PlayStation or Xbox controllers, connected to the computer that drives the TV. The phones stop being controllers. Each player still plays as their own account, signed in with one scan of their phone.</p>
+  <p class="note" style="margin-top:10px">Nothing is built yet. Tap one choice per question, then Copy answer at the bottom. The recommended choices are marked.</p>
+</header>
+
+<section>
+  <h2>Why this fixes the lag</h2>
+  <p>With a phone, your thumb's move travels over Wi-Fi to the server and back to the TV before the survivor moves. A controller is read by the TV's own computer, so your survivor moves on the next picture. The server still decides hits and zombies, exactly as in a normal online game on a phone today.</p>
+  <div class="card lag">
+    <span>Phone as controller</span><span class="b" style="width:100%"></span><span class="v">87 ms or more</span>
+    <span>Controller</span><span class="b g" style="width:34%"></span><span class="v">about 30 ms</span>
+  </div>
+  <p class="note">Thumb to picture, before the TV's own delay. 87 ms was measured by a program on a good simulated line; your evening was clearly worse. 30 ms is my estimate and the first story measures it.</p>
+</section>
+
+<section>
+  <h2>The buttons</h2>
+  <p>Everything in a fight sits on the sticks and the shoulder buttons, so the right thumb never leaves the aim stick.</p>
+  <div class="card scroll">
+  <svg viewBox="0 0 720 430" role="img" aria-label="Controller with each button's action">
+    <path class="pad-body" d="M235 120 Q360 96 485 120 Q540 128 560 200 L590 320 Q596 370 556 372 Q526 372 500 330 L470 290 L250 290 L220 330 Q194 372 164 372 Q124 370 130 320 L160 200 Q180 128 235 120Z"/>
+    <rect class="pad-part" x="222" y="92" width="74" height="20" rx="8"/><rect class="pad-part" x="424" y="92" width="74" height="20" rx="8"/>
+    <rect class="pad-part" x="232" y="62" width="54" height="24" rx="8"/><rect class="pad-part" x="434" y="62" width="54" height="24" rx="8"/>
+    <circle class="pad-part" cx="238" cy="188" r="30"/><circle class="pad-part" cx="238" cy="188" r="14"/>
+    <circle class="pad-part" cx="424" cy="252" r="30"/><circle class="pad-part" cx="424" cy="252" r="14"/>
+    <path class="pad-part" d="M286 232h16v14h14v16h-14v14h-16v-14h-14v-16h14z"/>
+    <circle class="pad-part" cx="482" cy="212" r="11"/><circle class="pad-part" cx="508" cy="186" r="11"/><circle class="pad-part" cx="456" cy="186" r="11"/><circle class="pad-part" cx="482" cy="160" r="11"/>
+    <rect class="pad-part" x="372" y="176" width="22" height="11" rx="5"/>
+    <path class="lead-line" d="M208 188H120"/><text class="lbl" x="8" y="184">Move</text><text class="sub" x="8" y="201">left stick</text>
+    <path class="lead-line" d="M424 282V352"/><text class="lbl" x="352" y="372">Aim and fire</text><text class="sub" x="352" y="389">right stick</text>
+    <path class="lead-line" d="M498 102H596"/><text class="lbl" x="602" y="100">Swap weapon</text><text class="sub" x="602" y="117">RB / R1</text>
+    <path class="lead-line" d="M222 102H124"/><text class="lbl" x="8" y="100">Consumable</text><text class="sub" x="8" y="117">LB / L1</text>
+    <path class="lead-line" d="M232 74H124"/><text class="lbl" x="8" y="60">Ping wheel</text><text class="sub" x="8" y="77">hold LT / L2</text>
+    <path class="lead-line" d="M488 74H596"/><text class="lbl" x="602" y="60">Free</text><text class="sub" x="602" y="77">RT / R2 (see FR)</text>
+    <path class="lead-line" d="M294 276V352"/><text class="lbl" x="216" y="372">Build tiles</text><text class="sub" x="216" y="389">d-pad</text>
+    <path class="lead-line" d="M519 186H596"/><text class="lbl" x="602" y="184">Building</text><text class="sub" x="602" y="201">4 buttons, below</text>
+    <path class="lead-line" d="M383 176V140H560"/><text class="lbl" x="566" y="145">Menu</text>
+  </svg>
+  </div>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Button</th><th>In a fight</th><th>Building and menus</th></tr></thead>
+    <tbody>
+      <tr><td>A / ✕</td><td>—</td><td>Place, confirm, Ready</td></tr>
+      <tr><td>B / ○</td><td>—</td><td>Put away, back</td></tr>
+      <tr><td>X / □</td><td>—</td><td>Rotate; with empty hands, pick up a building</td></tr>
+      <tr><td>Y / △</td><td>—</td><td>Undo</td></tr>
+      <tr><td>D-pad ◀ ▶</td><td>—</td><td>Previous / next build tile; move in menus</td></tr>
+      <tr><td>D-pad ▲</td><td>—</td><td>Open my shop</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">Starting numbers, to tune by playing: move stick ignores the first 15 % of tilt, aim stick fires past 35 %, aim assist stays at 8° as on touch, a 80 ms rumble when hurt. The prompts on screen follow the controller: A B X Y or ✕ ○ □ △. Reviving stays automatic when you stand next to a teammate.</p>
+</section>
+
+<section>
+  <h2>Your own account on a shared TV</h2>
+  <p>The TV never asks for a password. Your phone is the key: it is already signed in to your account.</p>
+  <div class="tv" aria-label="Sketch of the TV lobby with four seats">
+    <div class="seat" style="--c:#4aa3ff"><b>Marc</b><small>Remembered on this TV</small><div class="row"><span class="btn">A</span> Ready</div></div>
+    <div class="seat" style="--c:#ffb84a"><b>Seat 2</b><div class="row"><span class="qr"></span><span>Scan to play as you<br><small>or <span class="btn">B</span> play as a guest</small></span></div></div>
+    <div class="seat" style="--c:#6fd08c"><b>Guest</b><small>Starter weapons</small><div class="row"><span class="btn">A</span> Ready</div></div>
+    <div class="seat" style="--c:#d58cff"><b>Seat 4</b><small>Press <span class="btn">A</span> on a controller to join</small></div>
+  </div>
+  <ol>
+    <li>Press A on your controller. A seat in your colour opens on the TV with a code to scan.</li>
+    <li>Scan it with your phone. The phone asks "Play as Marc on this TV?" Tap Yes.</li>
+    <li>The seat shows your name, look and unlocks. Put the phone away. About 10 seconds.</li>
+    <li>Next time on the same TV, if you chose to be remembered: pick your name with the controller. About 2 seconds.</li>
+  </ol>
+  <p class="note">Safety: the code works once and for 2 minutes. The TV is for playing only; spending Supplies and changing your look stay on your phone, so a remembered name on a friend's TV can't spend anything. Your phone's Account screen lists the TVs that remember you, with Remove.</p>
+</section>
+
+<section>
+  <h2>Shop and building on the TV</h2>
+  <p>Between waves each player's shop opens inside their own part of the TV, all four at once, driven by their own controller. Building works as with a keyboard today: you carry the building in front of your survivor and press A to place it. The build phase stays 30 seconds; if shopping with a stick proves too slow we raise it for the TV after playing.</p>
+</section>
+
+<section>
+  <h2>Your choices</h2>
+
+  <div class="q" data-q="TV">
+    <p class="code">TV · PHONES AS CONTROLLERS</p><h3>What happens to playing with the phone on the TV?</h3>
+    <div class="opts">
+      <button class="opt" data-v="A" data-rec><b class="c">TV-A</b><span class="t">Remove it<span class="rec">Recommended</span></span><span class="d">As you said. Less to keep working. Every player on the TV needs a controller (or the keyboard, see KB).</span></button>
+      <button class="opt" data-v="B"><b class="c">TV-B</b><span class="t">Keep it as a backup</span><span class="d">A friend without a controller can still join with a phone, with the lag you saw. Costs upkeep on every later change.</span></button>
+    </div>
+  </div>
+
+  <div class="q" data-q="SC">
+    <p class="code">SC · WHERE CONTROLLERS WORK</p><h3>Only on the TV, or elsewhere too?</h3>
+    <div class="opts">
+      <button class="opt" data-v="A"><b class="c">SC-A</b><span class="t">TV only</span><span class="d">Smallest build.</span></button>
+      <button class="opt" data-v="B" data-rec><b class="c">SC-B</b><span class="t">TV, and a computer alone or online<span class="rec">Recommended</span></span><span class="d">The same code reads the controller, so a desktop player with a controller comes almost free.</span></button>
+      <button class="opt" data-v="C"><b class="c">SC-C</b><span class="t">Also a controller paired to a phone</span><span class="d">The idea from November. One more story, and it can only be judged on real phones. Can be added later.</span></button>
+    </div>
+  </div>
+
+  <div class="q" data-q="FR">
+    <p class="code">FR · FIRING</p><h3>How do you shoot?</h3>
+    <div class="opts">
+      <button class="opt" data-v="A" data-rec><b class="c">FR-A</b><span class="t">Tilt the right stick to aim and fire<span class="rec">Recommended</span></span><span class="d">Same rule as on the phone, so the balance and aim assist carry over unchanged.</span></button>
+      <button class="opt" data-v="B"><b class="c">FR-B</b><span class="t">Aim with the stick, hold RT to fire</span><span class="d">Feels like a console shooter and lets you aim without wasting ammo. A new rule to balance.</span></button>
+      <button class="opt" data-v="C"><b class="c">FR-C</b><span class="t">Both, each player chooses in Settings</span><span class="d">Most freedom, a little more to build and test.</span></button>
+    </div>
+  </div>
+
+  <div class="q" data-q="AC">
+    <p class="code">AC · ACCOUNTS ON THE TV</p><h3>How does a player become themselves?</h3>
+    <div class="opts">
+      <button class="opt" data-v="A" data-rec><b class="c">AC-A</b><span class="t">Scan a code with your phone<span class="rec">Recommended</span></span><span class="d">The flow above. About 10 s, no typing, no password on the TV. A 6-digit code typed with the controller is the fallback when a camera fails.</span></button>
+      <button class="opt" data-v="B"><b class="c">AC-B</b><span class="t">Type name and password on the TV</span><span class="d">No phone needed. About a minute per player with a stick, and everyone on the sofa watches you type.</span></button>
+      <button class="opt" data-v="C"><b class="c">AC-C</b><span class="t">Guests only</span><span class="d">Nothing to build. Nobody has their unlocks or earns anything on the TV.</span></button>
+    </div>
+  </div>
+
+  <div class="q" data-q="RM">
+    <p class="code">RM · REMEMBER ME</p><h3>Does the TV remember who signed in?</h3>
+    <div class="opts">
+      <button class="opt" data-v="A" data-rec><b class="c">RM-A</b><span class="t">The phone asks each time, off by default<span class="rec">Recommended</span></span><span class="d">"Remember me on this TV": yes at home, no at a friend's.</span></button>
+      <button class="opt" data-v="B"><b class="c">RM-B</b><span class="t">Always remember</span><span class="d">Fastest. Your name stays on every TV you played on until you remove it.</span></button>
+      <button class="opt" data-v="C"><b class="c">RM-C</b><span class="t">Never remember</span><span class="d">Scan every evening.</span></button>
+    </div>
+  </div>
+
+  <div class="q" data-q="GU">
+    <p class="code">GU · GUESTS</p><h3>A player who doesn't scan?</h3>
+    <div class="opts">
+      <button class="opt" data-v="A" data-rec><b class="c">GU-A</b><span class="t">Plays at once; can keep the rewards at the end<span class="rec">Recommended</span></span><span class="d">Starter weapons. On Results their seat shows a code: scan it to put this run's Supplies on your account.</span></button>
+      <button class="opt" data-v="B"><b class="c">GU-B</b><span class="t">Plays at once; rewards are lost</span><span class="d">Simpler. A friend trying the game leaves with nothing.</span></button>
+    </div>
+  </div>
+
+  <div class="q" data-q="KB">
+    <p class="code">KB · KEYBOARD AND MOUSE</p><h3>Can the TV computer's keyboard and mouse be one seat?</h3>
+    <div class="opts">
+      <button class="opt" data-v="A" data-rec><b class="c">KB-A</b><span class="t">Yes, one seat<span class="rec">Recommended</span></span><span class="d">With 3 controllers you can still be 4. It already works in the phone-less desktop game.</span></button>
+      <button class="opt" data-v="B"><b class="c">KB-B</b><span class="t">No, controllers only</span><span class="d">Cleaner sofa play.</span></button>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>What I would build</h2>
+  <ol>
+    <li>Read the controllers: sticks, buttons, prompts, rumble. Measure the delay.</li>
+    <li>Seats on the TV: press A to join, one seat per controller, a controller that dies and comes back.</li>
+    <li>Every TV screen driven by a controller: lobby, vote, Results, menu.</li>
+    <li>Shop and building on the TV, each in their own view.</li>
+    <li>Accounts: scan to sign in, remembered names, guests.</li>
+    <li>Remove the phone controller (if TV-A).</li>
+    <li>Your game night.</li>
+  </ol>
+  <p class="note">About the size of the TV mode epic, which took two days. Kept from TV mode: the slanted split, darkness per view, the TV's display and sound, the whole run and resume. It needs a computer with Chrome or Edge; controllers connect by cable or Bluetooth. Not checked yet: four Bluetooth controllers at once on your computer.</p>
+</section>
+
+</main>
+
+<div class="bar"><div class="in">
+  <output id="out" aria-live="polite"></output>
+  <button id="reco" type="button">All recommended</button>
+  <button id="copy" type="button">Copy answer</button>
+</div></div>
+
+<script>
+const KEY = "controller-proposal-picks";
+const qs = [...document.querySelectorAll(".q")];
+let picks = {};
+function start(saved) {
+  try { picks = (saved && saved.picks) || JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { picks = {}; }
+  render();
+}
+function answer() {
+  return qs.map(q => q.dataset.q + " " + (picks[q.dataset.q] || "?")).join(", ");
+}
+function render() {
+  for (const q of qs) for (const b of q.querySelectorAll(".opt"))
+    b.setAttribute("aria-pressed", String(picks[q.dataset.q] === b.dataset.v));
+  document.getElementById("out").textContent = answer();
+  try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch (e) {}
+}
+for (const q of qs) for (const b of q.querySelectorAll(".opt")) {
+  b.type = "button";
+  b.addEventListener("click", () => { picks[q.dataset.q] = b.dataset.v; render(); });
+}
+document.getElementById("reco").addEventListener("click", () => {
+  for (const q of qs) picks[q.dataset.q] = q.querySelector("[data-rec]").dataset.v;
+  render();
+});
+document.getElementById("copy").addEventListener("click", async (e) => {
+  const btn = e.currentTarget, text = "Controllers: " + answer();
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+  catch (err) {
+    const r = document.createRange(); r.selectNodeContents(document.getElementById("out"));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = "Select and copy";
+  }
+  setTimeout(() => { btn.textContent = "Copy answer"; }, 1800);
+});
+window.claude?.hot?.snapshot(() => ({ picks }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
