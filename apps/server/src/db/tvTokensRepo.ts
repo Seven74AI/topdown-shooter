@@ -189,7 +189,9 @@ export function tvTokensRepo(database: Database, opts: BoundedOptions & { now?: 
           const guestRuns = tx.select({ runId: runRewards.runId }).from(runRewards).where(eq(runRewards.accountId, input.guestId));
           const both = await tx.select({ x: sql`1` }).from(runRewards).where(and(inArray(runRewards.accountId, mine), inArray(runRewards.runId, guestRuns))).limit(1);
           if (both.length > 0) return { outcome: "already_played" };
-          const before = await tx.select({ supplies: progress.supplies }).from(progress).where(eq(progress.accountId, input.guestId)).limit(1);
+          // Re-review L-a/L-b: the result is the account's real gain (after − before), read in this transaction with the
+          // account locked: it counts what the merge refunds (an unlock both own) and can't be stale.
+          const before = await tx.select({ supplies: progress.supplies }).from(progress).where(eq(progress.accountId, account.id)).limit(1);
           const merged = await mergeGuest(tx, account.id, input.guestId); // locks and re-checks the guest (not saved, not merged)
           if (merged === null) return { outcome: "nothing" };
           const p = await tx.select().from(progress).where(eq(progress.accountId, account.id)).limit(1);
@@ -198,7 +200,7 @@ export function tvTokensRepo(database: Database, opts: BoundedOptions & { now?: 
           return {
             outcome: "ok",
             account,
-            supplies: before[0]?.supplies ?? 0,
+            supplies: Math.max(0, row.supplies - (before[0]?.supplies ?? 0)),
             progress: { accountId: row.accountId, supplies: row.supplies, lifetimeSupplies: row.lifetimeSupplies, unlocks: row.unlocks, training: row.training, districts: row.districts, look: row.look, cosmetics: row.cosmetics, stats: readStats(row.stats) },
           };
         },

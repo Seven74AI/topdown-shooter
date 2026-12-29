@@ -192,9 +192,11 @@ Independent review on PR #114 (2026-12-29): changes needed, 1 medium, no high. F
 - [x] **L5 `approve` accepted a seat hash that is already a device token.** Fix: answers `taken`. Test: `tvLinkRoutes.test.ts` "review L5".
 - [x] **L6 The "TVs" link is hidden in portrait**: no change here; note for 17.5b added.
 - [x] **L7 The API table said forget 20 and claim 20 a minute**; the code shares the 60 / minute session limiter. Table corrected.
+- [x] **Re-review L-a / L-b (lows) The claim's result amount.** It was the guest's balance read before the guest was locked, and it left out what the merge refunds (account owns assault_rifle, guest bought it too with 300 left → said +300, real +500). Fix: the result is the scanning account's `after − before` Supplies, both read inside the claim's transaction with the account locked. The question amount is unchanged (the guest's balance), so with a refund the result can be higher than the question, never lower. Test: `tvLinkRoutes.test.ts` "re-review L-a/L-b". Checked by the main session, no further re-review.
 - [ ] **L8** goes to `deferred-work.md` (owner: main session); nothing changed here.
 
 ## Change Log
 
 - 2026-12-29: Story 17.5a built: sign-in tickets, play-only TV tokens, "My TVs", the guest claim, the client store and the phone's screens (B1–B19).
 - 2026-12-29: Review fixes (M1, L1, L2, L3, L5, L7; notes for 17.5b from L4, L6).
+- 2026-12-29: Re-review fix (L-a / L-b): the claim reports the account's real gain.

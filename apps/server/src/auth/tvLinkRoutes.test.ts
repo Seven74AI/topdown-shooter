@@ -531,6 +531,25 @@ describe("Story 17.5a: sign in on the TV with your phone (routes, PGlite)", () =
     expect((await progressRepo(database).get(me.id))?.supplies).toBe(6180);
   });
 
+  it("re-review L-a/L-b: the result is the account's real gain, a refund for an unlock both own included", async () => {
+    const me = await phone({ supplies: 100_000 });
+    const guest = await guestSeatWithRun(100_000);
+    const buy = (cookie: string) => post<{ ok: boolean; progress: { supplies: number } }>("/account/unlock", { unlockId: "assault_rifle", requestId: randomUUID() }, { cookie });
+    const mine = await buy(me.token);
+    const theirs = await buy(guest.token);
+    expect([mine.body.ok, theirs.body.ok]).toEqual([true, true]);
+    const price = 100_000 - mine.body.progress.supplies;
+    expect(price).toBeGreaterThan(0);
+    const guestBalance = theirs.body.progress.supplies; // 100,000 − price
+    const made = await post<Claim>("/account/tv/claim", { token: guest.token, runId: guest.runId });
+    const found = await post<{ supplies: number }>("/account/tv/find", { ticketId: made.body.ticketId }, { cookie: me.token });
+    expect(found.body.supplies).toBe(guestBalance); // the question: the guest's balance
+    const taken = await post<{ supplies: number; progress: { supplies: number } }>("/account/tv/accept", { ticketId: made.body.ticketId }, { cookie: me.token });
+    expect(taken.body.progress.supplies).toBe(mine.body.progress.supplies + guestBalance + price); // the merge refunds the second copy
+    expect(taken.body.supplies).toBe(guestBalance + price); // the result says what really arrived
+    expect(taken.body.supplies).toBe(taken.body.progress.supplies - mine.body.progress.supplies);
+  });
+
   it("review L5: a seat token whose hash is already a phone's device token is never approved as a TV token", async () => {
     const me = await phone();
     const victim = await phone();
