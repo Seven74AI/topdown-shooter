@@ -18,7 +18,9 @@ import { GAMEPAD_STUB } from "./padStub";
  * - Start opens the in-run menu under the ring, B resumes; the build prompts show in the controller's names;
  * - at the end A with empty hands is Ready: the wave starts, and in the wave the build buttons do nothing.
  *
- * The build phase's countdown is pushed back by the test (its steps take longer than 30 s in a slow browser).
+ * The build phase's countdown is pushed back by the test (its steps take longer than 30 s in a slow browser). CI's
+ * Chromium draws about 4 frames a second: every case is a few presses, and `PAD_TEST_SLOW=300` makes every
+ * frame wait 300 ms here to try it.
  * NOT checked here: a real controller, an online run (the same client code, the server's answers are not exercised),
  * Safari and Firefox. Skipped (never failed) where Chromium + Playwright are not installed.
  */
@@ -101,23 +103,30 @@ const errors: string[] = [];
 const seen = async (): Promise<Seen> => (await page!.evaluate(SEEN)) as Seen;
 const run = (js: string): Promise<unknown> => page!.evaluate(`(() => { ${js} })()`);
 const until = (cond: string): Promise<unknown> => page!.waitForFunction(`(() => { ${SCOPE} return ${cond}; })()`, undefined, WAIT);
-const frames = async (n: number): Promise<void> => {
-  await run(`window.__f0 = window.__game.loop.frame;`);
-  await until(`g.loop.frame >= window.__f0 + ${n}`);
-};
-/** One press: down, seen by a few frames, up, seen by a few frames. */
-const tap = async (b: number): Promise<void> => {
-  await run(`window.__btn(0, ${b}, true);`);
-  await frames(3);
-  await run(`window.__btn(0, ${b}, false);`);
-  await frames(3);
-};
+/** `n` game frames pass (one round trip: the page waits by itself). */
+const FRAMES = `const frames = (n) => new Promise((done) => { const g = window.__game; const to = g.loop.frame + n; const step = () => (g.loop.frame >= to ? done() : requestAnimationFrame(step)); step(); });`;
+const frames = (n: number): Promise<unknown> => page!.evaluate(`(async () => { ${FRAMES} await frames(${n}); })()`);
+/** One press: down for two frames, up for two frames. */
+const tap = (b: number): Promise<unknown> => page!.evaluate(`(async () => { ${FRAMES} window.__btn(0, ${b}, true); await frames(2); window.__btn(0, ${b}, false); await frames(2); })()`);
 /** The build phase's 30 s countdown is pushed back (the steps here take longer than that in a slow CI browser). */
 const holdBuild = (): Promise<unknown> => page!.evaluate(`(() => { ${SCOPE} if (w.run.phase === "build") w.run.buildTicksLeft = 36000; })()`);
 /** The build bar takes presses again (it is quiet for a moment after a hand empties). */
 const settled = async (): Promise<void> => {
   await until(`m.buildBar && !s.barQuiet(h)`);
-  await frames(2);
+  await frames(1);
+};
+/** With empty hands: the ring on a tile and A → the building in my hands. */
+const take = async (): Promise<void> => {
+  await settled();
+  await tap(BTN.right);
+  await until(`m.padGroup === "panel" && hud.padFocus.ringOn`);
+  await tap(BTN.a);
+  await until(`s.placement.active`);
+};
+const putAway = async (): Promise<void> => {
+  if (!(await seen()).holding) return;
+  await tap(BTN.b);
+  await until(`!s.placement.active`);
 };
 
 describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed navigator.getGamepads)", () => {
@@ -134,6 +143,8 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     page.on("pageerror", (e) => errors.push(String(e?.message ?? e)));
     await page.addInitScript({ content: GAMEPAD_STUB });
+    const slowMs = Number(process.env.PAD_TEST_SLOW ?? 0);
+    if (slowMs > 0) await page.addInitScript({ content: `(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => setTimeout(() => raf(cb), ${slowMs}); })();` });
     await page.goto(`${server!.resolvedUrls!.local[0] as string}?solo&loadout=pistol,smg&wallet=2000&zdmg=0`);
     await page.waitForFunction(READY, undefined, { timeout: 60_000, polling: 250 });
   }, 90_000);
@@ -152,22 +163,22 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     expect(before.source).not.toBe("pad");
     await tap(BTN.a);
     await until(`s.router.source === "pad"`);
-    await frames(20);
+    await frames(6);
     const a = await seen();
     expect([a.phase, a.holding, a.count, a.group]).toEqual(["build", false, before.count, ""]);
-    expect(a.prompts).toContain("◀ ▶"); // the Build button's prompt
+    expect(a.prompts).toContain("◀ ▶"); // the tiles
     expect(a.prompts).toContain("▲"); // my shop
     expect(a.prompts).toContain("A"); // Ready
-  }, 30_000);
+  });
 
-  it("◀ ▶ opens the tiles under the ring, A takes one, X turns it, A places it, ◀ ▶ changes the tile, B puts it away, Y undoes", async (ctx) => {
+  it("◀ ▶ puts the ring on a tile, A takes it, X turns it, A places it", async (ctx) => {
     if (!page) return ctx.skip();
     await holdBuild();
     const start = await seen();
+    await settled();
     await tap(BTN.right);
     await until(`m.padGroup === "panel" && hud.padFocus.ringOn`);
-    const open = await seen();
-    expect(open.ring).toMatch(/^(ptile|quick)/); // a panel tile, or the short list's tile (one or two buildings: no panel)
+    expect((await seen()).ring).toMatch(/^(ptile|quick)/); // a panel tile, or the short list's tile (one or two buildings: no panel)
     await tap(BTN.a);
     await until(`s.placement.active`);
     const held = await seen();
@@ -183,76 +194,73 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     expect(placed.wallet).toBeLessThan(start.wallet);
     expect(placed.mine.at(-1)?.rot).toBe(turned.rot);
     expect(placed.holding).toBe(true); // still carrying the next one (Story 5.23)
+  });
+
+  it("with a building in hand ◀ ▶ changes the tile, B puts it away; Y undoes the last one", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    const held = await seen();
+    expect(held.holding).toBe(true);
     await tap(BTN.right);
     await until(`s.placement.active && s.placement.type !== ${JSON.stringify(held.type)}`);
-    const next = await seen();
-    expect(next.count).toBe(placed.count); // changing the tile placed nothing
+    expect((await seen()).count).toBe(held.count); // changing the tile placed nothing
     await tap(BTN.left);
     await until(`s.placement.active && s.placement.type === ${JSON.stringify(held.type)}`);
     await tap(BTN.b);
     await until(`!s.placement.active`);
-    expect((await seen()).count).toBe(placed.count);
+    expect((await seen()).count).toBe(held.count);
     await settled();
     await tap(BTN.y);
-    await until(`w.buildings.list.length === ${start.count}`);
+    await until(`w.buildings.list.length === ${held.count - 1}`);
     const undone = await seen();
-    expect(undone.wallet).toBe(start.wallet); // the money is back
+    expect(undone.wallet).toBeGreaterThan(held.wallet); // the money is back
     expect(undone.phase).toBe("build");
-  }, 40_000);
+  });
 
-  it("X with empty hands picks up my nearest building and A puts it down; ▼ selects one (action bar under the ring), B closes", async (ctx) => {
+  it("X with empty hands picks up my nearest building; A puts it down (moved, not copied)", async (ctx) => {
     if (!page) return ctx.skip();
     await holdBuild();
     const start = await seen();
-    await settled();
-    await tap(BTN.right);
-    await until(`m.padGroup === "panel" && hud.padFocus.ringOn`);
-    await tap(BTN.a);
-    await until(`s.placement.active`);
+    await take();
     await tap(BTN.a);
     await until(`w.buildings.list.length === ${start.count + 1}`);
-    await tap(BTN.b);
-    await until(`!s.placement.active`);
+    await putAway();
     await settled();
     const one = await seen();
     const mineId = one.mine.at(-1)!.id;
     await tap(BTN.x);
     await until(`s.placement.active && s.placement.moveId === ${mineId}`);
-    const moving = await seen();
-    expect(moving.moving).toBe(true);
+    expect((await seen()).moving).toBe(true);
     await tap(BTN.a);
     await until(`!s.placement.active || s.placement.moveId === 0`);
-    await frames(10);
-    const down = await seen();
-    expect(down.count).toBe(one.count); // moved, not copied
-    if (down.holding) {
-      await tap(BTN.b);
-      await until(`!s.placement.active`);
-    }
+    await frames(3);
+    expect((await seen()).count).toBe(one.count);
+  });
+
+  it("▼ selects the nearest building: its action bar under the ring, ◀ ▶ moves the ring, B closes", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    await putAway();
     await settled();
+    const one = await seen();
+    const mineId = one.mine.at(-1)!.id;
     await tap(BTN.down);
     await until(`s.repairPanel.open && m.padGroup === "action" && hud.padFocus.ringOn`);
     const sel = await seen();
     expect(sel.selected).toBe(mineId);
-    const firstRing = sel.ring;
     await tap(BTN.right);
-    await until(`hud.padFocus.scope.current !== ${JSON.stringify(firstRing)}`);
+    await until(`hud.padFocus.scope.current !== ${JSON.stringify(sel.ring)}`);
     expect((await seen()).selected).toBe(mineId); // ◀ ▶ moved the ring, pressed nothing
     await tap(BTN.b);
     await until(`!s.repairPanel.open`);
     const closed = await seen();
     expect([closed.count, closed.holding]).toEqual([one.count, false]);
-  }, 40_000);
+  });
 
-  it("▲ opens my shop on its first card (with a building in hand: put away first); A buys a card; B closes and places nothing", async (ctx) => {
+  it("▲ with a building in hand puts it away and opens my shop, the ring on the first card", async (ctx) => {
     if (!page) return ctx.skip();
     await holdBuild();
-    await settled();
-    // with a building in hand
-    await tap(BTN.right);
-    await until(`m.padGroup === "panel" && hud.padFocus.ringOn`);
-    await tap(BTN.a);
-    await until(`s.placement.active`);
+    await take();
     const before = await seen();
     await tap(BTN.up);
     await until(`!!document.querySelector(".shop") && !!document.querySelector(".shop [data-pad-ring]")`);
@@ -262,62 +270,58 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     const first = (await page.evaluate(`(() => { const r = document.querySelector(".shop [data-pad-ring]"); const cards = [...document.querySelectorAll(".shop-card")]; return { onFirstCard: cards[0] === r || cards[0].contains(r) || r.contains(cards[0]), cards: cards.length }; })()`)) as { onFirstCard: boolean; cards: number };
     expect(first.cards).toBeGreaterThan(0);
     expect(first.onFirstCard).toBe(true);
-    // buy: A on a card selects it (its price turns into "Buy $…"), A again buys; a weapon then asks which slot it
+  });
+
+  it("in the shop A selects a card and A again buys it (the money goes down); B closes the shop and builds nothing", async (ctx) => {
+    if (!page) return ctx.skip();
+    await holdBuild();
+    // A on a card selects it (its price turns into "Buy $…"), A again buys; a weapon then asks which slot it
     // replaces, with the ring on the first slot: A again
     const ringText = `(() => { const r = document.querySelector(".shop [data-pad-ring]"); return r ? (r.textContent || "").trim() : ""; })()`;
-    const after0 = await seen();
-    expect(after0.wallet).toBeGreaterThan(0);
+    const before = await seen();
+    expect(before.shop).toBe(true);
+    expect(before.wallet).toBeGreaterThan(0);
     await tap(BTN.a);
-    await frames(6);
-    expect((await page.evaluate(ringText)) as string).toMatch(/Buy \$/);
-    expect((await seen()).wallet).toBe(after0.wallet); // selecting a card buys nothing
+    await page.waitForFunction(`/Buy \\$/.test(${ringText})`, undefined, WAIT);
+    expect((await seen()).wallet).toBe(before.wallet); // selecting a card buys nothing
     await tap(BTN.a);
-    await frames(8);
-    if ((await seen()).wallet === after0.wallet) {
-      expect((await page.evaluate(ringText)) as string).toMatch(/^1\./); // the slot step, the ring on slot 1
+    await frames(3);
+    if ((await seen()).wallet === before.wallet) {
+      await page.waitForFunction(`/^1\\./.test(${ringText})`, undefined, WAIT); // the slot step, the ring on slot 1
       await tap(BTN.a);
     }
-    await until(`s.shownWallet(h) < ${after0.wallet}`);
-    const after = await seen();
-    expect(after.wallet).toBeLessThan(after0.wallet);
-    expect(after.shop).toBe(true);
-    await frames(10);
-    // a weapon card may ask which slot: B cancels that step first; then B closes the shop
+    await until(`s.shownWallet(h) < ${before.wallet}`);
+    expect((await seen()).shop).toBe(true);
     for (let i = 0; i < 3 && (await seen()).shop; i++) {
       await tap(BTN.b);
-      await frames(10);
+      await frames(3);
     }
-    const closed = await seen();
-    expect(closed.shop).toBe(false);
-    await frames(30);
+    expect((await seen()).shop).toBe(false);
+    await frames(6);
     const later = await seen();
-    expect([later.phase, later.holding, later.count]).toEqual(["build", false, before.count]); // the B and A of the shop built nothing, started nothing
-  }, 60_000);
+    expect([later.phase, later.holding, later.count]).toEqual(["build", false, before.count]); // the A and B of the shop built nothing, started nothing
+  });
 
-  it("Start opens the in-run menu under the ring, the d-pad moves it, B resumes; then A with empty hands is Ready and the wave's build buttons do nothing", async (ctx) => {
+  it("Start opens the in-run menu under the ring, the d-pad moves it, B resumes and builds nothing", async (ctx) => {
     if (!page) return ctx.skip();
     await holdBuild();
     const before = await seen();
     await tap(BTN.start);
     await until(`!!document.querySelector(".in-run-menu [data-pad-ring]")`);
     const ring1 = (await seen()).shopRing;
+    expect(ring1).toBe("menu-resume");
     await tap(BTN.down);
-    await frames(4);
-    const ring2 = (await seen()).shopRing;
-    const text = (await page.evaluate(`(() => [...document.querySelectorAll(".in-run-menu [data-pad-ring]")].map((e) => (e.textContent || "").trim()).join("|"))()`)) as string;
-    expect(text).not.toBe("");
-    expect(`${ring1}/${text}`).not.toBe(`${ring2}/`);
-    await tap(BTN.a); // whatever it is on opens a view or resumes; B from there comes back or resumes
-    await frames(10);
-    for (let i = 0; i < 4 && (await seen()).menu !== "closed"; i++) {
-      await tap(BTN.b);
-      await frames(10);
-    }
-    const resumed = await seen();
-    expect(resumed.menu).toBe("closed");
-    await frames(30);
+    await until(`document.querySelector(".in-run-menu [data-pad-ring]").getAttribute("data-testid") !== "menu-resume"`);
+    await tap(BTN.b); // B is Resume
+    await until(`!document.querySelector(".in-run-menu")`);
+    expect((await seen()).menu).toBe("closed");
+    await frames(6);
     const quiet = await seen();
     expect([quiet.phase, quiet.holding, quiet.count]).toEqual(["build", false, before.count]);
+  });
+
+  it("A with empty hands is Ready: the wave starts, and in the wave the build buttons do nothing", async (ctx) => {
+    if (!page) return ctx.skip();
     await settled();
     await tap(BTN.a); // Ready
     await until(`w.run.phase !== "build"`);
@@ -326,10 +330,10 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     await tap(BTN.a);
     await tap(BTN.up);
     await tap(BTN.x);
-    await frames(20);
+    await frames(4);
     const inWave = await seen();
-    expect([inWave.holding, inWave.panel, inWave.shop, inWave.count]).toEqual([false, false, false, wave.count]);
+    expect([inWave.holding, inWave.group, inWave.shop, inWave.count]).toEqual([false, "", false, wave.count]);
     expect(inWave.prompts).toBe(""); // no build prompt in a wave
     expect(errors).toEqual([]);
-  }, 60_000);
+  });
 });

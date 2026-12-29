@@ -356,4 +356,4 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 17.2: re-pinned (was 3507199046) only because `controls.json › pad.menu` and `pad.build` (the menus' repeat and stick
  * numbers, the controller's building reach; read by the client only) change `balance.version` (checked: without them 3507199046 comes back).
  */
-const GOLDEN_DIGEST = 685862899;
+const GOLDEN_DIGEST = 1013349512;

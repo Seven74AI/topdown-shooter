@@ -39,7 +39,7 @@ so that I never reach for the mouse.
 | B9 | **d-pad ▼ selects the nearest building** within 3 m (any owner: a teammate's can be repaired): the action bar opens with the ring on it; ◀ ▶ move the ring, A presses, B closes, ▼ again goes to the next building in reach, X is Move | The epic's map has no button for Repair / Upgrade / Sell; ▼ was free |
 | B10 | X / □ with empty hands picks up **my nearest building within 3 m**, carried at once (a pick-up by tap stays pinned where it stands) | No pointer can drag a pinned building |
 | B11 | d-pad ◀ ▶ with empty hands puts the ring on the build tiles (the Build panel opens when there is one); the d-pad moves the ring, A takes the tile, B closes. With a building in my hands ◀ ▶ swap it for the previous / next tile I can take (cap and money as the bar judges; tiles I can't take are skipped) | The panel shows prices and "too dear" before a pick; in the hand the swap is instant |
-| B12 | d-pad ▲ with a building in my hands (or a building selected) puts it away / closes the bar and opens the shop when the build bar is back (within 1 s) | "▲ opens my shop" from every build state |
+| B12 | d-pad ▲ with a building in my hands (or a building selected) puts it away / closes the bar and opens the shop when the build bar is back (within 3 s) | "▲ opens my shop" from every build state |
 | B13 | Start / Options is not a menu button: in a run it opens and closes the in-run menu (17.1), elsewhere it does nothing | One meaning |
 | B14 | The left stick is a four-way switch in menus: on from 50 % of its tilt, off under 35 % (balance) | No flicker on a diagonal |
 | B15 | The prompt strip (bottom left, small): "A Select · B Back" in the family's names; on a slider "◀ ▶ Change"; on a field "Type on the keyboard". On the HUD each build button shows its controller button (A on Place and Ready, B on ✕, X on ⟳ and Move, Y on ↶, ◀ ▶ on Build, ▲ on the Shop chip). The shop's two hint lines say "press ▼" instead of "tap" | AC 5 |
@@ -56,7 +56,7 @@ The fight set (17.1) is the two sticks, RB / R1, LB / L1, LT / L2 and Start. The
 
 ## Tasks / Subtasks
 
-- [x] T1 Balance: `controls.json › pad.menu` (`repeatFirstMs` 400, `repeatMs` 120, `stickThreshold` 0.5, `stickRelease` 0.35) and `pad.build` (`reachM` 3, `shopWaitMs` 1000), schema defaults (AC 2)
+- [x] T1 Balance: `controls.json › pad.menu` (`repeatFirstMs` 400, `repeatMs` 120, `stickThreshold` 0.5, `stickRelease` 0.35) and `pad.build` (`reachM` 3, `shopWaitMs` 3000), schema defaults (AC 2)
 - [x] T2 `input/focusNav.ts` (pure): `nextFocus` (spatial navigation), `nearestFocus`, `NavRepeat`, `padNavDir` (AC 1, 2)
 - [x] T3 `input/focusScope.ts`: `FocusScope<T>` over a `FocusHost<T>` — layer follow, kept on redraw, memory per layer, `padIndex` (AC 2, 7)
 - [x] T4 `ui/domFocus.ts`: the DOM host (top dialog, focusables, ring attribute, activate / adjust / back) (AC 1–3)
@@ -115,6 +115,7 @@ Claude (Claude Code cloud session)
 - `NavRepeat` after one long frame fired a burst of repeats: it now restarts its clock from that frame.
 - A screen that opens puts the keyboard in its first field by itself; the ring could be on another field (the place remembered from the last visit). The ring now follows the field that has the keyboard (`DomFocusHost.typingIn`). Found by the every-screen walk at its second size.
 - The press that makes the controller my input in a build phase could also have been Ready: `GameScene.padBuild` now ignores the buttons of that first frame, and tells the menu driver (`PadMenu.adopt`) so the shop opened with ▲ has the ring at once.
+- CI (first run of PR #116): `padBuildDomLayout.test.ts` timed out. CI's Chromium draws about 4 frames a second (2.6 while a building is carried, with the keyboard too): the five long cases were split into nine short ones, a press is one round trip of 4 frames, and `PAD_TEST_SLOW=300` (every frame waits 300 ms) reproduces CI's pace locally (9 pass in 91 s). `pad.build.shopWaitMs` 1000 → 3000 so ▲ with full hands still opens the shop at that frame rate.
 - With one or two buildings there is no Build button (BU-3): the ◀ ▶ prompt then shows over the first tile.
 
 ### Completion Notes List
@@ -122,8 +123,8 @@ Claude (Claude Code cloud session)
 - ONE focus system: `input/focusNav.ts` (pure geometry, repeat, stick) + `input/focusScope.ts` (`FocusScope<T>` over a `FocusHost<T>`). Two hosts: `ui/domFocus.ts` (every dialog of the overlay; no per-screen code, only `data-pad-*` marks) and `scenes/hudPadFocus.ts` (the HUD's build tiles and action bar).
 - Menus: `ui/padMenu.ts` reads the controllers with its own `GamepadReader` (the fight's router keeps its own latches), one animation-frame loop, started in `main.ts` except on `/tv`.
 - Building: `scenes/padBuild.ts › routePadBuild` (pure, table-tested) sets the same `HudModel` press flags the mouse, touch and keys set; nothing new in the simulation, no net message, no protocol change.
-- Tests: 5 unit files (focusNav 16, focusScope, padBuild, hudPadFocus, padHints: 47 tests); `tools/checks/padMenusDomLayout.test.ts` (27 screens × 2 sizes + 5 step tests = 59) and `tools/checks/padBuildDomLayout.test.ts` (5) in Chromium; 17.1's `gamepadDomLayout.test.ts` still green (7).
-- `carCorner.test.ts` golden digest re-pinned (3507199046 → 685862899): only `balance.version` changed (checked: without the two new keys the old digest comes back).
+- Tests: 5 unit files (focusNav 16, focusScope, padBuild, hudPadFocus, padHints: 47 tests); `tools/checks/padMenusDomLayout.test.ts` (27 screens × 2 sizes + 5 step tests = 59) and `tools/checks/padBuildDomLayout.test.ts` (9) in Chromium; 17.1's `gamepadDomLayout.test.ts` still green (7).
+- `carCorner.test.ts` golden digest re-pinned (3507199046 → 1013349512): only `balance.version` changed (checked: without the two new keys the old digest comes back).
 
 **Not verified**
 

@@ -113,7 +113,7 @@
     },
     "build": {
       "reachM": 3,
-      "shopWaitMs": 1000
+      "shopWaitMs": 3000
     }
   }
 }

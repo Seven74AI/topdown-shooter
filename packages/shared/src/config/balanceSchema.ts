@@ -1112,7 +1112,7 @@ export const padSchema = z
     build: z
       .object({
         reachM: z.number().min(0.5).max(20).default(3),
-        shopWaitMs: z.number().int().min(0).max(5000).default(1000),
+        shopWaitMs: z.number().int().min(0).max(5000).default(3000),
       })
       .strict()
       .prefault({}),
