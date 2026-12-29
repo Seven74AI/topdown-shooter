@@ -68,7 +68,8 @@ export class TvTickets {
   private prune(): void {
     const now = this.now();
     for (const t of this.byId.values()) {
-      if (t.goneAtMs > now) continue;
+      // Review L2: a ticket being answered right now stays until `settle` or `release` (its answer must reach the TV).
+      if (t.goneAtMs > now || t.state === "busy") continue;
       this.byId.delete(t.id);
       if (this.byCode.get(t.code) === t) this.byCode.delete(t.code);
     }

@@ -101,4 +101,27 @@ describe("Story 17.5a: link and claim tickets (in memory)", () => {
     expect(tickets.begin(b.id, "link")).toBeNull(); // a claim is never approved as a sign-in
     expect(tickets.begin(b.id, "claim")).toBe(b);
   });
+
+  it("review L2: a ticket being answered when its 2 minutes end is not thrown away: the TV still gets the answer", () => {
+    const c = clock();
+    const tickets = new TvTickets(c.now);
+    const { ticket } = tickets.createLink("")!;
+    c.add(TV_TICKET_TTL_MS - 100);
+    const taken = tickets.begin(ticket.id)!; // Yes tapped at 119.9 s; the database write is under way
+    c.add(200); // 120.1 s
+    tickets.createLink(""); // any other call prunes
+    expect(tickets.waiting(ticket.id)).toBeNull(); // nobody else can answer it
+    tickets.settle(taken, "approved", { remembered: true });
+    expect(tickets.forTv(ticket.id, ticket.secretHash)).toMatchObject({ state: "approved", remembered: true });
+    c.add(ANSWER_KEEP_MS + 1);
+    expect(tickets.forTv(ticket.id, ticket.secretHash)).toBeNull();
+    // …and one whose answer failed past its time is released, then pruned like any expired ticket.
+    const other = tickets.createLink("")!.ticket;
+    c.add(TV_TICKET_TTL_MS - 100);
+    const busy = tickets.begin(other.id)!;
+    c.add(200);
+    tickets.release(busy);
+    expect(tickets.forTv(other.id, other.secretHash)).toBeNull();
+    expect(tickets.size).toBe(0);
+  });
 });

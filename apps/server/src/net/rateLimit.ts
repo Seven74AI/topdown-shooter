@@ -268,6 +268,7 @@ export const feedbackAccountLimiter = new SlidingWindowLimiter(FEEDBACK_WRITES_P
 /** Story 17.5a (B5): counts FAILURES per key; `blocked` once the window holds `limit` of them (a right answer is never counted). */
 export class FailureLimiter {
   private readonly fails = new Map<string, number[]>();
+  private sweptAt = 0;
 
   constructor(
     private readonly limit: number,
@@ -283,8 +284,18 @@ export class FailureLimiter {
   fail(rawKey: string): void {
     const key = this.keyOf(rawKey);
     const f = this.live(key);
-    f.push(this.now());
+    const now = this.now();
+    f.push(now);
     this.fails.set(key, f);
+    // Review L3: keys nobody asks about again are dropped here, at most once per window.
+    if (now - this.sweptAt < this.windowMs) return;
+    this.sweptAt = now;
+    for (const k of [...this.fails.keys()]) this.live(k);
+  }
+
+  /** Keys currently remembered (tests). */
+  get size(): number {
+    return this.fails.size;
   }
 
   reset(): void {
@@ -295,6 +306,7 @@ export class FailureLimiter {
     const cutoff = this.now() - this.windowMs;
     const f = (this.fails.get(key) ?? []).filter((t) => t > cutoff);
     if (f.length === 0) this.fails.delete(key);
+    else this.fails.set(key, f);
     return f;
   }
 }

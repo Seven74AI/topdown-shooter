@@ -202,7 +202,9 @@ export const MAX_TV_PHONE_CALLS_PER_IP_PER_MIN = 30;
 export const MAX_TV_ACTIONS_PER_ACCOUNT_PER_MIN = 10;
 /**
  * Story 17.5a (B5): WRONG 6-digit codes per account and per address in 10 minutes. With 100 tickets alive, 10 guesses
- * find one with probability 0.1 %; a hit only lets the guesser sign THEIR OWN account in on that TV seat.
+ * find one with probability 0.1 %. A guessed SIGN-IN code only lets the guesser sign THEIR OWN account in on that TV seat.
+ * A guessed CLAIM code does gain something (review L1): a stranger's guest seat's rewards go to the guesser, and the
+ * friend at that TV gets "already taken". Same odds, same limit; the QR link (128 random bits) is not guessable.
  */
 export const MAX_TV_WRONG_CODES_PER_ACCOUNT = 5;
 export const MAX_TV_WRONG_CODES_PER_IP = 10;

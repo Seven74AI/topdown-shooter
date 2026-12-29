@@ -34,7 +34,7 @@ As a player, I want to be myself on a friend's TV by scanning a code with my pho
 - **B2 The seat token is made when the ticket is made** and given only to the TV. The ticket keeps its SHA-256. Approval writes that hash to `tv_tokens`. The phone never sees the token and the server never keeps it in clear.
 - **B3 Play-only tokens have their own table, `tv_tokens`.** Every existing endpoint finds its account through `device_tokens` only (`accounts.findByTokenHash`), so a play-only token is "no account" for all of them, today's and tomorrow's, without a check to remember in each one. Only two places accept it: the room's ticket re-check and the new seat-session call. A play-only token can never become a device (`createGuest` refuses its hash).
 - **B4 Lifetimes.** Not remembered: 12 hours (one evening; the epic's "dies with the session"). Remembered: no end date, but dropped after 90 days without use (use = a seat session, counted at most once a day). 8 TVs per account at most; a ninth approval drops the one unused the longest.
-- **B5 Code guessing.** A code is typed on a phone signed in to an account. Wrong codes: 5 per account per 10 minutes and 10 per address per 10 minutes. With 100 tickets alive at once, 10 guesses hit one with probability 0.1 %. And a hit gains nothing: the guesser can only sign **their own** account in on a stranger's TV seat for one evening, where it can only play. Nothing is read from or taken from anyone else.
+- **B5 Code guessing.** A code is typed on a phone signed in to an account. Wrong codes: 5 per account per 10 minutes and 10 per address per 10 minutes. With 100 tickets alive at once, 10 guesses hit one with probability 0.1 %. A guessed **sign-in** code gains nothing: the guesser can only sign **their own** account in on a stranger's TV seat for one evening, where it can only play. A guessed **claim** code does gain something (review L1): that guest seat's rewards go to the guesser and the friend at the TV is told they were already taken. Same odds and the same limit apply; it is accepted because the gain is one guest run's Supplies at 0.1 % per 10 guesses.
 - **B6 Remove while playing: the seat finishes its run.** Its rewards are banked to the account as usual; the token gets no new join ticket and no seat in any new room. Dropping a friend's survivor mid-wave would punish the team for a tap on a phone.
 - **B7 The label** is what the TV sends when it makes the ticket (≤ 24 characters, e.g. a name from the TV's settings), else the server reads the browser from the User-Agent ("Chrome on Windows"). It comes from the TV, so it is shown as text only.
 - **B8 The guest claim is 7.6's guest merge.** A TV guest seat is a guest account, as a phone's guest is; its bank is 7.2's (one `run_rewards` row per run and account). The claim merges that guest into the account that scans (`mergeGuest`, the code a login uses): Supplies, lifetime Supplies, items, districts and stats add up by `MERGE_RULES`, the guest is retired (`merged_into`), and a late bank or top-up of that seat pays the account (7.6, 8.4–8.6 already handle it). Once: a merged guest can't be merged again. Refused when the account has a `run_rewards` row for any run the guest has one for (they played in it), so nobody is paid twice for one run. Consequence for 17.5b: a claimed guest seat needs a new guest identity (ask `seatSession()` again), and a guest seat should keep one identity until claimed.
@@ -72,7 +72,7 @@ Phone side, the `__Host-tdg` cookie names the account, which must have a usernam
 
 Errors answer `{ message }`: 400 `invalid_body`, 401 `no_account` / `need_account` (a guest phone), 403 `forbidden`, 404 `tv_ticket_gone`, 409 `already_played` / `claim_nothing`, 429 `rate_limited`, 503 `save_unavailable`.
 
-Limits per address per minute: ticket 20, poll 300, session 60, forget 20, claim 20, phone calls 30. Per account: approve / accept / remove 10 a minute; wrong codes as B5.
+Limits per address per minute: ticket 20, poll 300, session + forget + claim 60 together (one limiter), phone calls 30. Per account: approve / accept / remove 10 a minute; wrong codes as B5.
 
 ## Tasks / Subtasks
 
@@ -147,7 +147,7 @@ Claude (cloud builder session, branch `story-17-5a`).
 - **The link opens after the game's loading screen**: the boot scene sets the start screen when the city is drawn, so `main.ts` opens the TV screen on that first start screen (no change in `scenes/**`).
 - **Play-only is structural (B3):** nothing in the existing endpoints was changed to refuse the token. They read `device_tokens`; a TV token is not there. The test walks every endpoint with the token as the cookie (and in the body where a route reads one) and compares the account's rows before and after.
 - **Existing tests touched, and why:** `guestSession.test.ts` (fakes got the new `findSeatByTokenHash`), `accountAuth.test.ts` (its spy follows the room's call to `findSeatByTokenHash`), `db.test.ts` (table list + `tv_tokens`), `meta/merge.ts` (`ACCOUNT_TABLE_MERGES` gets `tvTokens`: nothing to merge, guests have no TVs).
-- **Code guessing, in plain numbers (B5):** 5 wrong codes per account and 10 per address in 10 minutes; then even the right code is refused for the rest of the window. A code lives 2 minutes among 1,000,000. With 100 codes on screens at once, the 10 guesses an address gets hit one with 0.1 % chance, and a hit only puts the guesser's own account on a stranger's TV for one evening. The QR link is not guessable (128 random bits) and is not counted.
+- **Code guessing, in plain numbers (B5):** 5 wrong codes per account and 10 per address in 10 minutes; then even the right code is refused for the rest of the window. A code lives 2 minutes among 1,000,000. With 100 codes on screens at once, the 10 guesses an address gets hit one with 0.1 % chance. A guessed sign-in code only puts the guesser's own account on a stranger's TV for one evening; a guessed claim code takes that guest seat's rewards (review L1). The QR link is not guessable (128 random bits) and is not counted.
 - **NR-2 note:** the phone calls name the account by the `__Host-tdg` cookie, as unlock, training, look, delete and logout do today. Story 13.x has to carry all of them together for the iOS shell; the TV calls carry no cookie at all (tokens in the body), so they are native-ready.
 - **Not verified:** no real phone or TV (Chromium phone emulation only); no QR code was scanned (17.5b draws it; the link was opened by URL); the claim screen ("Take +N Supplies?") was not driven in the browser (it needs a finished TV run; its API is covered by route and real-PG tests); iOS Safari's one-time-code keyboard for the code field; several game-server processes (tickets are in one process's memory, B1); the Docker stack (CI only). One browser run out of five stopped early in the upright pass on a test server that had already created several accounts from one address; a fresh server passed 29 / 29 twice. I could not see that run's failing line (only its total), so it is unexplained rather than proven to be the hourly account limit.
 
@@ -174,6 +174,27 @@ Changed
 - `apps/client/src/ui/uiState.ts` (views "tv" / "tvs", `openTvLink`), `accountModel.ts`, `AccountScreen.tsx` ("TVs" link, the two views, upright class), `overlay.css`, `apps/client/src/main.ts` (opens the link)
 - `docs/deploy.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`
 
+## Notes for 17.5b (from the review)
+
+- **A new `seatSession()` guest for each run; never reuse a guest seat's token after Results** (main session's decision, review M1). The claim is for THIS run: a fresh guest per run means the seat never carries an older run, so "Take +N Supplies?" is that run's reward. If a guest ever does carry more, the question still states exactly what will be added (the guest's whole balance).
+- **A claim is allowed while the guest seat is still in the room** (it happens on Results; review L4, decided). "One account, two seats in a room" after a claim is 17.5b's join check: the claimed guest token is dead (`tv_gone`), and the claimer's own account must not get a second seat.
+- **Show the `/tv-link` address beside the 6-digit code** (review L6): a phone held upright never sees the "TVs" link (the start screen asks to rotate), so the code alone is a dead end there; `/tv-link` opens the code entry upright.
+
+## Senior Developer Review (AI)
+
+Independent review on PR #114 (2026-12-29): changes needed, 1 medium, no high. Fix commit: see the Change Log.
+
+- [x] **M1 (medium) The claim question could understate what is added.** `claimable` showed the run's Supplies while `mergeGuest` moves the guest's whole balance (probe: older 5,000 + this run 180 → asked "+180", got "+5180"). Fix: `claimable` returns the guest's whole balance, the same number `claimGuest` reports, so question == result. Test: `tvLinkRoutes.test.ts` "review M1". 17.5b note added (fresh guest per run).
+- [x] **L1 The B5 note was wrong for claim codes.** A guessed claim code does gain a stranger's guest run. B5, the completion note and the comment in `net/limits.ts` corrected. No code change.
+- [x] **L2 `prune` could drop a ticket being answered** (begin at 119.9 s, another call at 120.1 s, settle → the TV polled "gone" while the `tv_tokens` row existed). Fix: `prune` skips `busy`. Test in `tvTickets.test.ts`.
+- [x] **L3 `FailureLimiter` kept idle keys.** Fix: a sweep in `fail()`, at most once per window. Test in `rateLimit.test.ts`.
+- [x] **L4 A claim while the guest seat is in a room**: decided, no change (see the notes for 17.5b).
+- [x] **L5 `approve` accepted a seat hash that is already a device token.** Fix: answers `taken`. Test: `tvLinkRoutes.test.ts` "review L5".
+- [x] **L6 The "TVs" link is hidden in portrait**: no change here; note for 17.5b added.
+- [x] **L7 The API table said forget 20 and claim 20 a minute**; the code shares the 60 / minute session limiter. Table corrected.
+- [ ] **L8** goes to `deferred-work.md` (owner: main session); nothing changed here.
+
 ## Change Log
 
 - 2026-12-29: Story 17.5a built: sign-in tickets, play-only TV tokens, "My TVs", the guest claim, the client store and the phone's screens (B1–B19).
+- 2026-12-29: Review fixes (M1, L1, L2, L3, L5, L7; notes for 17.5b from L4, L6).

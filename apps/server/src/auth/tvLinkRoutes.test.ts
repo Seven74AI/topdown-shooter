@@ -517,6 +517,29 @@ describe("Story 17.5a: sign in on the TV with your phone (routes, PGlite)", () =
     expect((await post("/account/tv/session", { token: guest.token })).status).toBe(401);
   });
 
+  it("review M1: a guest seat that carries an older run: the phone is asked for exactly what it then gets (the whole balance)", async () => {
+    const me = await phone({ supplies: 1000 });
+    const guest = await guestSeatWithRun(5000); // an older run of the same guest seat
+    const runId = randomUUID();
+    expect((await progressRepo(database).addSupplies(runId, guest.id, () => ({ supplies: 180, breakdown: {} }))).banked).toBe(true); // this run
+    const made = await post<Claim>("/account/tv/claim", { token: guest.token, runId });
+    const found = await post<{ supplies: number }>("/account/tv/find", { ticketId: made.body.ticketId }, { cookie: me.token });
+    expect(found.body.supplies).toBe(5180);
+    const taken = await post<{ supplies: number; progress: { supplies: number } }>("/account/tv/accept", { ticketId: made.body.ticketId }, { cookie: me.token });
+    expect(taken.body.supplies).toBe(found.body.supplies); // question == result
+    expect(taken.body.progress.supplies).toBe(1000 + 5180);
+    expect((await progressRepo(database).get(me.id))?.supplies).toBe(6180);
+  });
+
+  it("review L5: a seat token whose hash is already a phone's device token is never approved as a TV token", async () => {
+    const me = await phone();
+    const victim = await phone();
+    const r = await tvTokensRepo(database).approve({ phoneTokenHash: hashGuestToken(me.token), seatTokenHash: hashGuestToken(victim.token), label: "", remembered: true });
+    expect(r.outcome).toBe("taken");
+    expect(await tvTokensRepo(database).list(me.id)).toEqual([]);
+    expect((await accountsRepo(database).findSeatByTokenHash(hashGuestToken(victim.token)))?.id).toBe(victim.id); // still the victim's own device
+  });
+
   it("EXPLOIT a claim twice: the same ticket, a new ticket and another account all get nothing more", async () => {
     const me = await phone();
     const other = await phone();

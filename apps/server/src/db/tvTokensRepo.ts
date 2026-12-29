@@ -90,6 +90,9 @@ export function tvTokensRepo(database: Database, opts: BoundedOptions & { now?: 
           if (account === null) return { outcome: "no_account" };
           if (account.username === null) return { outcome: "need_account" };
           const now = new Date(nowMs());
+          // Review L5: a hash that is already a phone's device token never also becomes a TV token.
+          const device = await tx.select({ h: deviceTokens.tokenHash }).from(deviceTokens).where(eq(deviceTokens.tokenHash, input.seatTokenHash)).limit(1);
+          if (device.length > 0) return { outcome: "taken" };
           await tx.delete(tvTokens).where(and(eq(tvTokens.accountId, account.id), dead(now)));
           const made = await tx
             .insert(tvTokens)
@@ -158,10 +161,13 @@ export function tvTokensRepo(database: Database, opts: BoundedOptions & { now?: 
         async () => {
           const db = await database.db();
           const rows = await db
-            .select({ guestId: accounts.id, supplies: runRewards.supplies })
+            // Review M1: `supplies` is the guest's whole balance, which is exactly what `claimGuest` moves and reports
+            // (the phone's question and its result are the same number). The run's row only proves the seat banked it.
+            .select({ guestId: accounts.id, supplies: sql<number>`coalesce(${progress.supplies}, 0)`.mapWith(Number) })
             .from(deviceTokens)
             .innerJoin(accounts, eq(accounts.id, deviceTokens.accountId))
             .innerJoin(runRewards, and(eq(runRewards.accountId, accounts.id), eq(runRewards.runId, runId)))
+            .leftJoin(progress, eq(progress.accountId, accounts.id))
             .where(and(eq(deviceTokens.tokenHash, guestTokenHash), isNull(accounts.username), isNull(accounts.mergedInto)))
             .limit(1);
           return rows[0] ?? null;

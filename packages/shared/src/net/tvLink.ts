@@ -108,7 +108,7 @@ export const tvFindResponseSchema = z.object({
   ticketId: tvTicketIdSchema,
   label: tvLabelSchema,
   expiresInMs: z.number().int().nonnegative(),
-  /** A claim: the Supplies of the run the code was made for. */
+  /** A claim: the Supplies the claim will add: the guest seat's whole balance (review M1; equals `accept`'s `supplies`). */
   supplies: z.number().int().nonnegative().optional(),
 });
 export type TvFindResponse = z.infer<typeof tvFindResponseSchema>;
