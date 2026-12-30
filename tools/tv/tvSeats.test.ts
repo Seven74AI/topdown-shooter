@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, createSlot, isZombieAlive, skipWave, spawnZombie } from "@topdown/shared";
+import { MAX_PLAYERS, createSlot, downPlayer, isZombieAlive, skipWave, spawnZombie } from "@topdown/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { signTicket } from "../../apps/server/src/auth/ticket";
 import { accountsRepo } from "../../apps/server/src/db/accountsRepo";
@@ -176,7 +176,7 @@ describe("Story 17.3: controller seats on the TV", () => {
     expect(r.events.some((e) => e.type === "weapon.fired")).toBe(false); // the stick picked a ping, it did not fire
   });
 
-  it("A readies between waves, A / X vote, A on Results goes back to the lobby, and a second run starts: by controllers only", async () => {
+  it("A readies between waves and A / X vote, each after its quiet moment: by controllers only", async () => {
     const r = await start({}, true);
     await sit(r, 2);
     await play(r, 2);
@@ -204,17 +204,28 @@ describe("Story 17.3: controller seats on the TV", () => {
     skipWave(w);
     await until("the vote", () => r.tv.state.phase === "vote");
     await until("the vote's prompt", () => r.seats.promptOf(1) === "✕ Extract · □ Stay");
-    await sleep(r.world().balance.controls.pad.menu.openGuardMs + 60); // 17.4-B9: the vote takes no press in its first moments
+    // 17.4-B9: the vote takes no press in its first moments (A was being mashed for Ready, or to fire)
+    await r.press(1, PAD.a);
+    await sleep(150);
+    expect(r.truth(1).vote).toBe(0);
+    await sleep(r.world().balance.controls.pad.menu.openGuardMs + 60);
     await r.press(0, PAD.x);
     await until("seat 1: stay", () => r.truth(0).vote === 2);
     await r.press(0, PAD.a);
     await until("seat 1 changed to extract", () => r.truth(0).vote === 1);
     await r.press(1, PAD.a);
     await until("the extraction", () => r.tv.state.phase === "extract", 5000);
-    for (const p of w.players.values()) Object.assign(p, { x: w.extract.padX, y: w.extract.padY });
-    await until("Results", () => r.tv.state.phase === "results", 20_000);
-    expect(r.tv.state.resultEnding).toBe("extracted");
-    await sleep(600); // (no dawn in this rig; a press right at the cut is the vote's)
+  });
+
+  it("A on Results goes back to the lobby, not in its first 3 s, and a second run starts: by controllers only", async () => {
+    const r = await start({}, true);
+    await sit(r, 2);
+    await play(r, 2);
+    const w = r.world();
+    for (const p of w.players.values()) downPlayer(w, p); // the team is wiped
+    await until("Results", () => r.tv.state.phase === "results", 10_000);
+    expect(r.tv.state.resultEnding).toBe("wiped");
+    await sleep(600); // (no dawn in this rig)
     await r.press(1, PAD.a); // review M3: one tap this soon does not take the room off Results
     await sleep(300);
     expect(r.tv.state.phase).toBe("results");

@@ -4,7 +4,7 @@ baseline_commit: c7a108b
 
 # Story 17.4: Shop, building, vote and Results on the TV
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -46,14 +46,14 @@ so that nobody waits for me.
 
 ## Tasks / Subtasks
 
-- [ ] T1 `sim/RunRequests.ts`: generic over the narrow session it needs; `net/tvSeatRequests.ts`: a seat's requests and answers on its own connection (AC 1, 3)
-- [ ] T2 `ui/shopFlow.ts`: every function takes the store (default: the page's one) (AC 1)
-- [ ] T3 `net/tvSeatBuild.ts`: one seat's shop, carried building, pending placements, undo, the building's panel (the phone game's own parts, wired as `ControllerBuild` wires them) (AC 1, 3)
-- [ ] T4 `net/tvSeatRun.ts`: the seat's state machine in a build phase (shop / building panel / menu / hands), guards, the focus per seat; `net/tvSeats.ts`: buttons (Y, ◀ ▶), panel views in the snapshot, lobby host choices (AC 3, 4, 6)
-- [ ] T5 `net/tvHands.ts › show`; GameScene: nothing new but the keyboard seat's keys (AC 3)
-- [ ] T6 `ui/TvSeatPanels.tsx` (replaces `TvSeatMenus.tsx`), CSS, Results seat cards, lobby host hints and saved-games list (AC 1, 4, 5)
-- [ ] T7 Units; real-server rig tests in `tools/tv/tvSeatShop.test.ts`; browser check `tools/checks/tvSeatPanelsDomLayout.test.ts`; stills under `docs/controllers/stills-17-4/` (AC 5, 6)
-- [ ] T8 gate:fast, merge master, PR, CI
+- [x] T1 `sim/RunRequests.ts`: generic over the narrow session it needs; `net/tvSeatRequests.ts`: a seat's requests and answers on its own connection (AC 1, 3)
+- [x] T2 `ui/shopFlow.ts`: every function takes the store (default: the page's one) (AC 1)
+- [x] T3 `net/tvSeatBuild.ts`: one seat's shop, carried building, pending placements, undo, the building's panel (the phone game's own parts, wired as `ControllerBuild` wires them) (AC 1, 3)
+- [x] T4 `net/tvSeatRun.ts`: the seat's state machine in a build phase (shop / building panel / menu / hands), guards, the focus per seat; `net/tvSeats.ts`: buttons (Y, ◀ ▶), panel views in the snapshot, lobby host choices (AC 3, 4, 6)
+- [x] T5 `net/tvHands.ts › show`; GameScene: nothing new but the keyboard seat's keys (AC 3)
+- [x] T6 `ui/TvSeatPanels.tsx` (replaces `TvSeatMenus.tsx`), CSS, Results seat cards, lobby host hints and saved-games list (AC 1, 4, 5)
+- [x] T7 Units; real-server rig tests in `tools/tv/tvSeatShop.test.ts`; browser check `tools/checks/tvSeatPanelsDomLayout.test.ts`; stills under `docs/controllers/stills-17-4/` (AC 5, 6)
+- [x] T8 gate:fast, merge master, PR, CI
 
 ## Dev Notes
 
@@ -91,8 +91,47 @@ Claude (Claude Code cloud session)
 
 ### Debug Log References
 
+- Per-frame memory, 4 seats, node (the real-server rig, `TvSeats.frame` × 20 000 after a forced GC, load average 0.7): the frame without this story's build code 773 bytes; hands empty 878–892 (+≈30 per seat); every shop open 1 340 (+≈140 per seat: the shop's step result object each frame, the same one the single-player shop makes); controller polling alone 65. Time: 10–11 µs a frame for four seats, 179 µs with four carried buildings (the placement check, per seat). No snapshot is published while nothing changes (0 publishes in 20 000 frames in each state).
+- Slowest touched tests (3 workers): 12.5 s (17.3's TV reload case), then 10.9 s; the 17.3 whole-run case went to 20 s with this story's waits and was split in two (7.2 s and 5 s).
+
 ### Completion Notes List
+
+- **Deviation from Dev Notes › Design ("Panels are DOM … `DomFocusHost`"):** the seat's panel is a plain model (`net/tvSeatPanel.ts`: `SeatPanelView`, rows with string keys) and the focus runs on it through `SeatPanelHost implements FocusHost<string>` with 17.2's `FocusScope`. The DOM only draws it (`ui/TvSeatPanels.tsx`, the ring is `data-pad-ring` on the model's ringed row). Reason: the real-server rig (node, no DOM) can then drive and assert every panel; a click (keyboard seat) calls `tvSeats.act(chair, key)`, which ignores a key that is not a row of the seat's current panel.
+- T1–T2: `RunRequests<S extends RequestSession>`; `SeatRequests` binds a seat's room connection (made in `TvSeats.attach`, closed in `unplug`); `shopFlow` functions take a `ShopStateStore`.
+- T3: `SeatBuild`: per seat the shop state, the carried building, pending placements, undo, the building's panel; `frame(facts, buttons, input)` once per frame.
+- T4: `TvSeatRun.seatFrame` takes all nine buttons every frame (none is kept for a later screen); Start toggles the menu; phase edges; the shop opens once per build phase per chair (`shopBuild`, so a seat that comes back does not get it again); open guard (a dropped A / B restarts it); a held direction is swallowed when a layer opens; the vote guard; Ready only after `pad.build.readyQuietMs`; **a list that shrinks under the ring puts the ring on the panel's `safe` row** (shop: Close; "Replace which weapon?": Cancel; menu: its first line) instead of the next card. `TvSeats`: buttons Y ◀ ▶; `lobbyFrame` host choices (◀ ▶ next open difficulty, Y saved games with their own ring starting on Close); `setSaves`, `act`, `keyPing`.
+- T5: `TvHands.show / refuse`. The keyboard seat's keys are in `main.ts` (not GameScene): arrows, Z, 1–4.
+- T6: `TvSeatPanels` + `TvResultsSeats`; CSS under `.tv-seat-cols …`, `.tv-results-seat*`; `SavedRunRow` takes `ring`; the lobby's level row shows "◀ ▶" for the host seat; the "Click once for sound" note moves to the top left while seat 1's column shows (it sat on seat 1's line).
+- T7: units `net/tvSeatPanel.test.ts` (5), `net/tvSeats.test.ts` (+4), `ui/tvScreenWords.test.ts`; real server `tools/tv/tvSeatShop.test.ts` (6: four shops at once and own wallets, mashing A, the safe line, build by controller, a building's panel, Ready's quiet, the shop closing at the wave, host choices), `tools/tv/tvSeats.test.ts` adapted (vote guard, Results' 3 s, saved game resumed by Y ▼ A); browser `tools/checks/tvSeatPanelsDomLayout.test.ts` (13: 1–4 seats × 1280×720 and 1920×1080, shop / building panel / menu / lines, Results cards, mouse only on the keyboard seat's rows; panels put on the page's own store, no run), `tools/checks/tvSeatsDomLayout.test.ts` adapted (+2: a real run, four shops open, a seat buys, the keyboard seat's arrows and mouse). Stills: `npx tsx tools/tv/tvSeatPanelsStills.ts` → `docs/controllers/stills-17-4/`.
+- No balance number was added or changed (`controls.json` untouched: `pad.menu.openGuardMs`, `pad.build.readyQuietMs`, `pad.build.reachM`, `build.barQuietMs`, `tvSeats.resultsBackS` are reused), so the carCorner digest is as it was. No server change, no protocol bump. NR-1: nothing saved. NR-2: no URL, cookie or browser-only API added.
+- **Known limits:** (1) a seat's column can cover the street where survivors stand, another seat's carried building included (still `build-mixed.png`: Player 3 and its building are behind its own panel); B closes the panel. (2) The keyboard seat's arrows also walk (walk with WASD). (3) Per frame, an open shop makes one small object per seat (see Debug Log). (4) B13: the build phase is the room's 30 s, no TV-only number. (5) No district / city choice by controller, no chip wheel per seat (B11, B15).
+- **Not verified:** real controllers and a real TV at 3 m; Safari and Firefox; the keyboard seat building and pinging in a real browser (its shop, menu, Ready, arrows and mouse are); the selected building's colour mark on the street by eye (it goes through 16.x's hand mark, `TvHands.show` with the building's id; in the still it is under the panel).
 
 ### Notes for the merge
 
+- **17.5b (accounts on seats):** the claim code goes on each seat's spare line on Results: `ui/TvSeatPanels.tsx › TvResultsSeats`, the `<span class="tv-results-seat__extra" data-testid="tv-results-extra" data-chair={chair}>` (empty today, its height is reserved: the browser check asserts ≥ 28 units). `ResultsScreen.tsx` only mounts `<TvResultsSeats />` in its foot. This story did not touch `net/tvSeatIdentity.ts`, `net/tvChairStore.ts`, `net/tvLinkStore.ts` or the lobby seat card's sign-in area. In `ui/TvScreen.tsx` it changed only `seatWords` (returns `y` too), `TvSavedGames` (takes `seats`, `y`; calls `tvSeats.setSaves`; a Close row) and the levels row ("◀ ▶" span): expect a small, keep-both conflict there if 17.5b edits the same component. In the lobby the host seat's Y opens the saved games and ◀ ▶ change the difficulty: 17.5b must not give the host seat's Y, ◀ or ▶ another meaning in the lobby.
+- **17.6 (phones leave):** `controller/*` and the server are untouched. `ui/TvSeatMenus.tsx` is gone (`TvSeatPanels.tsx` replaces it); `TvSeatView.menu / menuItems` are replaced by `panel, ring, line, hint, money`; test ids `tv-seat-menu` → `tv-seat-panel` (`data-kind="menu" | "shop" | "act"`, `data-layer`, `data-slot`), rows `data-key`. `RunRequests` is generic (`RunRequests<NetSession>` is the default, callers unchanged). `shopFlow` functions take an optional store (default: the page's).
+- `TvSeats` snapshot has two new fields (`savesOpen`, `savesRing`); `SEAT_BTN` has `left`, `right`, `y`.
+- `tools/tv/tvSeatsRig.ts` has new helpers (`seat`, `closeShops`, `pick`); a rig test that starts a run must close the shops (or pass `shops = true` to `play`) and wait `readyQuietMs` before Ready by A.
+- New looks the designer has not picked (stills in `docs/controllers/stills-17-4/`): the shop as one list, the seat's line, the building's panel, the Results seat cards, the saved-games Close row and ring, the "◀ ▶" hint by the levels, the sound note at the top left during a run.
+
 ### File List
+
+- `_bmad-output/implementation-artifacts/17-4-shop-building-vote-and-results-on-the-tv.md` (new)
+- `apps/client/src/main.ts` (modified)
+- `apps/client/src/net/tvHands.ts` (modified)
+- `apps/client/src/net/tvSeatBuild.ts` (new)
+- `apps/client/src/net/tvSeatPanel.ts` (new), `tvSeatPanel.test.ts` (new)
+- `apps/client/src/net/tvSeatRequests.ts` (new)
+- `apps/client/src/net/tvSeatRun.ts` (modified)
+- `apps/client/src/net/tvSeats.ts` (modified), `tvSeats.test.ts` (modified)
+- `apps/client/src/sim/RunRequests.ts` (modified)
+- `apps/client/src/ui/App.tsx`, `ResultsScreen.tsx`, `SavedRunRow.tsx`, `TvScreen.tsx`, `shopFlow.ts`, `overlay.css`, `tvScreenWords.test.ts` (modified)
+- `apps/client/src/ui/TvSeatMenus.tsx` (deleted), `apps/client/src/ui/TvSeatPanels.tsx` (new)
+- `tools/tv/tvSeatShop.test.ts` (new), `tools/tv/tvSeatPanelsStills.ts` (new), `tools/tv/tvSeats.test.ts`, `tools/tv/tvSeatsRig.ts` (modified)
+- `tools/checks/tvSeatPanelsDomLayout.test.ts` (new), `tools/checks/tvSeatsDomLayout.test.ts` (modified)
+- `docs/controllers/stills-17-4/*.png` (9 stills, new)
+
+## Change Log
+
+- 2026-12-30: Story 17.4 built: each seat's shop, building, building panel, menu and line in its own column on the TV; vote guard; Results seat cards with a spare line; host choices by the first seat's controller; keyboard seat keys. Status: review.
