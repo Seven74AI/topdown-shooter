@@ -2,7 +2,7 @@
 /**
  * `node tools/ci/check-browser-ran.mjs <report.json>`: fails unless the report holds browser tests (shard.mjs
  * `isBrowserTest`: `*DomLayout.test.ts` or any test file that loads `playwright`) and every one of them PASSED. They
- * skip instead of failing when Chromium is missing, so CI shard 1 runs this after its tests (docs/ci.md).
+ * skip instead of failing when Chromium is missing, so each CI `browser` shard runs this after its tests (docs/ci.md).
  */
 import { readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
