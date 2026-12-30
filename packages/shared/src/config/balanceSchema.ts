@@ -1091,6 +1091,37 @@ export const padSchema = z
     rumbleMs: z.number().int().min(0).max(1000).default(80),
     rumbleStrong: z.number().min(0).max(1).default(0.6),
     rumbleWeak: z.number().min(0).max(1).default(0.4),
+    /**
+     * Story 17.2: menus by controller. A held d-pad or left stick moves the focus once, again after `repeatFirstMs`,
+     * then every `repeatMs`; the left stick counts as a direction from `stickThreshold` of its tilt and lets go under
+     * `stickRelease`.
+     */
+    menu: z
+      .object({
+        repeatFirstMs: z.number().int().min(50).max(2000).default(400),
+        repeatMs: z.number().int().min(30).max(1000).default(120),
+        stickThreshold: z.number().min(0.1).max(0.95).default(0.5),
+        stickRelease: z.number().min(0.05).max(0.95).default(0.35),
+        /** A dialog this controller did not open itself (a vote, a notice) takes no A / B for this long after it appears. */
+        openGuardMs: z.number().int().min(0).max(3000).default(400),
+      })
+      .strict()
+      .refine((m) => m.stickRelease <= m.stickThreshold, { message: "stickRelease must not exceed stickThreshold" })
+      .prefault({}),
+    /**
+     * Story 17.2: building by controller. X / □ (pick up) and d-pad ▼ (select) take the building whose edge is within
+     * `reachM` of my survivor (the nearest; mine only for a pick-up); d-pad ▲ pressed while holding puts the building
+     * away and opens the shop when the bar is back, for at most `shopWaitMs`.
+     */
+    build: z
+      .object({
+        reachM: z.number().min(0.5).max(20).default(3),
+        shopWaitMs: z.number().int().min(0).max(5000).default(3000),
+        /** A with empty hands is Ready only this long after the hand emptied or the last build press (a placing chain's extra A starts no wave). */
+        readyQuietMs: z.number().int().min(0).max(5000).default(1200),
+      })
+      .strict()
+      .prefault({}),
   })
   .strict()
   .refine((p) => p.aimDeadZone <= p.fireThreshold, { message: "aimDeadZone must not exceed fireThreshold" })

@@ -145,7 +145,7 @@ export function ProgressScreen() {
     <div class="menu ph" role="dialog" aria-labelledby="ph-title" data-testid="progress-hub" ref={hubRef}>
       <div class="ph-frame">
         <header class="ph-head">
-          <button type="button" class="ph-back" aria-label={HUB_TEXT.back} onClick={goBack}>
+          <button type="button" class="ph-back" data-pad-back aria-label={HUB_TEXT.back} onClick={goBack}>
             <span aria-hidden="true">‹</span>
           </button>
           <h1 id="ph-title" class="ph-title">

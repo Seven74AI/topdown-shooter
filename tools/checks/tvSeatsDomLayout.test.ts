@@ -141,6 +141,8 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
     await page.waitForFunction(`document.querySelector('[data-testid="tv-start"]').innerText.includes("MENU: start")`, undefined, WAIT);
     await tap(2, 9); // Start on a seat that is not the host: nothing
     expect(room!.state.phase).toBe("lobby");
+    // Story 17.2's single-player menu focus stays off the TV page: no ring, no hint strip after all those presses
+    expect(await run(`return document.querySelectorAll('[data-testid="pad-hints"], [data-pad-ring]').length;`)).toBe(0);
     await tap(0, 9);
     await waitFor("the run", () => room!.controller?.world.run.phase === "build", 20_000);
     world().debug.godMode = true;
@@ -221,6 +223,7 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
     await page.locator('[data-testid="tv-seat-menu"][data-slot="3"]').waitFor({ timeout: 10_000 });
     expect(await page.locator('[data-testid="tv-seat-menu"]').count()).toBe(1);
     expect(await text("tv-seat-menu")).toMatch(/Back to game[\s\S]*Leave the game/);
+    expect(await run(`return document.querySelectorAll('[data-testid="pad-hints"], [data-pad-ring]').length;`)).toBe(0); // in the run too (17.2)
     const x = [truth(0).x, truth(3).x];
     await run(`window.__axes(0, 1, 0, 0, 0); window.__axes(3, 1, 0, 0, 0);`);
     await waitFor("seat 1 walks on", () => truth(0).x - x[0]! > 1);

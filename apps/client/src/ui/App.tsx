@@ -16,6 +16,7 @@ import { ServerNotice } from "./ServerNotice";
 import { ConnectionOverlay } from "./ConnectionOverlay";
 import { SoundNote } from "./SoundNote";
 import { GfxNotice } from "./GfxNotice";
+import { PadHints } from "./PadHints";
 import { TuningPanel } from "../debug/TuningPanel";
 import { urlOptions } from "../debug/urlOptions";
 import { StressResults } from "../debug/StressResults";
@@ -50,6 +51,7 @@ export function App({ joinCode = null }: AppProps) {
       <SoundNote />
       <ServerNotice />
       <GfxNotice />
+      <PadHints />
       <RotateOverlay />
     </>
   );

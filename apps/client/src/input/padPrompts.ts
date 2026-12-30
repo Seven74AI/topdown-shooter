@@ -57,3 +57,29 @@ export const fightPrompt = (family: PadFamily, action: FightAction): string => p
 
 /** Decision 17.1-B5: the right stick's four ways on the ping chips, in chip order (1–4). */
 export const PING_STICK_ARROWS: readonly string[] = Object.freeze(["▲", "▶", "▼", "◀"]);
+
+/**
+ * Story 17.2: the build phase's buttons on the HUD and the controller button each one answers to (Epic 17's map):
+ * `id` is the HUD button's id (`HudButtons`), `button` the controller's button, or `text` for a pair (◀ ▶).
+ */
+export const BUILD_PROMPTS: readonly { readonly id: string; readonly button: PadButton | null; readonly text: string }[] = Object.freeze([
+  { id: "confirm", button: PAD.a, text: "" },
+  { id: "cancel", button: PAD.b, text: "" },
+  { id: "rotate", button: PAD.x, text: "" },
+  { id: "undo", button: PAD.y, text: "" },
+  { id: "ready", button: PAD.a, text: "" },
+  { id: "build", button: null, text: "◀ ▶" },
+  { id: "shopchip", button: PAD.up, text: "" },
+  { id: "move", button: PAD.x, text: "" },
+  { id: "repairClose", button: PAD.b, text: "" },
+]);
+
+/** The words of build prompt `i` for a controller of `family`. */
+export function buildPrompt(family: PadFamily, i: number): string {
+  const p = BUILD_PROMPTS[i];
+  if (!p) return "";
+  return p.button === null ? p.text : padPrompt(family, p.button);
+}
+
+/** Story 17.2: the menus' two buttons. */
+export const MENU_BUTTONS = Object.freeze({ confirm: PAD.a, back: PAD.b } as const);

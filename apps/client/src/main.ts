@@ -55,6 +55,7 @@ import { seatIdentity } from "./net/tvSeatIdentity";
 import { tvChairStore } from "./net/tvChairStore";
 import { SEAT_BTN, tvSeats, type SeatBtn } from "./net/tvSeats";
 import { resumeRefusedText } from "./net/lobbyStore";
+import { padMenu } from "./ui/padMenu";
 import "./ui/overlay.css";
 
 // Story 9.7a (AC 5): start fetching the HUD's Oswald faces now (the start screen shows first), so a run's HUD text is
@@ -417,6 +418,8 @@ if (tvTicket !== null) {
   });
 }
 if (ui) render(h(App, { joinCode: joinCode !== null && isRoomCode(joinCode) ? joinCode : null }), ui);
+// Story 17.2: the controller in the menus (one focus over the overlay). Not on the TV page: its seats are Stories 17.3 / 17.4.
+if (!tvPage) padMenu().start();
 if (tvPage) startSoundUntouched(soundWaits.set); // Story 16.6
 if (tvPage) {
   // Story 17.3: the TV's controller seats, once per frame in every phase, before the scenes' update (a seat's input

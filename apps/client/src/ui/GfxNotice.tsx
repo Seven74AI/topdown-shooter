@@ -21,7 +21,7 @@ export function GfxNotice() {
     );
   }
   return (
-    <div class="gfx-notice gfx-notice--banner" role="status">
+    <div class="gfx-notice gfx-notice--banner" role="status" data-pad-float>
       <span>{notice.text}</span>
       <button type="button" class="btn btn--small" onClick={() => gfxStatus.showNotice(null)}>
         OK

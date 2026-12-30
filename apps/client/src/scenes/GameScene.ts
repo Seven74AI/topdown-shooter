@@ -170,6 +170,8 @@ import { tvSeats } from "../net/tvSeats"; // Story 17.3
 import type { TvRunView } from "../net/tvSeatRun";
 import { browserGamepads } from "../input/gamepads";
 import { padLink, padLostNote, padNotice, PAD_LOST_TEXT, type PadLink } from "../input/padLink";
+import { cycleTile, nearBuilding, newPadBuildButtons, newPadBuildOut, routePadBuild, takePadBuild, type PadBuildCtx, type PadBuildState } from "./padBuild";
+import { padMenu, padMenuCaptured } from "../ui/padMenu";
 import { decayLossText, placementHintText, type HintContext } from "./blockText";
 import { ChipText, chipLeft } from "./chipText";
 import { BUILDING_TAP_TOLERANCE_M, RepairPanel, moveRefusalText, repairRefusalText, sellRefusalText, upgradeRefusalText } from "./repairPanel";
@@ -1896,6 +1898,98 @@ export class GameScene extends Phaser.Scene {
     if (k.pickUp && this.canPlace(host, blocked)) this.onPickUpKey(); // review L5: only while building is possible (5.21: also needs a selection)
   }
 
+  /** Story 17.2: the controller's build buttons of this frame, what they ask of the scene, and the ring's place (reused). */
+  private readonly padBtn = newPadBuildButtons();
+  private readonly padOut = newPadBuildOut();
+  private readonly padCtx: PadBuildCtx = { isPad: false, can: false, holding: false, selected: false, bar: false, quiet: false, readyQuiet: false };
+  private readonly padBuildState: PadBuildState = { tiles: false };
+  /** ▲ pressed with full hands or a selection: the shop opens when the build bar is back, until this clock time. */
+  private padShopUntilMs = 0;
+  /** The controller was my input on the frame before. */
+  private padWasInput = false;
+  private padWasIndex = -1;
+  /** Story 17.2 (review M1): when the hand last held something, a build button was last pressed or placing was last impossible (`time.now`). */
+  private padBusyMs = 0;
+
+  /**
+   * Story 17.2: building with the controller, once per frame after the building keys (`routePadBuild`, pure). The eight
+   * build buttons are taken every frame, so a press in a wave, under a menu or while a dialog is up never acts later.
+   */
+  private padBuild(host: SceneHost, router: InputRouter, blocked: boolean): void {
+    const m = this.hudModel;
+    const btn = takePadBuild(router.pads, router.padIndex, this.padBtn);
+    const c = this.padCtx;
+    // the press that makes the controller my input only does that (as in the menus): it places nothing, starts no wave
+    // (also the press of ANOTHER controller that takes over from the first one)
+    c.isPad = router.isPad && this.padWasInput && router.padIndex === this.padWasIndex;
+    if (router.isPad && !this.padWasInput) padMenu().adopt(router.padIndex);
+    this.padWasInput = router.isPad;
+    this.padWasIndex = router.padIndex;
+    c.can = this.canPlace(host, blocked) && !padMenuCaptured() && !m.watching;
+    c.holding = this.placement.active;
+    c.selected = this.repairPanel.open;
+    m.padActionId = c.selected ? this.repairPanel.id : 0;
+    c.bar = m.buildBar;
+    c.quiet = this.barQuiet(host);
+    const now = this.time.now;
+    // A is Ready only a while after the hand emptied, the last build press (also an A that did nothing: mashing A after
+    // a placing chain never starts the wave) or the moment placing became possible (a dialog closed, the wave ended)
+    c.readyQuiet = now - this.padBusyMs < host.world.balance.controls.pad.build.readyQuietMs;
+    if (!c.isPad || !c.can || c.holding || c.selected || this.padBuildState.tiles || btn.a || btn.b || btn.x || btn.y || btn.up || btn.down || btn.left || btn.right) this.padBusyMs = now;
+    if (!c.isPad || !c.can) this.padShopUntilMs = 0;
+    else if (now < this.padShopUntilMs && c.bar && !c.quiet && !c.holding && !c.selected) {
+      m.shopPressed = true; // ▲ of a moment ago: the bar is back
+      this.padShopUntilMs = 0;
+      padMenu().ownOpen();
+    }
+    const shopWas = m.shopPressed;
+    const o = routePadBuild(btn, m, c, this.padBuildState, this.padOut);
+    if (m.shopPressed && !shopWas) padMenu().ownOpen(); // ▲ opens my shop: the controller's own dialog (no A / B guard)
+    if (o.shopLater) this.padShopUntilMs = now + host.world.balance.controls.pad.build.shopWaitMs;
+    if (o.panel === "open" && !m.buildPanelOpen) togglePanelKey(m);
+    else if (o.panel === "close" && m.buildPanelOpen) togglePanelKey(m);
+    if (o.cycle !== 0) this.padCycle(host, o.cycle);
+    if (o.pickUp || o.select) {
+      const me = host.world.players.get(host.localPlayerId);
+      const pv = this.playerViews.get(host.localPlayerId);
+      const reach = host.world.balance.controls.pad.build.reachM;
+      const x = pv?.x ?? me?.x ?? 0;
+      const y = pv?.y ?? me?.y ?? 0;
+      if (o.pickUp) {
+        const id = nearBuilding(host.world.buildings.list, x, y, reach, host.localPlayerId);
+        // carried at once (a pick-up by tap stays pinned where it stands; no pointer can drag it here)
+        if (id !== 0 && this.pickUp(host, id)) this.placement.unpin(true);
+      } else {
+        const id = nearBuilding(host.world.buildings.list, x, y, reach, "", this.repairPanel.id);
+        const b = id !== 0 ? buildingById(host.world, id) : undefined;
+        if (b) this.repairPanel.tap(host.world, (b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
+      }
+    }
+  }
+
+  /** Story 17.2: ◀ ▶ while holding: put the building away and take the previous / next tile I can take (cap, then money, as the bar judges). */
+  private padCycle(host: SceneHost, dir: number): void {
+    const p = this.placement;
+    if (!p.active || p.moveId !== 0) return; // a building being moved is not a tile
+    const items = buildBarItems(host.world.balance, localUnlocks(host));
+    const world = host.world;
+    const owned = ownedCount(world, host.localPlayerId) + this.pending.count;
+    const cap = world.balance.buildings.maxPerPlayer;
+    const wallet = this.shownWallet(host);
+    let from = -1;
+    for (let i = 0; i < items.length; i++) if ((items[i] as { id: string }).id === p.type) from = i;
+    let to = -1;
+    if (from >= 0) to = cycleTile(items.length, from, dir, (i) => pickError(owned, cap, wallet, (items[i] as { price: number }).price) === null);
+    const item = to >= 0 ? items[to] : undefined;
+    if (!item) return;
+    p.cancel();
+    this.hudModel.placementActive = false;
+    this.hudModel.confirmPressed = this.hudModel.rotatePressed = false; // an A / X of the same frame was for the old item
+    this.handEmptiedMs = this.time.now;
+    this.startPlacement(item.id);
+    if (this.placement.active) holdBuildingInput(this.input_);
+  }
+
   /** Story 5.23 (AC 12, D16): M picks up the building selected in the action bar (Story 5.21's `pickUpSelected`: the ✥ Move path). */
   private onPickUpKey(): void {
     this.pickUpSelected();
@@ -2797,6 +2891,7 @@ export class GameScene extends Phaser.Scene {
     // Story 8.7: the ping button, F, 1–4 while the wheel is open (before the build keys take the digit), and the send.
     pingFrame(this.hudModel, router.kbm, host, linkStore.get().status === "ok", this.running && !this.gameOver && !this.stressMode && screen.kind === "playing", menuOpen || shopOpen, this.placement.active || this.repairPanel.open, this.time.now, router.isPad ? router.padPing : null);
     this.buildKeys(host, router, menuOpen || shopOpen); // Story 5.23: R, Space, 1–7, Z, M (latches taken every frame)
+    this.padBuild(host, router, menuOpen || shopOpen); // Story 17.2: A, B, X, Y and the d-pad (taken every frame)
     // Story 5.18 (review M2): the pending placements' frame order lives in `runPendingFrame` (shared with
     // the netsim test): match → placement step … input (`beforeHostStep`) → send → host step → match +
     // timeouts → refusals (Story 3.4: the server, or solo, said no) to the oldest unanswered box.

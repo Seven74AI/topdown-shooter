@@ -124,7 +124,7 @@ Claude (Claude Code cloud session)
 - **Second merge of master (17.1 follow-up, PR #118):** one conflict, the golden digest. Master's is 4280750095; with `controls.tvSeats` on top it is **1379698881** (re-pinned; the cause is the `tvSeats` block of the balance schema, whose defaults are part of the balance with or without the JSON block).
 - **CI on 209f277 still red on shard 1 (the seats' browser check only):** on the CI machine the TV's scene never became usable within the waits (the page crawled); not reproduced locally, also not with the browser's CPU slowed 6×. `bac44d1` launches Chromium as the other browser checks do (no forced SwiftShader flags), uses `?fx=low`, and logs the scene's start.
 - `npx tsx tools/perf/tvSeatDelay.ts 60 150`: see `docs/controllers/delay-17-3.md`.
-- `GOLDEN_DIGEST`: the real pin on master was 4280750095 → **1379698881** with `controls.tvSeats` (review L6; an earlier line here named an intermediate value from before 17.1's follow-up) → **2588844286** with `tvSeats.resultsBackS` (review M3).
+- `GOLDEN_DIGEST`: the real pin on master was 4280750095 → **1379698881** with `controls.tvSeats` (review L6; an earlier line here named an intermediate value from before 17.1's follow-up) → **2588844286** with `tvSeats.resultsBackS` (review M3) → **1869452903** on the tree merged with Story 17.2 (master had 1362768179).
 
 ### Completion Notes List
 
@@ -244,3 +244,4 @@ Changed:
 - 2026-12-29: after the parent's note on 17.1 / 17.5a: B20 (focus), B21 (identity stays), stale presses dropped on every screen change.
 - 2026-12-30: review fixes H1, M1–M3, L2, L4–L6 (see "Senior Developer Review (AI)"); master (PR #119) merged; digest 2588844286.
 - 2026-12-30: re-review round 1: M-a (a taken-over TV tab closes its seats), L-a (stray test report removed).
+- 2026-12-30: master merged with Story 17.2 (PR #116). Conflicts, all keep-both: `main.ts` imports, `controls.json` (`pad.menu` / `pad.build` next to `tvSeats`), the digest (re-pinned 1869452903). Checked on the merged tree: 17.2's menu driver does not start on `/tv` (`if (!tvPage) padMenu().start()`), the Game scene does not poll controllers for its router there (`padIndex` stays −1, so `takePadBuild` reads nothing: a seat's A/B is read once, by its seat), and the browser check asserts no focus ring and no hint strip on `/tv` in the lobby and in a run; 17.2's own browser checks (`padMenusDomLayout`, `padBuildDomLayout`) still pass, so solo play keeps it.

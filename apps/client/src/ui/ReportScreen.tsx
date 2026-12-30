@@ -72,7 +72,7 @@ export function ReportCard({ onClose, send = sendReport, testId = "report-card" 
         </p>
         <p class="rp-what">{REPORT_TEXT.sentHint}</p>
         <div class="rp-actions">
-          <button ref={closeRef} type="button" class="ph-btn ph-btn--confirm ac-btn" onClick={onClose} data-testid="report-close">
+          <button ref={closeRef} type="button" data-pad-back class="ph-btn ph-btn--confirm ac-btn" onClick={onClose} data-testid="report-close">
             {REPORT_TEXT.close}
           </button>
         </div>
@@ -120,7 +120,7 @@ export function ReportCard({ onClose, send = sendReport, testId = "report-card" 
         <button type="submit" class="ph-btn ph-btn--confirm ac-btn" disabled={busy} aria-busy={busy} data-testid="report-send">
           {busy ? REPORT_TEXT.sending : REPORT_TEXT.send}
         </button>
-        <button type="button" class="ph-btn ac-btn" disabled={busy} onClick={onClose} data-testid="report-cancel">
+        <button type="button" data-pad-back class="ph-btn ac-btn" disabled={busy} onClick={onClose} data-testid="report-cancel">
           {REPORT_TEXT.cancel}
         </button>
       </div>
