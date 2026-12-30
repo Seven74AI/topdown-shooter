@@ -25,6 +25,7 @@ import {
   TV_POLL_PATH,
   TV_REFUSE_PATH,
   TV_REMOVE_PATH,
+  TV_SAVED_RUNS_PATH,
   TV_SESSION_PATH,
   TV_TICKET_PATH,
   TV_TICKET_TTL_MS,
@@ -37,6 +38,7 @@ import {
   tvProfileSchema,
   tvSeatSessionSchema,
   tvTicketResponseSchema,
+  type SavedRunSummary,
   type TvAcceptResponse,
   type TvClaimResponse,
   type TvFindResponse,
@@ -170,6 +172,28 @@ export const createClaim = (guestToken: string, runId: string, over: Partial<TvL
 /** The same wait for a claim ticket: "claimed" (with the account's name), "gone" or "cancelled". */
 export const waitForClaim = (claim: { ticketId: string; expiresInMs?: number }, guestToken: string, opts: { signal?: AbortSignal } = {}, over: Partial<TvLinkDeps> = {}): Promise<TvWaitResult> =>
   waitForTicket({ ticketId: claim.ticketId, seatToken: guestToken, ...(claim.expiresInMs === undefined ? {} : { expiresInMs: claim.expiresInMs }) }, opts, over);
+
+const str = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
+/** The saved-games list as sent, shape-checked like `savedRuns.ts` (a malformed row is dropped). */
+const savedRunsParser: Parser<SavedRunSummary[]> = {
+  safeParse(value) {
+    if (!Array.isArray(value)) return { success: false };
+    const rows: SavedRunSummary[] = [];
+    for (const v of value) {
+      const r = v as Record<string, unknown> | null;
+      if (typeof r !== "object" || r === null || typeof r.id !== "string" || typeof r.wave !== "number" || !Array.isArray(r.names)) continue;
+      const names = r.names.filter((n): n is { name: string; slot: number } => typeof n === "object" && n !== null && typeof (n as { name?: unknown }).name === "string").map((n) => ({ name: str(n.name, 24), slot: Number(n.slot) || 0 }));
+      rows.push({ id: r.id.slice(0, 36), district: str(r.district, 32), wave: Math.max(0, Math.floor(r.wave)), names, savedAt: str(r.savedAt, 40), expiresAt: str(r.expiresAt, 40) });
+    }
+    return { success: true, data: rows.slice(0, 3) };
+  },
+};
+
+/**
+ * Story 17.5b (B17): the saved games of the seat that holds `token` (its account's, or its guest's): the host seat's
+ * list on the TV. Read-only; the resume itself goes through that seat's room connection.
+ */
+export const seatSavedRuns = (token: string, over: Partial<TvLinkDeps> = {}): Promise<TvLinkResult<SavedRunSummary[]>> => tv(TV_SAVED_RUNS_PATH, { token }, savedRunsParser, over);
 
 // ── The TV's remembered profiles (NR-1) ──
 

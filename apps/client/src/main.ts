@@ -45,7 +45,7 @@ import { soundWaits } from "./audio/soundWaits";
 import { TV_RETRY_MS, TV_TEXT, openTvRoom, tvErrorNote, tvLostNote, tvOnlineUi } from "./net/tvPage";
 import type { TvRoomCard } from "./ui/uiState";
 import { controllerRun, controllerUi } from "./controller/controllerRun";
-import { shareLink } from "./ui/share";
+import { shareLink, tvLinkUrl } from "./ui/share";
 import { linkStore } from "./net/linkMonitor";
 import { NET_PROTOCOL_VERSION, RECONNECT, shouldRescueReload } from "@topdown/shared";
 import { signalBootLoader } from "./ui/bootLoaderSignal";
@@ -53,6 +53,7 @@ import { installHintStore } from "./install/installHint";
 import { browserGamepads } from "./input/gamepads";
 import { seatIdentity } from "./net/tvSeatIdentity";
 import { tvChairStore } from "./net/tvChairStore";
+import * as tvLinkStore from "./net/tvLinkStore";
 import { SEAT_BTN, tvSeats, type SeatBtn } from "./net/tvSeats";
 import { resumeRefusedText } from "./net/lobbyStore";
 import { padMenu } from "./ui/padMenu";
@@ -277,6 +278,7 @@ function openTv(note = tvNote): void {
         join: c.joinSeat,
         identity: seatIdentity,
         store: tvChairStore,
+        signIn: { link: tvLinkStore, linkUrl: (ticketId) => tvLinkUrl(ticketId), now: Date.now }, // Story 17.5b: the seat's card and the guest's claim
         cfg: clientBalance().controls.tvSeats,
         pad: clientBalance().controls.pad,
         dawnEndsAtMs: () => {
