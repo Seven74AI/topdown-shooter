@@ -428,6 +428,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
    * closes itself.
    */
   tvRoom = false;
+  /** Story 17.6 (review L2): the hash of the guest token this TV room was made with ("" in a normal room). */
+  private tvTokenHash = "";
   screen: ScreenSeat | null = null;
   /** Story 16.2: the TV's report as decoded (reused). */
   private readonly screenReport: ScreenReport = { viewTick: -1, ack: -1, sendMs: -1 };
@@ -775,7 +777,9 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     if (auth.screen === true) return this.joinScreen(client, auth);
     // Story 17.6: a TV room is played with the controllers of its TV's computer. Its players are the seats that TV's page
     // opens (ADR-09), which name the TV by its guest token; anyone else (a phone with the code or the link) is told so.
-    if (this.screen !== null && auth.seatOfHash !== this.screen.guestTokenHash) throw refuse("tv_controllers");
+    // Review L2: asked of the room (its TV's token, kept for the room's life), not of the live seat: `closeSaved` drops that
+    // seat a moment before the room closes, and a TV that is only away keeps its seats joining.
+    if (this.tvRoom && auth.seatOfHash !== this.tvTokenHash) throw refuse("tv_controllers");
     const key = seatKey(auth);
     // Story 8.3 (H3, E8-H2): a removed seat never joins this room again (lobby or any later run).
     if (this.bannedSeats.some((b) => sameSeat(b, auth))) throw refuse("removed");
@@ -860,7 +864,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private takeScreen(options: { role?: unknown; guestToken?: unknown }): void {
     if (options.role !== "screen" || typeof options.guestToken !== "string") return;
     this.tvRoom = true;
-    this.screen = new ScreenSeat(hashGuestToken(options.guestToken));
+    this.tvTokenHash = hashGuestToken(options.guestToken);
+    this.screen = new ScreenSeat(this.tvTokenHash);
   }
 
   private screenPlaces(): number {

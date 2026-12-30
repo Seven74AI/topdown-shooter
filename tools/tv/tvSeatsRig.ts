@@ -6,6 +6,7 @@
 import { Client, type Room } from "@colyseus/sdk";
 import { DOWNTOWN_MAP, NET_NONE, NET_PROTOCOL_VERSION, RUN_ROOM_NAME, S2C, SCREEN_NAME, type PlayerInput, type PlayerState, type RunStateView, type SimEvent, type World } from "@topdown/shared";
 import { randomBytes } from "node:crypto";
+import { startLagLine } from "../netaudit/lagLine";
 import { FakeGamepad, PAD } from "../../apps/client/src/input/fakeGamepad";
 import type { PadButton } from "../../apps/client/src/input/gamepads";
 import { NetSession, SCREEN_PLAYER_ID, type NetRoomLike } from "../../apps/client/src/net/session";
@@ -54,6 +55,8 @@ export interface SeatsRigOptions {
   signIn?: SignInDeps;
   /** Story 17.5b: who a seat is (the game's own `seatIdentity` over the test server), given this page's chair store. */
   identity?: (chairs: TvChairStore) => (chair: number, as?: SeatAccount, how?: "renew" | "back") => Promise<SeatIdentity>;
+  /** Story 17.6 (review M1): the TV page's line to the server (its own connection and every seat's), as `lagLine.ts` makes it. */
+  line?: { rttMs: number; jitterMs: number };
 }
 
 export interface SeatsRig {
@@ -115,18 +118,23 @@ const options = (intent: "create" | "join", name: string, guestToken: string, ex
   ...extra,
 });
 
-/** The server's refusal → what the seats do with it (`connection.ts › recoveryFailure`'s rule). */
+/**
+ * The server's refusal → what the seats do with it: a copy of `connection.ts › recoveryFailure`'s rule (that module needs
+ * a browser, so it can't be imported here). Keep the two lists the same.
+ */
 function failure(e: unknown): Extract<SeatJoinResult, { ok: false }> {
   const message = String((e as { message?: unknown } | null)?.message ?? "");
   const code = (e as { code?: unknown } | null)?.code;
-  const reason = typeof code !== "number" ? "network" : message === "seat_kept" ? "seat_kept" : message === "removed" ? "removed" : ["run_started", "balance_mismatch", "invalid_options", "already_joined", "run_full", "screen_taken"].includes(message) || (code === 522 && /not found/i.test(message)) ? "gone" : "network";
+  const gone = ["run_started", "balance_mismatch", "invalid_options", "already_joined", "run_full", "screen_taken", "tv_controllers"];
+  const reason = typeof code !== "number" ? "network" : message === "seat_kept" ? "seat_kept" : message === "removed" ? "removed" : gone.includes(message) || (code === 522 && /not found/i.test(message)) ? "gone" : "network";
   return { ok: false, reason, message };
 }
 
 export async function startSeatsRig(opts: SeatsRigOptions = {}): Promise<SeatsRig> {
   const boot = opts.server ?? (await bootTestServer());
   const { colyseus, port } = boot;
-  const client = new Client(`http://127.0.0.1:${port}`);
+  const line = opts.line ? await startLagLine({ listen: 0, target: port, ...opts.line }) : null;
+  const client = new Client(`http://127.0.0.1:${line?.port ?? port}`);
   const tvToken = randomBytes(16).toString("hex");
   const local = new MemoryStorage();
   const session = new MemoryStorage();
@@ -288,6 +296,7 @@ export async function startSeatsRig(opts: SeatsRigOptions = {}): Promise<SeatsRi
       rig.leaveRun();
       rig.seats.close();
       void rig.tv.leave(true);
+      await line?.close();
       if (!opts.server) await colyseus.shutdown();
     },
   };

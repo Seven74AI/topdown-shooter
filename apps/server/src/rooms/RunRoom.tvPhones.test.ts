@@ -59,6 +59,21 @@ describe("a phone at a TV room's door", () => {
     expect(names(t.room)).toEqual(["Ana", "Bo"]);
   });
 
+  it("review L2: the door asks the ROOM, not the live TV seat: a TV that is away keeps its seats joining and its phones out, and so does a room whose TV seat is already dropped", async () => {
+    const t = await tvLobby(colyseus, [phone("Ana")]);
+    await t.tv.leave(false); // the TV's line is cut: its seat waits
+    await vi.waitFor(() => expect(t.room.screen?.client ?? null).toBeNull());
+    expect(await refusal(join(t.tv.roomId, joinOptions("join", phone("Eve"))))).toBe("526 tv_controllers");
+    listenPhone(await join(t.tv.roomId, seatOptions(phone("Bo"), t.tvToken)));
+    expect(names(t.room)).toEqual(["Ana", "Bo"]);
+    // what `closeSaved` does a moment before the room closes: the seat object is gone, the room is still a TV's
+    t.room.screen!.endAway("saved");
+    t.room.screen = null;
+    expect(await refusal(join(t.tv.roomId, joinOptions("join", phone("Eve"))))).toBe("526 tv_controllers");
+    expect(await refusal(join(t.tv.roomId, seatOptions(phone("Eve"), hex())))).toBe("526 tv_controllers");
+    expect(names(t.room)).toEqual(["Ana", "Bo"]);
+  });
+
   it("in a run (build, wave), and on Results: the same refusal, never a late join, a takeover or a waiting place", async () => {
     vi.stubEnv("DEV_NO_WAVES", "1");
     const t = await tvLobby(colyseus, [phone("Ana"), phone("Bo")]);

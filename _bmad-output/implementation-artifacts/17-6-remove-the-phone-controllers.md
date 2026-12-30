@@ -131,7 +131,7 @@ Designer 2026-12-29: "I think we can remove the tv with mobile connected. Becaus
 
 ### Notes for the merge
 
-- **On top of 17.5b (PR #123, on master) and 17.4 (PR #121, still open at hand-back):** the branch merged `story-17-4` at `e20fc62`, which already holds master with 17.5b. Until #121 is merged, PR #124's diff also shows 17.4's commits; once #121 is on master the diff is 17.6 alone. Conflicts resolved in the merge: `main.ts` (imports), `connection.ts › joinSeat` (`seat` + 17.5b's `look`), `tools/tv/tvSeatsRig.ts` (the same), the golden digest.
+- **On top of master with 17.5b (PR #123) and 17.4 (PR #121, merged at `5be7b76`):** PR #124's diff is 17.6 alone. Conflicts resolved on the way: `main.ts` (imports), `connection.ts › joinSeat` (`seat` + 17.5b's `look`), `tools/tv/tvSeatsRig.ts` (the same), the golden digest.
 - **One 17.5b test changed:** `tools/tv/tvSignIn.test.ts › the same account already sits in the room` joined that account's own phone into the TV room. A phone is refused now, so the first holder is another seat of that TV (the join carries `seat`). The rule under test (one account, one seat) is unchanged.
 - **Protocol 21:** `docs/native/protocol-log.md` has the row. Clients and server must deploy together (as for every bump).
 - **`balance.version` changes** (9 numbers removed from `controls.tv` and `controls.build`): `GOLDEN_DIGEST` in `packages/shared/src/zombies/carCorner.test.ts` is re-pinned. Another story that re-pins it (17.5b does) conflicts on that line: after the merge, run the test and pin what it prints.
@@ -141,8 +141,25 @@ Designer 2026-12-29: "I think we can remove the tv with mobile connected. Becaus
 
 ### File List
 
-See the PR's file list (about 85 files; 34 deleted). New files: `apps/server/src/rooms/RunRoom.tvPhones.test.ts`, `tools/checks/tvPhoneRefusedDomLayout.test.ts`, `tools/tv/tvSeatsRun.test.ts`, this story file.
+See the PR's file list (about 85 files; 33 deleted). New files: `apps/server/src/rooms/RunRoom.tvPhones.test.ts`, `tools/checks/tvPhoneRefusedDomLayout.test.ts`, `tools/tv/tvSeatsRun.test.ts`, this story file.
+
+## Senior Developer Review (AI)
+
+2026-12-30, fresh-agent review of PR #124 at `4169de4`: approve with fixes. No high, 1 medium, lows. The reviewer proved 4 seats under 150 ± 20 ms lag (12/12 kills on the TV's picture, 0 snaps, 0 drops), the stall recovery, the door in every phase and a hand-made client.
+
+| # | Finding | What was done |
+|---|---------|---------------|
+| M1 | No lagged test left for a TV room (the phone rig's went with it) | **Fixed.** `startSeatsRig({ line: { rttMs, jitterMs } })` puts the TV page's line (its own connection and every seat's) through `lagLine.ts`. New case in `tools/tv/tvSeatsRun.test.ts`: the lobby and the first wave at 150 ± 20 ms; each seat kills its zombie where the TV draws it, 0 snaps, 0 inputs dropped as stale / late / out of order (about 7 s). The whole-run case 1 and this one share `firstWave`. The three 0 ms waits in `tvSeats.test.ts` were left as they are (that file runs at 0 ms only). |
+| L2 | The door tested the live TV seat, which `closeSaved` drops a moment before the room closes | **Fixed.** The room keeps its TV's token hash for its life (`tvTokenHash`); the door is `this.tvRoom && auth.seatOfHash !== this.tvTokenHash`. A TV that is only away still takes its seats. Test: `RunRoom.tvPhones.test.ts › review L2` (red without the fix: "expected 'joined'"). |
+| L3 | Dead client code in `lobbyStore.ts` | **Fixed.** `resumeRefused`, `resumeRefusedSeq`, the `lobby.resume_refused` listener and `resumeSaved` removed, and the stub in `savedGamesDomLayout.test.ts`. Kept: `resumeRefusedText` (the TV's seats use it for their own saved-games list, `main.ts` → `tvSeats`). |
+| L4 | `queueInput` still returns the queued input; an alias; a blank line | **Partly.** The alias in `tvSurvivor.ts` and the blank line in `limits.ts`: fixed. `queueInput`'s return is **kept**: six cases of `RunRoom.screen.test.ts` read the view tick the room stamped through it (decision B4), and no other reader of a queued input exists; its comment now says only tests read it. |
+| L5 | The seats rig's copy of the failure list lacked `tv_controllers` | **Fixed** by adding it. The game's list can't be imported there (`connection.ts` needs a browser: the tools typecheck fails); the comment says to keep both the same. |
+| L6 | `joinSeat` read the device's token again at each join | **Fixed.** `connection.ts` keeps the token `createTv` / `rejoinTv` used, in memory (NR-1: no storage). Test: `connection.account.test.ts › review L6`. |
+| L7 | "34 deleted" and the stale "#121 open" line | **Fixed** (33; #121 merged). |
+| L1, L8 | Logged by the main session, no change | — |
+| B8 | The small game code on the TV lobby | Stays; the main session asks the designer. |
 
 ## Change Log
 
 - 2026-12-30: story written and built (builder session). Merged `story-17-4` (with master: 17.5b); PR #124.
+- 2026-12-30: review fixes M1, L2, L3, L4 (part), L5, L6, L7.

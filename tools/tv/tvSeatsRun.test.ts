@@ -48,6 +48,76 @@ const allReady = async (r: SeatsRig, n: number): Promise<void> => {
   for (let i = 0; i < n; i++) await r.press(i, PAD.a);
 };
 
+/**
+ * The lobby, the first build phase, then a wave where each of the four seats kills ITS zombie, aiming at where the TV
+ * draws it. Asserts: each seat walked, its own kill, its shots drawn, the picture under 1 m off, 0 snaps.
+ */
+async function firstWave(r: SeatsRig): Promise<void> {
+  await sit(r, 4);
+  await play(r, 4);
+  const w = r.world();
+  w.debug.bossWaves = [];
+  w.debug.godMode = true;
+  await allReady(r, 4);
+  await until("wave 1", () => r.server.state.phase === "wave");
+  w.waves.paused = true; // only the four zombies below: whose shot killed which is then certain
+
+  // each seat walks a little (its own stick), then gets a walker 3.5 m away, each in another direction
+  const from = [0, 1, 2, 3].map((s) => ({ x: r.truth(s).x, y: r.truth(s).y }));
+  const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+  [0, 1, 2, 3].forEach((s) => r.pads[s]!.left(DIRS[s]![0], DIRS[s]![1]));
+  await sleep(500);
+  await settle(r, 4);
+  for (const s of [0, 1, 2, 3]) expect(Math.hypot(r.truth(s).x - from[s]!.x, r.truth(s).y - from[s]!.y), `seat ${s} walked`).toBeGreaterThan(0.5);
+  const killsBefore = [0, 1, 2, 3].map((s) => r.truth(s).kills);
+  const zs = [0, 1, 2, 3].map((s) => spawnZombie(w, "walker", r.truth(s).x + DIRS[s]![0] * 3.5, r.truth(s).y + DIRS[s]![1] * 3.5, true));
+  for (const z of zs) expect(z).toBeGreaterThanOrEqual(0);
+  // each seat aims its right stick at ITS zombie where THE TV DRAWS it (the TV's mirror of the horde), from where the
+  // TV draws its survivor (the one the page plays itself): never at the server's truth. Which of the TV's zombies is
+  // its own: the one nearest to where the server has (or last had) it.
+  const tvZombies = (): { x: number; y: number }[] => {
+    const pool = r.host!.world.zombies;
+    const out: { x: number; y: number }[] = [];
+    for (let i = 0; i < pool.capacity; i++) if (isZombieAlive(pool, i)) out.push({ x: pool.x[i] as number, y: pool.y[i] as number });
+    return out;
+  };
+  const last = zs.map((z) => ({ x: w.zombies.x[z] as number, y: w.zombies.y[z] as number }));
+  let aimed = 0;
+  let farthestOff = 0;
+  r.onFrame = () => {
+    zs.forEach((z, i) => isZombieAlive(w.zombies, z) && Object.assign(last[i]!, { x: w.zombies.x[z] as number, y: w.zombies.y[z] as number }));
+    const seen = tvZombies();
+    for (const s of [0, 1, 2, 3]) {
+      const me = r.drawn(s);
+      const mine = last[s]!;
+      let best: { x: number; y: number } | null = null;
+      for (const z of seen) if (!best || Math.hypot(z.x - mine.x, z.y - mine.y) < Math.hypot(best.x - mine.x, best.y - mine.y)) best = z;
+      const off = best ? Math.hypot(best.x - mine.x, best.y - mine.y) : Infinity;
+      if (!best || off > 1.5) {
+        r.pads[s]!.right(0, 0); // the TV doesn't show it (yet, or any more)
+        continue;
+      }
+      const d = Math.hypot(best.x - me.x, best.y - me.y) || 1;
+      r.pads[s]!.right((best.x - me.x) / d, (best.y - me.y) / d);
+      aimed++;
+      farthestOff = Math.max(farthestOff, off);
+    }
+  };
+  await until("every seat killed its zombie", () => zs.every((z) => !isZombieAlive(w.zombies, z)), 12_000);
+  r.onFrame = null;
+  [0, 1, 2, 3].forEach((s) => r.pads[s]!.right(0, 0));
+  expect(aimed).toBeGreaterThan(20);
+  expect(farthestOff).toBeLessThan(1); // the TV's picture of the horde is about 0.1 s old: a walker is under 0.3 m off
+  for (const s of [0, 1, 2, 3]) {
+    expect(r.truth(s).kills - killsBefore[s]!, `seat ${s}'s own kill`).toBe(1);
+    expect(r.events.filter((e) => e.type === "weapon.fired" && e.playerId === `p${s}`).length, `seat ${s}'s shots drawn`).toBeGreaterThan(0);
+    expect(r.host!.tvSurvivors[s]!.fireClock.shotsFired).toBeGreaterThan(0);
+  }
+  await settle(r, 4);
+  expect(snaps(r, 4)).toEqual([0, 0, 0, 0]);
+
+}
+
 describe("Story 17.6: the TV's own seats play without any input handed on by the server", () => {
   /** One run, carried through three cases (each under the time a case may take): the rig stays up between them. */
   describe("four seats play a whole run", () => {
@@ -66,68 +136,7 @@ describe("Story 17.6: the TV's own seats play without any input handed on by the
 
     step("the lobby, the first build phase, a wave where each seat kills the zombie the TV shows it", async () => {
       r = await startSeatsRig();
-      await sit(r, 4);
-      await play(r, 4);
-      const w = r.world();
-      w.debug.bossWaves = [];
-      w.debug.godMode = true;
-      await allReady(r, 4);
-      await until("wave 1", () => r.server.state.phase === "wave");
-      w.waves.paused = true; // only the four zombies below: whose shot killed which is then certain
-
-      // each seat walks a little (its own stick), then gets a walker 3.5 m away, each in another direction
-      const from = [0, 1, 2, 3].map((s) => ({ x: r.truth(s).x, y: r.truth(s).y }));
-      const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
-      [0, 1, 2, 3].forEach((s) => r.pads[s]!.left(DIRS[s]![0], DIRS[s]![1]));
-      await sleep(500);
-      await settle(r, 4);
-      for (const s of [0, 1, 2, 3]) expect(Math.hypot(r.truth(s).x - from[s]!.x, r.truth(s).y - from[s]!.y), `seat ${s} walked`).toBeGreaterThan(0.5);
-      const killsBefore = [0, 1, 2, 3].map((s) => r.truth(s).kills);
-      const zs = [0, 1, 2, 3].map((s) => spawnZombie(w, "walker", r.truth(s).x + DIRS[s]![0] * 3.5, r.truth(s).y + DIRS[s]![1] * 3.5, true));
-      for (const z of zs) expect(z).toBeGreaterThanOrEqual(0);
-      // each seat aims its right stick at ITS zombie where THE TV DRAWS it (the TV's mirror of the horde), from where the
-      // TV draws its survivor (the one the page plays itself): never at the server's truth. Which of the TV's zombies is
-      // its own: the one nearest to where the server has (or last had) it.
-      const tvZombies = (): { x: number; y: number }[] => {
-        const pool = r.host!.world.zombies;
-        const out: { x: number; y: number }[] = [];
-        for (let i = 0; i < pool.capacity; i++) if (isZombieAlive(pool, i)) out.push({ x: pool.x[i] as number, y: pool.y[i] as number });
-        return out;
-      };
-      const last = zs.map((z) => ({ x: w.zombies.x[z] as number, y: w.zombies.y[z] as number }));
-      let aimed = 0;
-      let farthestOff = 0;
-      r.onFrame = () => {
-        zs.forEach((z, i) => isZombieAlive(w.zombies, z) && Object.assign(last[i]!, { x: w.zombies.x[z] as number, y: w.zombies.y[z] as number }));
-        const seen = tvZombies();
-        for (const s of [0, 1, 2, 3]) {
-          const me = r.drawn(s);
-          const mine = last[s]!;
-          let best: { x: number; y: number } | null = null;
-          for (const z of seen) if (!best || Math.hypot(z.x - mine.x, z.y - mine.y) < Math.hypot(best.x - mine.x, best.y - mine.y)) best = z;
-          const off = best ? Math.hypot(best.x - mine.x, best.y - mine.y) : Infinity;
-          if (!best || off > 1.5) {
-            r.pads[s]!.right(0, 0); // the TV doesn't show it (yet, or any more)
-            continue;
-          }
-          const d = Math.hypot(best.x - me.x, best.y - me.y) || 1;
-          r.pads[s]!.right((best.x - me.x) / d, (best.y - me.y) / d);
-          aimed++;
-          farthestOff = Math.max(farthestOff, off);
-        }
-      };
-      await until("every seat killed its zombie", () => zs.every((z) => !isZombieAlive(w.zombies, z)), 12_000);
-      r.onFrame = null;
-      [0, 1, 2, 3].forEach((s) => r.pads[s]!.right(0, 0));
-      expect(aimed).toBeGreaterThan(20);
-      expect(farthestOff).toBeLessThan(1); // the TV's picture of the horde is about 0.1 s old: a walker is under 0.3 m off
-      for (const s of [0, 1, 2, 3]) {
-        expect(r.truth(s).kills - killsBefore[s]!, `seat ${s}'s own kill`).toBe(1);
-        expect(r.events.filter((e) => e.type === "weapon.fired" && e.playerId === `p${s}`).length, `seat ${s}'s shots drawn`).toBeGreaterThan(0);
-        expect(r.host!.tvSurvivors[s]!.fireClock.shotsFired).toBeGreaterThan(0);
-      }
-      await settle(r, 4);
-      expect(snaps(r, 4)).toEqual([0, 0, 0, 0]);
+      await firstWave(r);
     });
 
     step("the next build phase, the last wave and the vote: by controllers only", async () => {
@@ -164,6 +173,20 @@ describe("Story 17.6: the TV's own seats play without any input handed on by the
       for (const s of [0, 1, 2, 3]) expect(r.server.state.players.get(`p${s}`)!.ackSeq, `seat ${s}'s inputs reached the server`).toBeGreaterThan(40);
     });
   });
+
+  it("review M1: the same lobby and wave on a 150 ± 20 ms line (the TV page's connection and every seat's): each seat still kills where the TV shows it, 0 snaps, no input dropped as stale or late", async () => {
+    const r = await startSeatsRig({ line: { rttMs: 150, jitterMs: 20 } });
+    try {
+      await firstWave(r);
+      for (const s of [0, 1, 2, 3]) {
+        const d = r.server.controller!.drops(`p${s}`);
+        expect({ stale: d.stale, offline: d.offline, jumped: d.jumped, resyncs: d.resyncs }, `seat ${s}'s inputs`).toEqual({ stale: 0, offline: 0, jumped: 0, resyncs: 0 });
+      }
+      expect([...r.tvTypes]).not.toContain(4);
+    } finally {
+      await r.stop();
+    }
+  }, 30_000);
 
   it("a knock: the seat's survivor slides on the TV as on the server, and stops with it, no snap", async () => {
     const r = await start(false);

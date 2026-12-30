@@ -41,7 +41,6 @@ const SETUP = `(async () => {
   });
   window.fetch = (u, o) => (String(u).endsWith("/saved-runs") ? Promise.resolve(new Response(JSON.stringify(T.saves.map((id) => ({ id, district: "downtown", wave: 6, savedAt: new Date().toISOString(), names: [{ name: "Ana", slot: 0 }] }))), { status: 200, headers: { "content-type": "application/json" } })) : real(u, o));
   lobbyStore.joinedInfo = () => ({ playerId: "p0", slot: 0, tickRateHz: 20 });
-  lobbyStore.resumeSaved = (id) => T.sent.push("resume:" + id);
   lobbyStore.remove = (id, who) => T.sent.push("remove:" + id + ":" + who);
   T.state = { ...lobbyStore.get(), code: "KX4P", phase: "lobby", hostSlot: 0, localPlayerId: "p0", players: [T.player(0, "Ana", 1), T.player(1, "Max", 2), T.player(2, "Bo", 3)], districtsOpen: 3 };
   await T.lobby({});

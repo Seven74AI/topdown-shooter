@@ -206,8 +206,7 @@ export class TvSurvivor {
   /** Pairs the server's shots with the ones fired here, oldest first; draws the server's that stay alone, forgets ours that do. */
   private pairShots(): void {
     const acked = this.gate ? this.gate.ackSeq : -1;
-    // both sides are known up to here: patched, and played
-    const known = acked;
+    // both sides are known up to `acked`: patched, and played
     for (;;) {
       const i = this.shotHead;
       const theirs = this.shotCount > 0 && (this.shotSeqs[i] as number) >= 0 ? (this.shotSeqs[i] as number) : Infinity;
@@ -218,12 +217,12 @@ export class TvSurvivor {
         this.dropShot();
         this.dropOwn();
       } else if (theirs < ours) {
-        if (known - theirs <= reach) return;
+        if (acked - theirs <= reach) return;
         const tick = this.shotTicks[i] as number;
         this.dropShot();
         if (e) this.onMissedShot(tick, e);
       } else {
-        if (ours === Infinity || known - ours <= reach) return;
+        if (ours === Infinity || acked - ours <= reach) return;
         this.dropOwn();
       }
     }
