@@ -5695,7 +5695,8 @@ button.lobby__district {
   justify-content: center;
   background: #fff;
 }
-.tv-claim--saved .tv-claim__qr {
+.tv-claim--saved .tv-claim__qr,
+.tv-claim--out .tv-claim__qr {
   background: none;
 }
 .tv-claim__done {
@@ -5715,7 +5716,8 @@ button.lobby__district {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tv-claim--saved .tv-claim__who {
+.tv-claim--saved .tv-claim__who,
+.tv-claim--out .tv-claim__who {
   justify-content: center;
 }
 .tv-claim__time {

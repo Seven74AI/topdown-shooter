@@ -4,7 +4,7 @@ baseline_commit: c7a108b
 
 # Story 17.5b: Sign in on the TV with your phone: the TV seat's side
 
-Status: ready-for-dev
+Status: review
 
 Read first: `AGENTS.md` (§2, §5, §6, §7), `epics.md` › Epic 17 (picks AC A, RM A, GU A; Story 17.5), `17-5a-sign-in-ticket-and-the-phones-side.md` (API, B-codes, "Notes for 17.5b"), `17-3-controller-seats-on-the-tv.md` (seats, B3, B19, B21, "Notes for the merge › 17.5b"), ADR-09.
 
@@ -51,17 +51,17 @@ As a player, I want to be myself on a friend's TV, so that I keep my unlocks and
 
 ## Tasks / Subtasks
 
-- [ ] T1 Balance `controls.tvSeats`: `cardGuardS` 0.4, `linkRenewals` 4, `claimRenewals` 4 (schema defaults); re-pin the golden digest (AC 9)
-- [ ] T2 Server B17: shared path + schema, the route, wiring, tests (PGlite route test: account token, guest token, dead token, a device token of a full account refused)
-- [ ] T3 `net/tvLinkStore.ts`: `seatSavedRuns(token)`; `net/tvChairStore.ts`: who sits on each chair (`SavedTvSeat.who`), the guest token's "spent" mark; `net/tvSeatIdentity.ts`: the new `seatIdentity` (account / guest through `seatSession`, the B9 and B13 rules) + tests
-- [ ] T4 `net/tvSeatCard.ts`: the card's state machine (scan / list / confirm / working / note), ticket life (create, wait, renew, abort), Phaser-free, deps injected + tests
-- [ ] T5 `net/tvSeats.ts`: state "card", the card's frame, join with the chosen identity, B7 checks, B8, B9's swap after Results, `tokenOf(chair)`, run id and rewards per seat, snapshot fields (name, kind, card) + tests
-- [ ] T6 `net/tvSeatClaims.ts`: claim tickets per guest seat on Results + tests
-- [ ] T7 UI: `ui/TvSeatCard.tsx` (card, QR), `TvScreen.tsx` (cards, saved games by the host seat's token), `ui/TvClaims.tsx` on Results, CSS
-- [ ] T8 `connection.ts › joinSeat` look; `main.ts` wiring
-- [ ] T9 Real-server tests (`tools/tv/tvSignIn.test.ts`, the seats rig with accounts): ticket → approve → the seat is the account (name, unlocks); expiry and renew; remembered next time; forget; `tv_gone`; two seats one account; guest claim once; reload mid-run; resume a saved game; a play-only refusal
-- [ ] T10 Browser check `tools/checks/tvSignInDomLayout.test.ts` (1–4 cards at 1280 × 720 and 1920 × 1080, layout, QR decoded with `jsqr`); stills `docs/controllers/stills-17-5b/`
-- [ ] T11 gate:fast, slow tests touched, PR, CI; "Notes for the merge"
+- [x] T1 Balance `controls.tvSeats`: `cardGuardS` 0.4, `linkRenewals` 4, `claimRenewals` 4 (schema defaults); re-pin the golden digest (AC 9)
+- [x] T2 Server B17: shared path + schema, the route, wiring, tests (PGlite route test: account token, guest token, dead token, a device token of a full account refused)
+- [x] T3 `net/tvLinkStore.ts`: `seatSavedRuns(token)`; `net/tvChairStore.ts`: who sits on each chair (`SavedTvSeat.who`), the guest token's "spent" mark; `net/tvSeatIdentity.ts`: the new `seatIdentity` (account / guest through `seatSession`, the B9 and B13 rules) + tests
+- [x] T4 `net/tvSeatCard.ts`: the card's state machine (scan / list / confirm / working / note), ticket life (create, wait, renew, abort), Phaser-free, deps injected + tests
+- [x] T5 `net/tvSeats.ts`: state "card", the card's frame, join with the chosen identity, B7 checks, B8, B9's swap after Results, `tokenOf(chair)`, run id and rewards per seat, snapshot fields (name, kind, card) + tests
+- [x] T6 `net/tvSeatClaims.ts`: claim tickets per guest seat on Results + tests
+- [x] T7 UI: `ui/TvSeatCard.tsx` (card, QR), `TvScreen.tsx` (cards, saved games by the host seat's token), `ui/TvClaims.tsx` on Results, CSS
+- [x] T8 `connection.ts › joinSeat` look; `main.ts` wiring
+- [x] T9 Real-server tests (`tools/tv/tvSignIn.test.ts`, the seats rig with accounts): ticket → approve → the seat is the account (name, unlocks); expiry and renew; remembered next time; forget; `tv_gone`; two seats one account; guest claim once; reload mid-run; resume a saved game; a play-only refusal
+- [x] T10 Browser check `tools/checks/tvSignInDomLayout.test.ts` (1–4 cards at 1280 × 720 and 1920 × 1080, layout, QR decoded with `jsqr`); stills `docs/controllers/stills-17-5b/`
+- [x] T11 gate:fast, slow tests touched, PR, CI; "Notes for the merge"
 
 ## Dev Notes
 
@@ -97,12 +97,84 @@ Units beside each module; real server through `tools/tv/tvSeatsRig.ts` (PGlite a
 
 ### Agent Model Used
 
+Claude (gds-dev-story), cloud session, branch `story-17-5b`.
+
 ### Debug Log References
+
+- The first real-server run of "the phone removed this TV" found a real fault: `seatIdentity` reused the chair's join ticket from an earlier join (9 minutes), so a name whose TV had just been removed on the phone still sat down (unsaved, under the account's name). Fixed: an account seat's session is always asked anew.
+- The first browser run found the QR codes on part-pixels (the lobby is centred: x = 227.33). Fixed: `TvQr` moves itself onto the nearest whole pixel after every layout; the check asserts whole pixels.
+- The server's `already_joined` refusal of a sign-in that was not remembered left its token alive (12 h). Fixed in `backToCard`.
+- Test-only mistakes on the way (not product faults): a mocked clock with fractions of a ms (the ticket's `expiresInMs` is an integer), asking the phone's list every 10 ms (10 calls a minute per account), the claim's `accept` body.
 
 ### Completion Notes List
 
+**What was built**
+
+- The seat's card (`net/tvSeatCard.ts › SeatCard`, `ui/TvSeatCard.tsx`): QR code, 6-digit code, the short address, the time left, "B: play as guest"; with remembered names a list that opens on "Guest"; "Forget <name> on this TV?" opens on "Keep"; notes for every refusal. A seat with a card is not in the room (B1).
+- Who a seat is (`net/tvSeatIdentity.ts`): an account through `seatSession(token)`, or the chair's guest by the B9 rule. The chair store keeps who sits where for this tab (B10) and the guest's "spent" mark.
+- The claim on Results (`SeatClaim`, `ui/TvSeatCard.tsx › TvClaims`): one cell per paid guest seat, one code per Results, "Saved to <name>".
+- The guest swap after Results (B9) in `tvSeats.ts › resultsOver / swapGuest`.
+- Server B17: `POST /account/tv/saved-runs { token }` (`tvLinkRoutes.ts › seatSavedRuns`), read-only, on the seat-session limiter. No protocol bump.
+
+**Where the built thing differs from the task lines**
+
+- T6 / T7: the claim's logic is in `net/tvSeatCard.ts` (class `SeatClaim`) and its component in `ui/TvSeatCard.tsx` (`TvClaims`), not in files of their own (`tvSeatClaims.ts`, `TvClaims.tsx`).
+- B13: after a dropped name the card goes back to the list, or to the code if no name is left.
+- B14 / B18 on Results: the claims are one ROW of up to four cells (QR on top, name · +Supplies, time, code), with one line above ("Guests: scan to keep your Supplies, or type your code at <address>"), not one line per seat: four lines did not fit under the table at 1280 × 720.
+- B16 on Results: 4 px a module at 1080p, 3 px at 720p (the floor of 2.67 would be 2: the minimum 3 applies).
+- The card shows the time left in its bottom line (right), not under the code (height).
+
+**Checks**
+
+- Units: `tvSeatCard.test.ts` (14), `tvSeatsSignIn.test.ts` (11), `tvSeatIdentity.test.ts` (6), `tvChairStore.test.ts`, `ui/TvSeatCard.test.ts` (5), server `tvLinkRoutes.test.ts` (+1, B17).
+- Real server (`tools/tv/tvSignIn.test.ts`, 9 cases, PGlite accounts, the game's own `TvSeats` + `seatIdentity` + `tvLinkStore`): sign-in with name and unlocks and a play-only refusal from the TV side; expiry, renew and "ran out"; the asking stops (B, controller gone, page leaving); remembered next time, the same account refused on a second seat, Forget me; `tv_gone`; the server's `already_joined`; guest claim once and the new guest after Results; reload in a wave; save and resume with the account and the same guest, the host's saved list by its seat token.
+- Real browser (`tools/checks/tvSignInDomLayout.test.ts`, 7 cases): 1–4 cards at 1280 × 720 and 4 at 1920 × 1080: on screen, nothing covered or cut, text sizes, QR in whole pixels at 4 / 6 px a module, each QR read by jsQR from a screenshot.
+- Stills: `docs/controllers/stills-17-5b/` (10), made by `tools/tv/tvSignInStills.ts`.
+- 17.3's browser check, stills script and delay measurement press B after A now (the card).
+
+**Not verified**
+
+- A real phone's camera reading a real TV across a room (glare, focus, a 4K TV's scaling); real controllers; Safari and Firefox.
+- The Results claims have no layout assertion in CI (a run in the browser costs over 15 s): looked at in the stills at 1280 × 720 and 1920 × 1080 with 4 players, and their QR codes were read by jsQR from those stills once, by hand.
+- The production address (`hordes.sevend.io/tv-link`, 24 characters) is one character longer than the test's; the line has room for about 30.
+
+**Open point for the main session (not a designer pick): the server's limit of 20 new guests per hour per address** is shared by phones and TV seats of one home. Four guest seats take 4 new guests per run after the first, so the fifth or sixth run within an hour gets none: the seats then keep their old guest (B9: play goes on, saved; the next claim hands over the whole balance). A separate, higher limit for `/account/tv/session` guests would remove it (server change, not done here).
+
+### Notes for the merge
+
+**For 17.4 (same files):**
+
+- `net/tvSeats.ts`: `SeatState` gained `"card"`. A seat with a card has `room === null`, `slot === -1` and is in `seats` (it counts as one of the 4): anything that walks the seats for the room's players must skip `seat.card` / `state === "card"` (`TvScreen.tsx › seatAt` does). New `Seat` fields: `card, account, token, name, runId, paid, paidRun, claim, claimed, stickDir, guardUntilMs`. `TvSeatView` gained `name, signedIn, card, claim`. New public `tokenOf(chair)`.
+- Edited places in `tvSeats.ts` (conflicts are likely there, all kept local): `frame()` (the phase-change block, the card branch at the top of the seat loop, `claimFrame` on Results), `sit()` (opens a card in the lobby when `deps.signIn` is set), `join()` (identity with `seat.account`, the `gone` / same-account / `already_joined` returns to the card), `attach(seat, room, who?)` (token, name, the guard, `RUN_STARTED` / `RUN_REWARDS` listeners), `remove()` (forgets a not-remembered token), `lobbyFrame` (reads nothing before `guardUntilMs`), `save()` / `open()` (`who`), `publish()`.
+- `tvSeatRun.ts`, `ui/TvSeatMenus.tsx` and the Results buttons are untouched.
+- `ResultsScreen.tsx`: the TV's foot is now `<TvClaims />` then `<TvResultsHint />` in a fragment. 17.4's Results buttons go where the hint is; keep `<TvClaims />` above them. With 4 players and guest codes the Results card just fits 1280 × 720: anything 17.4 adds to Results needs a look at that size.
+- **After Results, paid guest seats leave and join again** (B9, up to 1.5 s each, one after the other): their `slot` is −1 and their ready flag is off for that moment. A "play again" flow must wait for `seats.every(s => s.state === "in")`. The host stays the longest-connected member: a signed-in seat keeps it; if every seat is a guest it ends on the first seat again.
+- A press of A in the TV lobby opens a card now; B (or Backspace) = guest, read 0.4 s after the card appeared, and the seat's first lobby press is read 0.4 s after it sat. Every browser check or script that seats controllers must do A, wait 0.5 s, B, wait 0.5 s (`tvSeatsDomLayout.test.ts` shows it). `startSeatsRig` is unchanged unless `signIn` is passed (no cards): rig tests keep working.
+- Balance: `controls.tvSeats` gained `cardGuardS`, `linkRenewals`, `claimRenewals`; `GOLDEN_DIGEST` is 1809788586 here. Whoever merges second re-pins.
+- Each seat's account for the in-run shop / unlocks: the server already gives a signed-in seat its unlocks at the start (`truth(slot).unlocks`, tested). A seat's token for a seat-scoped HTTP call is `tvSeats.tokenOf(chair)`; a play-only token is refused by every account endpoint except `/account/tv/session` and `/account/tv/saved-runs`.
+
+**For 17.6:**
+
+- The lobby's join plate has two layouts: the big "Press ✕ or A" plate (no card open) and `.tv__join--cards` (the cards, then one line "Press ✕ or A on your controller to join · Game ABCD"). The game code stays visible in both. A phone's QR code or code line added to the plate must fit both; 4 cards + the line use the plate's whole height at 1280 × 720.
+- `/tv-link` is typed by hand from the TV: keep that address short and stable.
+
 ### File List
+
+New:
+- `apps/client/src/net/tvSeatCard.ts`, `apps/client/src/net/tvSeatCard.test.ts`, `apps/client/src/net/tvLinkFake.ts` (tests only), `apps/client/src/net/tvSeatsSignIn.test.ts`
+- `apps/client/src/ui/TvSeatCard.tsx`, `apps/client/src/ui/TvSeatCard.test.ts`
+- `tools/tv/tvSignIn.test.ts`, `tools/tv/tvSignInStills.ts`, `tools/checks/tvSignInDomLayout.test.ts`
+- `docs/controllers/stills-17-5b/*.png` (10)
+- `_bmad-output/implementation-artifacts/17-5b-sign-in-on-the-tv-seat-side.md`
+
+Changed:
+- `apps/client/src/net/tvSeats.ts`, `tvSeatIdentity.ts`, `tvSeatIdentity.test.ts`, `tvChairStore.ts`, `tvLinkStore.ts`, `connection.ts`
+- `apps/client/src/main.ts`, `apps/client/src/ui/TvScreen.tsx`, `apps/client/src/ui/ResultsScreen.tsx`, `apps/client/src/ui/overlay.css`
+- `apps/server/src/auth/tvLinkRoutes.ts`, `tvLinkRoutes.test.ts`, `apps/server/src/app.ts`
+- `packages/shared/src/net/tvLink.ts`, `packages/shared/src/config/balance/controls.json`, `packages/shared/src/config/balanceSchema.ts`, `packages/shared/src/zombies/carCorner.test.ts` (digest)
+- `tools/tv/tvSeatsRig.ts`, `tools/tv/tvSeatsStills.ts`, `tools/checks/tvSeatsDomLayout.test.ts`, `tools/perf/tvSeatDelay.ts`
 
 ## Change Log
 
 - 2026-12-30: story file created from the code.
+- 2026-12-30: built; Status: review.

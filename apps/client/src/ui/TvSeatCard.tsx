@@ -183,7 +183,7 @@ export function TvClaims() {
   const [seats, setSeats] = useState<TvSeatsSnapshot>(tvSeats.get());
   useEffect(() => tvSeats.subscribe(setSeats), []);
   const px = useModulePx("claim");
-  const list = seats.seats.filter((s) => s.claim !== null && s.claim.state !== "out" && s.claim.state !== "making").sort((a, b) => a.slot - b.slot);
+  const list = seats.seats.filter((s) => s.claim !== null && s.claim.state !== "making").sort((a, b) => a.slot - b.slot);
   const now = useNow(list.some((s) => s.claim?.state === "show"));
   if (list.length === 0) return null;
   return (
@@ -197,7 +197,7 @@ export function TvClaims() {
           return (
             <li key={s.chair} class={`tv-claim tv-claim--${c.state}`} data-testid="tv-claim" data-state={c.state} style={{ borderTopColor: s.slot >= 0 ? SLOT_COLOR_CSS[s.slot] : "transparent" }}>
               <div class="tv-claim__qr" style={{ width: `${45 * px}px`, height: `${45 * px}px` }}>
-                {c.state === "show" && c.link !== "" ? <TvQr link={c.link} px={px} label="Code to keep a guest's rewards" /> : <span class="tv-claim__done">✓</span>}
+                {c.state === "show" && c.link !== "" ? <TvQr link={c.link} px={px} label="Code to keep a guest's rewards" /> : <span class="tv-claim__done">{c.state === "saved" ? "✓" : ""}</span>}
               </div>
               <p class="tv-claim__who">
                 <span class="tv-claim__name" aria-label={s.slot >= 0 ? `${SLOT_COLOR_NAMES[s.slot]} survivor, ${s.name}` : s.name}>
