@@ -342,10 +342,11 @@ development_status:
   17-1-a-controller-in-a-fight: done  # PR #115 merged eac2a189 2026-12-29 (full review 1H/3M/8L + 1 narrow re-review clean; lows L-c, L-d, L-e open)
   17-2-menus-shop-and-building-with-a-controller: done  # PR #116 merged a1452fa3 2026-12-30 (full review 4M/7L + 2 narrow re-reviews, round 2 clean; lows L11, L12 in deferred-work; ring look B1 not picked yet)
   17-3-controller-seats-on-the-tv: done  # PR #117 merged 2026-12-30 (full review 1H/3M + 1 narrow re-review + main-session check of b6d888f; no protocol bump; B7 seat take-over open for the designer)
-  17-4-shop-building-vote-and-results-on-the-tv: review  # PR #121 (full review 1H/6M; fixes in progress; pick page for the designer coming)
-  17-5-sign-in-on-the-tv-with-your-phone: review  # 17.5a done; 17.5b PR #123 (full review 3M/8L + re-review round 1: 1M; fixes in progress)
+  17-4-shop-building-vote-and-results-on-the-tv: done  # PR #121 merged 2026-12-30 (full review 1H/6M + 2 narrow re-reviews + main-session check of 5be7b76; new looks NOT picked: docs/controllers/tv-shop-picks.html)
+  17-5-sign-in-on-the-tv-with-your-phone: done  # 17.5a PR #114; 17.5b PR #123 merged 03c0e5ad 2026-12-30 (full review 3M/8L + 2 narrow re-reviews, round 2 clean; server route POST /account/tv/saved-runs; no protocol bump)
   17-5a-sign-in-ticket-and-the-phones-side: done  # PR #114 merged ffaa35c9 2026-12-29 (full review 1M/8L + 1 narrow re-review clean + main-session check of 4a721c0); migration 0013_tv_tokens
-  17-6-remove-the-phone-controllers: backlog
+  17-5b-sign-in-on-the-tv-seat-side: done  # PR #123 merged 03c0e5ad 2026-12-30
+  17-6-remove-the-phone-controllers: review  # PR #124
   17-7-a-controller-paired-to-a-phone: done  # PR #120 merged 17548717 2026-12-30 (light review 1M/5L + 2 narrow re-reviews, round 2 clean; phone test list for the designer: docs/controllers/phone-test-17-7.html)
   17-8-game-night-with-controllers: backlog  # the designer's evening
   epic-17-retrospective: optional

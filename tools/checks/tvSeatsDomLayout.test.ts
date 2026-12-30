@@ -365,8 +365,7 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
       expect(me.wallet).toBe(700);
       await kb.locator('.tv-seat-row[data-key="card:0"]').click();
       await waitFor("the keyboard seat paid", () => me.wallet < 700);
-      // (re-review RL1: the shop's answer starts the open guard again, for the mouse too)
-      await new Promise((res) => setTimeout(res, r!.controller!.world.balance.controls.pad.menu.openGuardMs + 150));
+      // (re-review R2-L2: the answer's wait holds a buy, not Close: the click goes through at once)
       await kb.locator('.tv-seat-row[data-key="close"]').click();
       await kb.waitForFunction(`document.querySelectorAll('[data-testid="tv-seat-panel"]').length === 0`, undefined, WAIT);
       await kb.waitForFunction(`window.__game.scene.getScene("Game").hudModel.tv.seats[0].prompt === "Enter: Ready"`, undefined, WAIT);

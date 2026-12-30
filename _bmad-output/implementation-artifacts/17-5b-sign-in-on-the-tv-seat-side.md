@@ -4,7 +4,7 @@ baseline_commit: c7a108b
 
 # Story 17.5b: Sign in on the TV with your phone: the TV seat's side
 
-Status: review
+Status: done
 
 Read first: `AGENTS.md` (§2, §5, §6, §7), `epics.md` › Epic 17 (picks AC A, RM A, GU A; Story 17.5), `17-5a-sign-in-ticket-and-the-phones-side.md` (API, B-codes, "Notes for 17.5b"), `17-3-controller-seats-on-the-tv.md` (seats, B3, B19, B21, "Notes for the merge › 17.5b"), ADR-09.
 
@@ -210,3 +210,12 @@ Changed:
 - 2026-12-30: built; Status: review.
 - 2026-12-30: review findings M1, M2, M3, L1, L2, L3, L4, L7 fixed (master be1d091 merged first).
 - 2026-12-30: re-review round 1: RM1, RL1, RL2 fixed, RL3 noted (master with 17.7 merged first, digest 303585870).
+
+## Main session close-out (2026-12-30)
+
+- Full review at 711c773: 0 high, 3 medium (all in the guest rule B9), 8 low; the security side clean. Fix 6f868c9.
+- Narrow re-review round 1: 1 medium (the host could start the run mid-swap), 3 lows. Fix 4e9a9a2.
+- Narrow re-review round 2: clean. CI green on 4e9a9a2; merged as 03c0e5ad (PR #123).
+- Logged in deferred-work.md: L5 (guest limit), L6 (Results ended by any seat loses unclaimed codes), L8 (two /tv tabs); a claim ticket cannot be ended by the TV (good for its 2 minutes).
+- Reviewer's side notes for 17.4 / later: a TV reload moves the host role to the seat that reconnects first, and after a lobby reload two seats came back with their colours swapped (17.3 behaviour).
+- Not verified: a real phone scanning a real TV, real controllers, Safari / Firefox. QR size (6 px a module at 1080p, 4 px at 720p; claim codes 4 / 3 px) needs the designer's real test.
