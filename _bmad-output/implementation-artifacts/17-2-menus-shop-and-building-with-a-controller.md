@@ -181,8 +181,23 @@ Also asked: four stills of the focus ring (B1, not a designer pick yet) under `d
 
 Side effects of the fixes to know: Ready by A needs 1.2 s without a build press (its prompt tells when); a dialog the game opens ignores A / B for 0.4 s; the golden digest is re-pinned again (1362768179) for the two new numbers. The walk test gives itself a clock half a second per poll, so the guard never hides a press there; the M3 case drives real gaps.
 
+### Narrow re-review, round 1 (2026-12-30)
+
+The fixes held (no high, no medium). Three new lows, leftovers of M3 / L1, fixed with their tests:
+
+| # | Finding | Fix | Test |
+|---|---|---|---|
+| L8 | The open guard was a fixed 400 ms: A every 220 ms got through 646 ms after the vote appeared. | A dropped A / B starts the guard again (400 ms without a press), as M1 does for Ready. | browser: "review M3" (A every 220 ms for 2.7 s: no vote; then one A after 400 ms of quiet: cast). |
+| L9 | The own-open window also covered a dialog the controller did not open (A on Resume, the vote 200 ms later; ▲ in a wave). | The controller's own act answers for ONE change of the dialog on top (the menu it closes or the panel it opens), then is forgotten. ▲ counts only when it opens my shop (`PadMenu.ownOpen()`, called by `GameScene.padBuild`); Start is still read by the menu driver. | browser: "review M3" (A on Resume, vote 200 ms later, A 100 ms after: no vote); the build cases (▲ → shop → A at once still selects a card). |
+| L10 | The strip still said "B Back" while typed text held B back. | `PadMenuState.backHeld`; the strip drops its B entry. Layers without a text field are not searched. | `padHints.test.ts`; browser: "review M4 + L1" (no "Back" while typed, back after). |
+
+The district sheet's way out with typed text: the line that opened the sheet is now part of the sheet's layer (the ring reaches it, A closes the sheet); B closes it while nothing is typed. Browser: "review L2". Not checked in a real room (no server here); the fake room's sheet was walked, its city code field was not typed in.
+
+Known rest of L9: an A that changes no dialog (a switch) followed within 600 ms by a vote leaves that vote unguarded once.
+
 ## Change Log
 
 - 2026-12-29: Story written from the code and built (branch `story-17-2` on `story-17-1`): the focus system, the menus' driver, building by controller, tests. Status → review.
 - 2026-12-29: CI fix (the build check split for CI's frame rate, `shopWaitMs` 3000); master merged (17.1 + review fixes, 17.5a); the layers' memory became a trail; 17.5a's screens added to the walk.
 - 2026-12-29: review fixes (M1–M4, L1–L6): Ready wait and prompt, action bar opens on its first action, dialogs take no held direction and (when not opened by the controller) no A / B for 0.4 s, typing survives a mouse nudge, B keeps typed text, the district sheet is a layer, stale `captured`, stick reversal, per-frame string, two false sentences; four ring stills in `docs/art/17-2/`. Master merged twice (17.1, 17.5a, 17.1 follow-up); build browser check's load moved out of `beforeAll`.
+- 2026-12-30: re-review round 1 (L8–L10): the guard restarts on a dropped press, an own act covers one dialog change, the strip drops B while it is held back; a sheet's opener is in its layer. Master merged (PR #119).

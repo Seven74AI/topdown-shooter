@@ -1935,8 +1935,11 @@ export class GameScene extends Phaser.Scene {
     else if (now < this.padShopUntilMs && c.bar && !c.quiet && !c.holding && !c.selected) {
       m.shopPressed = true; // ▲ of a moment ago: the bar is back
       this.padShopUntilMs = 0;
+      padMenu().ownOpen();
     }
+    const shopWas = m.shopPressed;
     const o = routePadBuild(btn, m, c, this.padBuildState, this.padOut);
+    if (m.shopPressed && !shopWas) padMenu().ownOpen(); // ▲ opens my shop: the controller's own dialog (no A / B guard)
     if (o.shopLater) this.padShopUntilMs = now + host.world.balance.controls.pad.build.shopWaitMs;
     if (o.panel === "open" && !m.buildPanelOpen) togglePanelKey(m);
     else if (o.panel === "close" && m.buildPanelOpen) togglePanelKey(m);

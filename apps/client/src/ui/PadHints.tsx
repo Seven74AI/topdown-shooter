@@ -16,10 +16,14 @@ export function padHintItems(s: PadMenuState): readonly (readonly [string, strin
   if (!s.active || !s.layer) return [];
   const a = padPrompt(s.family, PAD.a);
   const b = padPrompt(s.family, PAD.b);
-  if (s.kind === "text") return [["", PAD_HINT_TEXT.type], [b, PAD_HINT_TEXT.back]];
-  if (s.kind === "range" || s.kind === "select") return [["◀ ▶", PAD_HINT_TEXT.change], [b, PAD_HINT_TEXT.back]];
-  if (s.kind === "switch") return [["◀ ▶", PAD_HINT_TEXT.change], [a, PAD_HINT_TEXT.select], [b, PAD_HINT_TEXT.back]];
-  return [[a, PAD_HINT_TEXT.select], [b, PAD_HINT_TEXT.back]];
+  let items: (readonly [string, string])[];
+  if (s.kind === "text") items = [["", PAD_HINT_TEXT.type], [b, PAD_HINT_TEXT.back]];
+  else if (s.kind === "range" || s.kind === "select") items = [["◀ ▶", PAD_HINT_TEXT.change], [b, PAD_HINT_TEXT.back]];
+  else if (s.kind === "switch") items = [["◀ ▶", PAD_HINT_TEXT.change], [a, PAD_HINT_TEXT.select], [b, PAD_HINT_TEXT.back]];
+  else items = [[a, PAD_HINT_TEXT.select], [b, PAD_HINT_TEXT.back]];
+  // B does nothing while typed text would be lost (review L1): the strip does not promise it (re-review L10)
+  if (s.backHeld) items.pop();
+  return items;
 }
 
 /**

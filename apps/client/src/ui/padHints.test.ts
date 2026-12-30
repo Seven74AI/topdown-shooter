@@ -24,4 +24,10 @@ describe("Story 17.2: the prompts follow the controller's family", () => {
     expect(of("xbox")).toEqual({ confirm: "A", cancel: "B", rotate: "X", undo: "Y", ready: "A", build: "◀ ▶", shopchip: "▲", move: "X", repairClose: "B" });
     expect(of("playstation")).toEqual({ confirm: "✕", cancel: "○", rotate: "□", undo: "△", ready: "✕", build: "◀ ▶", shopchip: "▲", move: "□", repairClose: "○" });
   });
+
+  it("re-review L10: while typed text holds B back the strip does not say Back", () => {
+    expect(padHintItems({ active: true, family: "xbox", layer: true, kind: "text", backHeld: true })).toEqual([["", PAD_HINT_TEXT.type]]);
+    expect(padHintItems({ active: true, family: "xbox", layer: true, kind: "button", backHeld: true })).toEqual([["A", PAD_HINT_TEXT.select]]);
+    expect(padHintItems({ active: true, family: "xbox", layer: true, kind: "button", backHeld: false })).toHaveLength(2);
+  });
 });

@@ -30,6 +30,8 @@ export interface PadMenuState {
   readonly layer: boolean;
   /** What the ring is on ("" = nothing): the hint strip's second line. */
   readonly kind: DomControlKind | "";
+  /** B is held back: a text field of the layer holds typed text that B would throw away (the strip then shows no B). */
+  readonly backHeld?: boolean;
 }
 
 type Listener = (s: PadMenuState) => void;
@@ -66,7 +68,7 @@ export class PadMenu {
   private readonly dirState = { dir: NAV_NONE };
   private readonly input = { dir: NAV_NONE, confirm: false, back: false };
   private readonly listeners = new Set<Listener>();
-  private state: PadMenuState = { active: false, family: "xbox", layer: false, kind: "" };
+  private state: PadMenuState = { active: false, family: "xbox", layer: false, kind: "", backHeld: false };
   private padIndex = -1;
   private active = false;
   private layerUp = false;
@@ -146,7 +148,12 @@ export class PadMenu {
     const scope = this.scope;
     const layerWas = scope.layer;
     this.layerUp = scope.sync();
-    const opened = this.layerUp && scope.layer !== layerWas;
+    const changed = scope.layer !== layerWas;
+    const opened = this.layerUp && changed;
+    // the controller's own act (A, B, Start, ▲ → shop) answers for ONE change of the dialog on top: the menu it closes
+    // or the panel it opens. A vote that appears right after that change is not its own (re-review L9).
+    const own = nowMs - this.ownActMs <= OWN_OPEN_MS;
+    if (changed) this.ownActMs = Number.NEGATIVE_INFINITY;
     if (this.layerUp) this.lastLayerMs = nowMs;
     scope.setShown(this.active && this.layerUp);
     if (this.active && this.layerUp) {
@@ -155,8 +162,8 @@ export class PadMenu {
     }
     if (!this.active || !this.layerUp || tookOver || this.padIndex < 0) {
       // nothing a controller pressed before the menus were its own acts later (the first press only takes over)
-      // Start and ▲ in the run open the in-run menu and my shop: those dialogs are this controller's own
-      if (this.active && !this.layerUp && !tookOver && this.padIndex >= 0 && (r.take(this.padIndex, PAD.start) || r.take(this.padIndex, PAD.up))) this.ownActMs = nowMs;
+      // Start in the run opens the in-run menu: that dialog is this controller's own (▲ and my shop: `ownOpen`)
+      if (this.active && !this.layerUp && !tookOver && this.padIndex >= 0 && r.take(this.padIndex, PAD.start)) this.ownActMs = nowMs;
       for (let i = 0; i < MAX_PADS; i++) r.clearPressed(i);
       this.repeat.reset();
       // a direction held while taking over moves only after it was let go
@@ -170,9 +177,13 @@ export class PadMenu {
         this.repeat.reset();
         this.dirState.dir = padNavDir(r.states[this.padIndex] as PadState, NAV_NONE, this.cfg);
         this.repeat.step(this.dirState.dir, nowMs + 1e9, this.cfg);
-        if (nowMs - this.ownActMs > OWN_OPEN_MS) this.guardUntilMs = nowMs + this.cfg.openGuardMs;
+        if (!own) this.guardUntilMs = nowMs + this.cfg.openGuardMs;
       }
-      if (nowMs < this.guardUntilMs) r.clearPressed(this.padIndex);
+      if (nowMs < this.guardUntilMs) {
+        // a press dropped by the guard starts it again: A pressed again and again never gets through (re-review L8)
+        if (r.take(this.padIndex, PAD.a) || r.take(this.padIndex, PAD.b)) this.guardUntilMs = nowMs + this.cfg.openGuardMs;
+        r.clearPressed(this.padIndex);
+      }
       this.input.confirm = this.input.back = false;
       frameScope(scope, r, this.padIndex, this.repeat, this.dirState, nowMs, this.cfg, this.input);
       if (this.input.confirm || this.input.back) this.ownActMs = nowMs;
@@ -192,6 +203,11 @@ export class PadMenu {
     this.padIndex = index;
   }
 
+  /** The Game scene's word that the controller just opened a dialog itself (▲ where it opens my shop): no A / B guard on it. */
+  ownOpen(): void {
+    this.ownActMs = this.nowMs;
+  }
+
   /** The mouse, a touch or the keyboard was used: the menus are theirs again. */
   pointerUsed(): void {
     if (!this.active) return;
@@ -205,8 +221,9 @@ export class PadMenu {
     const cur = this.active && this.layerUp ? this.scope.current : null;
     const kind: DomControlKind | "" = cur ? controlKind(cur) : "";
     const family = this.padIndex >= 0 ? (this.reader.states[this.padIndex] as PadState).family : s.family;
-    if (s.active === this.active && s.layer === this.layerUp && s.kind === kind && s.family === family) return;
-    this.state = { active: this.active, family, layer: this.layerUp, kind };
+    const backHeld = cur !== null && this.host.typedText();
+    if (s.active === this.active && s.layer === this.layerUp && s.kind === kind && s.family === family && s.backHeld === backHeld) return;
+    this.state = { active: this.active, family, layer: this.layerUp, kind, backHeld };
     for (const l of this.listeners) l(this.state);
   }
 

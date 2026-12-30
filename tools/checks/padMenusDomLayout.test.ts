@@ -443,13 +443,15 @@ describe.skipIf(!pw)("Story 17.2: every screen by controller only (Chromium, stu
       press(B.b); // takes over again (does nothing else)
       press(B.b); await wait(60);
       out.bKeeps = ui.uiStore.get().kind === "account" && f.value === window.__was + "abc";
+      out.hint = (document.querySelector("[data-testid=pad-hints]")?.textContent || "").includes("Back");
       f.value = window.__was; f.dispatchEvent(new Event("input", { bubbles: true }));
       await wait(40); poll();
       press(B.b); await wait(60);
+      out.hintAfter = (document.querySelector("[data-testid=pad-hints]")?.textContent || "").includes("Back");
       out.bGoesBack = ui.uiStore.get().kind;
       return out;
     `)) as Record<string, unknown>;
-    expect(got).toEqual({ typed: true, focused: true, mouse: true, bKeeps: true, bGoesBack: "start" });
+    expect(got).toEqual({ typed: true, focused: true, mouse: true, bKeeps: true, hint: false, hintAfter: true, bGoesBack: "start" });
   });
 
   it("review L2: with the district sheet open the ring stays on the sheet; B closes it and the room is kept", async (ctx) => {
@@ -462,11 +464,19 @@ describe.skipIf(!pw)("Story 17.2: every screen by controller only (Chromium, stu
       document.querySelector("button.lobby__district").click();
       await wait(120); poll();
       const sheet = document.querySelector("[data-testid=district-sheet]");
-      let outside = 0, steps = 0;
-      for (const d of DIR) for (let i = 0; i < 6; i++) { press(d); steps++; if (!ring() || !sheet.contains(ring())) outside++; }
+      const opener = document.querySelector("button.lobby__district");
+      let outside = 0, steps = 0, onOpener = 0;
+      for (const d of DIR) for (let i = 0; i < 6; i++) { press(d); steps++; if (!ring() || !(sheet.contains(ring()) || ring() === opener)) outside++; if (ring() === opener) onOpener++; }
+      // re-review: the sheet's own way out by A (B is held back while its city code field holds typed text)
+      for (let i = 0; i < 12 && ring() !== opener; i++) press(B.up);
+      const reached = ring() === opener;
+      press(B.a); await wait(80); poll();
+      const closedByA = !document.querySelector("[data-testid=district-sheet]");
+      opener.click(); await wait(120); poll();
       press(B.b); await wait(80); poll();
-      return { outside, steps, closed: !document.querySelector("[data-testid=district-sheet]"), kind: ui.uiStore.get().kind, back: name(ring()) };
+      return { onOpener: onOpener > 0, reached, closedByA, outside, steps, closed: !document.querySelector("[data-testid=district-sheet]"), kind: ui.uiStore.get().kind, back: name(ring()) };
     `)) as Record<string, unknown>;
+    expect([got.reached, got.closedByA]).toEqual([true, true]);
     expect(got.outside).toBe(0);
     expect(got.steps).toBe(24);
     expect(got.closed).toBe(true);
@@ -496,27 +506,42 @@ describe.skipIf(!pw)("Story 17.2: every screen by controller only (Chromium, stu
         out.opensOn = name(ring());
         window.__btn(0, B.a, true); at(48); window.__btn(0, B.a, false); at(64); // A two frames later: meant for the game
         out.tapsEarly = taps.length;
-        for (let ms = 80; ms <= 1500; ms += 16) at(ms); // the stick is still held: no step, no repeat
+        // re-review L8: A again and again (every 220 ms) never gets through the guard
+        for (let ms = 284; ms <= 3000; ms += 220) { window.__btn(0, B.a, true); at(ms); window.__btn(0, B.a, false); at(ms + 16); }
+        out.tapsMashed = taps.length;
+        for (let ms = 3016; ms <= 3600; ms += 16) at(ms); // the stick is still held: no step, no repeat
         out.heldMoves = name(ring()) !== out.opensOn;
-        window.__axes(0, 0, 0, 0, 0); at(1516);
-        window.__btn(0, B.a, true); at(1532); window.__btn(0, B.a, false); at(1548); // the guard is over
+        window.__axes(0, 0, 0, 0, 0); at(3616);
+        window.__btn(0, B.a, true); at(3632); window.__btn(0, B.a, false); at(3648); // 400 ms without a press: the guard is over
         out.tapsLater = taps.length;
-        window.__axes(0, 1, 0, 0, 0); at(1564); // let go and pushed again: it moves
+        window.__axes(0, 1, 0, 0, 0); at(3664); // let go and pushed again: it moves
         out.movesAfterRelease = name(ring()) !== out.opensOn;
-        window.__axes(0, 0, 0, 0, 0); at(1580);
+        window.__axes(0, 0, 0, 0, 0); at(3680);
         // the in-run menu the controller did not open (walking down): the ring stays on its first button
         vm.voteStore.set(vm.CLOSED_VOTE);
-        await wait(80); at(3000);
-        window.__axes(0, 0, 1, 0, 0); at(3016);
+        await wait(80); at(5000);
+        window.__axes(0, 0, 1, 0, 0); at(5016);
         ui.uiStore.set({ kind: "playing", menu: "open", online: true });
         await wait(150);
-        at(3032);
+        at(5032);
         out.menuOpensOn = name(ring());
-        for (let ms = 3048; ms <= 4500; ms += 16) at(ms);
+        for (let ms = 5048; ms <= 6500; ms += 16) at(ms);
         out.menuRan = name(ring()) !== out.menuOpensOn;
-        // a dialog the controller opens itself has no A guard: A on Settings, then A at once on its first control
-        window.__axes(0, 0, 0, 0, 0); at(4516);
-        window.__padClock.t = t0 + 6000;
+        window.__axes(0, 0, 0, 0, 0); at(6516);
+        // re-review L9: A on Resume closes the menu (the controller's own act); a vote 200 ms later is not its own
+        const before = taps.length;
+        window.__btn(0, B.a, true); at(7000); window.__btn(0, B.a, false); at(7016);
+        ui.uiStore.set({ kind: "playing", menu: "closed", online: true }); // what Resume does in a run (no run here)
+        await wait(120); at(7032);
+        out.resumed = !document.querySelector(".in-run-menu");
+        vote(0);
+        await wait(150);
+        at(7200); // the vote is seen 200 ms after the A
+        window.__btn(0, B.a, true); at(7300); window.__btn(0, B.a, false); at(7316);
+        out.tapsAfterResume = taps.length - before;
+        vm.voteStore.set(vm.CLOSED_VOTE);
+        await wait(80); at(9000);
+        window.__padClock.t = t0 + 12000;
       } finally {
         window.__axes(0, 0, 0, 0, 0);
         vm.voteStore.handle(null);
@@ -525,6 +550,8 @@ describe.skipIf(!pw)("Story 17.2: every screen by controller only (Chromium, stu
       return out;
     `)) as Record<string, unknown>;
     expect(got.tapsEarly).toBe(0);
+    expect(got.tapsMashed).toBe(0);
+    expect([got.resumed, got.tapsAfterResume]).toEqual([true, 0]);
     expect(got.heldMoves).toBe(false);
     expect(got.tapsLater).toBe(1);
     expect(got.movesAfterRelease).toBe(true);

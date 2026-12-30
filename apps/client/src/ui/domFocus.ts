@@ -103,6 +103,7 @@ export class DomFocusHost implements FocusHost<HTMLElement> {
   /** What each text field of the layer held when the layer opened, or when A last pressed one of its buttons (review L1). */
   private readonly textWas = new WeakMap<HTMLElement, string>();
   private textDialog: HTMLElement | null = null;
+  private hasTexts = false;
 
   constructor(
     private readonly root: () => ParentNode | null,
@@ -125,18 +126,28 @@ export class DomFocusHost implements FocusHost<HTMLElement> {
   /** Remembers what the layer's text fields hold now. */
   private noteTexts(): void {
     const d = this.dialog;
+    this.hasTexts = false;
     if (!d) return;
     const fields = d.querySelectorAll("input, textarea");
     for (let i = 0; i < fields.length; i++) {
       const f = fields[i] as HTMLInputElement;
-      if (controlKind(f) === "text") this.textWas.set(f, f.value);
+      if (controlKind(f) !== "text") continue;
+      this.textWas.set(f, f.value);
+      this.hasTexts = true;
     }
   }
 
-  /** A text field of the layer holds text typed since the layer opened (or since A last pressed a button there). */
-  private typedText(): boolean {
+  /** The button that opened a sheet (`data-pad-layer`) and closes it: it stands in the screen around the sheet. */
+  private opener(): HTMLElement | null {
     const d = this.dialog;
-    if (!d || !d.isConnected) return false;
+    if (!d || !d.isConnected || !d.hasAttribute("data-pad-layer")) return null;
+    return (d.parentElement?.closest(DIALOGS)?.querySelector('[data-pad-back][aria-expanded="true"]') as HTMLElement | null | undefined) ?? null;
+  }
+
+  /** A text field of the layer holds text typed since the layer opened (or since A last pressed a button there): B is held back. */
+  typedText(): boolean {
+    const d = this.dialog;
+    if (!d || !d.isConnected || !this.hasTexts) return false; // a layer without text fields (the in-run menu, the shop) is not searched
     const fields = d.querySelectorAll("input, textarea");
     for (let i = 0; i < fields.length; i++) {
       const f = fields[i] as HTMLInputElement;
@@ -156,6 +167,10 @@ export class DomFocusHost implements FocusHost<HTMLElement> {
       }
     };
     add(d.querySelectorAll(FOCUSABLE));
+    // a sheet's opener is part of its layer: the ring can go to it and A closes the sheet (the way out when B is held
+    // back by typed text)
+    const opener = this.opener();
+    if (opener && usable(opener) && !out.includes(opener)) out.push(opener);
     // a dialog inside this one that is not shown is skipped by `usable`; one that IS shown would be the top dialog
     const root = this.root();
     if (root) {
@@ -183,7 +198,7 @@ export class DomFocusHost implements FocusHost<HTMLElement> {
   alive(item: HTMLElement): boolean {
     const d = this.dialog;
     if (!d || !usable(item)) return false;
-    return d.contains(item) || item.closest("[data-pad-float]") !== null;
+    return d.contains(item) || item.closest("[data-pad-float]") !== null || item === this.opener();
   }
 
   /**
@@ -270,7 +285,7 @@ export class DomFocusHost implements FocusHost<HTMLElement> {
     if (this.typedText()) return; // B never throws typed text away: leave with the screen's own Back button (review L1)
     let btn = d?.isConnected ? (d.querySelector("[data-pad-back]") as HTMLElement | null) : null;
     // a sheet (`data-pad-layer`) is closed by the button that opened it, which stands in the screen around it
-    if (!btn && d?.isConnected && d.hasAttribute("data-pad-layer")) btn = (d.parentElement?.closest(DIALOGS)?.querySelector('[data-pad-back][aria-expanded="true"]') as HTMLElement | null | undefined) ?? null;
+    if (!btn) btn = this.opener();
     if (btn && usable(btn)) {
       btn.click();
       return;
