@@ -338,7 +338,7 @@ development_status:
   16-8-the-whole-run-on-the-tv: done  # PR #109, 2026-12-26, protocol 20
   16-9-game-night-on-a-real-tv: done  # designer 2026-12-29: "way too much lag" with phones as controllers, replaced by Epic 17; was: the designer's evening; plan docs/playtests/tv-game-night.md; 909198ad live since 2026-12-26
   epic-16-retrospective: optional
-  epic-17: in-progress  # controllers; picks TV A, SC B+C, FR A, AC A, RM A, GU A, KB A (designer 2026-12-29); sprint-change-proposal-2026-12-29-controllers.md
+  epic-17: done  # closed by the designer 2026-12-30 ("Close the epic now"): 17.1-17.7 merged, protocol 21; the game night (17.8) is kept as a separate open playtest, not played yet; picks TV A, SC B+C, FR A, AC A, RM A, GU A, KB A
   17-1-a-controller-in-a-fight: done  # PR #115 merged eac2a189 2026-12-29 (full review 1H/3M/8L + 1 narrow re-review clean; lows L-c, L-d, L-e open)
   17-2-menus-shop-and-building-with-a-controller: done  # PR #116 merged a1452fa3 2026-12-30 (full review 4M/7L + 2 narrow re-reviews, round 2 clean; lows L11, L12 in deferred-work; ring look B1 not picked yet)
   17-3-controller-seats-on-the-tv: done  # PR #117 merged 2026-12-30 (full review 1H/3M + 1 narrow re-review + main-session check of b6d888f; no protocol bump; B7 seat take-over open for the designer)
@@ -348,5 +348,5 @@ development_status:
   17-5b-sign-in-on-the-tv-seat-side: done  # PR #123 merged 03c0e5ad 2026-12-30
   17-6-remove-the-phone-controllers: done  # PR #124 merged b4d3778b 2026-12-30 (full review 1M/8L + 1 narrow re-review + main-session check of a639ba8; protocol 21)
   17-7-a-controller-paired-to-a-phone: done  # PR #120 merged 17548717 2026-12-30 (light review 1M/5L + 2 narrow re-reviews, round 2 clean; phone test list for the designer: docs/controllers/phone-test-17-7.html)
-  17-8-game-night-with-controllers: ready-for-dev  # the designer's evening: plan docs/playtests/tv-game-night.md, needs the release docs/hermes-release-2026-12-30.md
+  17-8-game-night-with-controllers: done  # NOT played: designer 2026-12-30 closed the epic and keeps the game night as an open playtest (HANDOFF section 5, deferred-work.md); plan docs/playtests/tv-game-night.md, needs the release docs/hermes-release-2026-12-30.md
   epic-17-retrospective: optional
