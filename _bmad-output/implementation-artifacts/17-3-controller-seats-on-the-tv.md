@@ -4,7 +4,7 @@ baseline_commit: ab60118e (story-17-1 head; 17.1 is in review, PR #115)
 
 # Story 17.3: Controller seats on the TV
 
-Status: review
+Status: done
 
 ## Story
 
@@ -245,3 +245,12 @@ Changed:
 - 2026-12-30: review fixes H1, M1–M3, L2, L4–L6 (see "Senior Developer Review (AI)"); master (PR #119) merged; digest 2588844286.
 - 2026-12-30: re-review round 1: M-a (a taken-over TV tab closes its seats), L-a (stray test report removed).
 - 2026-12-30: master merged with Story 17.2 (PR #116). Conflicts, all keep-both: `main.ts` imports, `controls.json` (`pad.menu` / `pad.build` next to `tvSeats`), the digest (re-pinned 1869452903). Checked on the merged tree: 17.2's menu driver does not start on `/tv` (`if (!tvPage) padMenu().start()`), the Game scene does not poll controllers for its router there (`padIndex` stays −1, so `takePadBuild` reads nothing: a seat's A/B is read once, by its seat), and the browser check asserts no focus ring and no hint strip on `/tv` in the lobby and in a run; 17.2's own browser checks (`padMenusDomLayout`, `padBuildDomLayout`) still pass, so solo play keeps it.
+
+## Main session close-out (2026-12-30)
+
+- Full review at 60e23cef: 1 high (a stalled TV page froze every seat for good), 3 medium, lows. Fix e051da2.
+- Narrow re-review round 1 (e051da2): fixes hold (stalls of 4 s to 60 s in real Chromium); 1 new medium from the L2 fix (a duplicated TV tab), 1 low. Fix b6d888f.
+- Main-session check of b6d888f: read the diff (`tvSeats.close()` back in the `taken_over` branch only, test added); accepted without a second re-review (one-line restore of reviewed behaviour).
+- Merged master with Story 17.2 (ab949c4, keep-both conflicts, digest 1869452903); CI green; merged (PR #117).
+- Open for the designer: B7 (any seatless controller pressing A takes a lost seat). Logged: L3 (TV reload on Results) in deferred-work.md.
+- Not verified: real controllers, a truly hidden tab, Safari / Firefox, a real TV.
