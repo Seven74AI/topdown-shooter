@@ -4,6 +4,9 @@ import { NAV_NONE, NavRepeat, padNavDir, type NavConfig } from "../input/focusNa
 import { GamepadReader, MAX_PADS, PAD, browserGamepads, type GamepadLike, type PadConfig, type PadFamily, type PadState } from "../input/gamepads";
 import { MOUSE_SWITCH_PX } from "../input/selectSource";
 import { DomFocusHost, controlKind, sendEscape, type DomControlKind } from "./domFocus";
+import { safeArea } from "../display";
+import { hintsWidth, pickHintsPlace, type HintsPlace } from "./hintsPlace";
+import { padHintItems } from "./padHintItems";
 import { KeyboardWatch, type ViewportLike } from "./phoneKeyboard";
 
 /** Story 17.7 (B3): the mark on a text field that must be tapped to be typed in (the CSS draws the "TAP TO TYPE" tag). */
@@ -40,8 +43,8 @@ export interface PadMenuState {
   readonly backHeld?: boolean;
   /** Story 17.7 (B3): the ring is on a text field of a touch device whose keyboard is not up: "tap to type". */
   readonly tapToType?: boolean;
-  /** Story 17.7 (B6): the strip stands at the top right (at the bottom left it would cover a control; review M1). */
-  readonly hintsTop?: boolean;
+  /** Story 17.7 (B6, re-review M1b): the strip's corner ("" = bottom left; `ui/hintsPlace.ts`). */
+  readonly hintsPlace?: HintsPlace;
 }
 
 type Listener = (s: PadMenuState) => void;
@@ -52,10 +55,8 @@ const RELEASE_MS = 150;
 const OWN_OPEN_MS = 600;
 /** With no controller plugged in, the browser's list is read only this often (frames). */
 const IDLE_POLL_FRAMES = 30;
-/** Story 17.7 (B6): the strip's box at the bottom left before it was ever measured, and the room kept round it (CSS px). */
-const HINTS_W = 340;
-const HINTS_H = 64;
-const HINTS_GAP = 10;
+/** Story 17.7 (B6): the strip's height before it was measured (CSS px). */
+const HINTS_H = 31;
 /** Review M1: words the strip must not sit on (marked in the screen's own markup). */
 const PAD_CLEAR = "[data-pad-clear]";
 
@@ -84,7 +85,7 @@ export class PadMenu {
   private readonly dirState = { dir: NAV_NONE };
   private readonly input = { dir: NAV_NONE, confirm: false, back: false };
   private readonly listeners = new Set<Listener>();
-  private state: PadMenuState = { active: false, family: "xbox", layer: false, kind: "", backHeld: false, tapToType: false, hintsTop: false };
+  private state: PadMenuState = { active: false, family: "xbox", layer: false, kind: "", backHeld: false, tapToType: false, hintsPlace: "" };
   private padIndex = -1;
   private active = false;
   private layerUp = false;
@@ -116,10 +117,11 @@ export class PadMenu {
   private tapped: HTMLElement | null = null;
   /** The field that carries the tag now. */
   private tagged: HTMLElement | null = null;
-  private hintsTop = false;
-  /** The strip's right edge and top as last measured at the bottom left (−1 = never). */
-  private hintsRight = -1;
-  private hintsTopY = -1;
+  private hintsPlace: HintsPlace = "";
+  /** The strip's height as last measured (0 = never). */
+  private hintsH = 0;
+  /** The boxes of the screen's controls and marked lines (4 numbers each; reused). */
+  private readonly hintsBoxes: number[] = [];
   /** The screen's controls, listed when the ring moves (review M1; reused). */
   private readonly hintsItems: HTMLElement[] = [];
 
@@ -284,10 +286,12 @@ export class PadMenu {
   }
 
   /**
-   * Story 17.7 (B3, review L2): a real key went down in `target`. In the ringed text field it means a keyboard is
-   * there (a hardware one on a tablet): the "tap to type" tag is answered.
+   * Story 17.7 (B3, review L2, re-review L8): a real key that types (a character or Backspace) went down in `target`.
+   * In the ringed text field it means a keyboard is there (a hardware one on a tablet): the "tap to type" tag is
+   * answered. Shift, Tab and the arrows say nothing (some phones send the d-pad as arrow keys).
    */
-  keyIn(target: EventTarget | null): void {
+  keyIn(target: EventTarget | null, key: string): void {
+    if (key.length !== 1 && key !== "Backspace") return;
     if (target !== null && target === this.scope.current && controlKind(target as HTMLElement) === "text") this.tapped = target as HTMLElement;
   }
 
@@ -297,45 +301,68 @@ export class PadMenu {
   }
 
   /**
-   * Story 17.7 (B6, review M1): would the strip at the bottom left cover a control of the screen on top (the ringed one
-   * with its ring, or any other)? Then it goes to the top right, where no screen has a control.
+   * Story 17.7 (B6, review M1, re-review M1b): the strip's corner for the screen on top, worked out when the ring moves
+   * (never per frame): the first corner that covers no control and no line marked `data-pad-clear` (`ui/hintsPlace.ts`).
    */
-  private coveredByHints(cur: HTMLElement): boolean {
+  private placeHints(cur: HTMLElement, family: PadFamily, kind: DomControlKind | ""): HintsPlace {
     const v = this.view;
-    if (v === null || typeof cur.getBoundingClientRect !== "function") return false;
-    if (!this.hintsTop) {
-      const root = this.root();
-      const strip = root ? (root.querySelector(".pad-hints") as HTMLElement | null) : null;
-      if (strip) {
-        const sr = strip.getBoundingClientRect();
-        if (sr.width > 0) {
-          this.hintsRight = sr.right;
-          this.hintsTopY = sr.top;
-        }
-      }
+    if (v === null || typeof cur.getBoundingClientRect !== "function") return "";
+    const root = this.root();
+    const strip = root ? (root.querySelector(".pad-hints") as HTMLElement | null) : null;
+    if (strip) {
+      const sr = strip.getBoundingClientRect();
+      if (sr.height > 0) this.hintsH = sr.height;
     }
-    // the strip's words change with the control (a slider's line is longer): room is kept beyond what was measured
-    const right = this.hintsRight < 0 ? HINTS_W : Math.max(HINTS_W, this.hintsRight + 4 * HINTS_GAP);
-    const top = this.hintsTopY < 0 ? v.innerHeight - HINTS_H : this.hintsTopY;
+    const vw = v.innerWidth;
+    const vh = v.innerHeight;
+    const boxes = this.hintsBoxes;
+    let n = 0;
+    let ringed = -1;
+    const doc = (cur.ownerDocument ?? null) as Document | null;
+    // the list the ringed control scrolls in: what it hides of its rows is under nothing
+    let clipTop = 0;
+    let clipBottom = vh;
+    let scroller: HTMLElement | null = null;
+    for (let e = cur.parentElement; e !== null && e !== root; e = e.parentElement) {
+      if (e.scrollHeight <= e.clientHeight + 1) continue;
+      const flow = getComputedStyle(e).overflowY;
+      if (flow !== "auto" && flow !== "scroll") continue;
+      const cr = e.getBoundingClientRect();
+      scroller = e;
+      clipTop = Math.max(0, cr.top);
+      clipBottom = Math.min(vh, cr.bottom);
+      break;
+    }
+    const add = (el: HTMLElement): void => {
+      const r = el.getBoundingClientRect();
+      const inList = scroller !== null && scroller.contains(el);
+      const top = Math.max(inList ? clipTop : 0, r.top);
+      const bottom = Math.min(inList ? clipBottom : vh, r.bottom);
+      // not drawn, or scrolled out of the page or of its list: under nothing
+      if (r.width <= 0 || bottom <= top || r.right <= 0 || r.left >= vw) return;
+      // under a pinned header (the middle of what shows of it is something else): hidden too
+      if (doc !== null && typeof doc.elementFromPoint === "function") {
+        const hit = doc.elementFromPoint((Math.max(0, r.left) + Math.min(vw, r.right)) / 2, (top + bottom) / 2);
+        if (hit !== null && hit !== el && !el.contains(hit) && !hit.contains(el)) return;
+      }
+      if (el === cur) ringed = n;
+      boxes[n * 4] = r.left;
+      boxes[n * 4 + 1] = top;
+      boxes[n * 4 + 2] = r.right;
+      boxes[n * 4 + 3] = bottom;
+      n++;
+    };
     const list = this.hintsItems;
     list.length = 0;
-    const n = this.host.collect(list);
-    let covered = false;
-    for (let i = 0; i < n && !covered; i++) {
-      const r = (list[i] as HTMLElement).getBoundingClientRect();
-      // a control scrolled out of the page (above it or below it) is under nothing
-      covered = r.width > 0 && r.left - HINTS_GAP < right && r.bottom + HINTS_GAP > top && r.top < v.innerHeight;
-    }
+    const count = this.host.collect(list);
+    for (let i = 0; i < count; i++) add(list[i] as HTMLElement);
     list.length = 0;
-    if (covered) return true;
-    // a line of words that must stay readable (the start screen's TV address) counts like a control
-    const root = this.root();
+    // a line of words that must stay readable (the start screen's TV address, a Settings row's label) counts like a control
     const keep = root ? root.querySelectorAll(PAD_CLEAR) : null;
-    for (let i = 0; keep !== null && i < keep.length && !covered; i++) {
-      const r = (keep[i] as HTMLElement).getBoundingClientRect();
-      covered = r.width > 0 && r.left - HINTS_GAP < right && r.bottom + HINTS_GAP > top && r.top < v.innerHeight;
-    }
-    return covered;
+    for (let i = 0; keep !== null && i < keep.length; i++) add(keep[i] as HTMLElement);
+    // the strip's words for this control are not drawn yet: their width is worked out (a text field: its longer line)
+    const w = hintsWidth(padHintItems({ active: true, layer: true, family, kind, backHeld: false, tapToType: kind === "text" }));
+    return pickHintsPlace(boxes, n, ringed, vw, vh, safeArea(), w, this.hintsH > 0 ? this.hintsH : HINTS_H);
   }
 
   private publish(): void {
@@ -347,7 +374,7 @@ export class PadMenu {
     if (cur !== this.lastCur) {
       this.lastCur = cur;
       if (cur !== this.tapped) this.tapped = null;
-      this.hintsTop = cur !== null && this.coveredByHints(cur);
+      this.hintsPlace = cur !== null ? this.placeHints(cur, family, kind) : "";
     }
     const tapToType = cur !== null && kind === "text" && this.coarse !== null && this.coarse.matches && !this.keyboard.open && this.tapped !== cur;
     const tag = tapToType ? cur : null;
@@ -356,9 +383,9 @@ export class PadMenu {
       if (tag) tag.setAttribute(PAD_TAP_ATTR, "");
       this.tagged = tag;
     }
-    const hintsTop = this.hintsTop;
-    if (s.active === this.active && s.layer === this.layerUp && s.kind === kind && s.family === family && s.backHeld === backHeld && s.tapToType === tapToType && s.hintsTop === hintsTop) return;
-    this.state = { active: this.active, family, layer: this.layerUp, kind, backHeld, tapToType, hintsTop };
+    const hintsPlace = this.hintsPlace;
+    if (s.active === this.active && s.layer === this.layerUp && s.kind === kind && s.family === family && s.backHeld === backHeld && s.tapToType === tapToType && s.hintsPlace === hintsPlace) return;
+    this.state = { active: this.active, family, layer: this.layerUp, kind, backHeld, tapToType, hintsPlace };
     for (const l of this.listeners) l(this.state);
   }
 
@@ -426,7 +453,7 @@ export class PadMenu {
       if (this.sendingKey || e.isTrusted === false) return;
       const t = e.target as { tagName?: string; isContentEditable?: boolean } | null;
       // typing in the field the ring is on is the controller's flow (17.2: fields are typed on the keyboard)
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable === true)) return this.keyIn(e.target);
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable === true)) return this.keyIn(e.target, String((e as KeyboardEvent).key ?? ""));
       const k = (e as KeyboardEvent).key;
       if (k === "Shift" || k === "Control" || k === "Alt" || k === "Meta") return;
       this.pointerUsed();

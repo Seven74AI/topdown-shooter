@@ -5876,13 +5876,18 @@ button.lobby__district {
 }
 
 /*
- * Story 17.7 (a controller paired to a phone). B6 (review M1): the strip goes to the top right (inside the safe area
- * too) when at the bottom left it would cover a control. No screen has a control up there (Settings' Back arrow and
- * title are at the top left).
+ * Story 17.7 (a controller paired to a phone). B6 (review M1, re-review M1b): the strip goes to another corner, inside
+ * the safe area too, when at the bottom left it would cover a control: top right, then top left, then bottom right
+ * (`ui/hintsPlace.ts` picks; the distances here are its HINTS_SIDE and HINTS_EDGE).
  */
-.pad-hints--top {
+.pad-hints--tr,
+.pad-hints--tl {
   top: calc(env(safe-area-inset-top, 0px) + 8px);
   bottom: auto;
+}
+
+.pad-hints--tr,
+.pad-hints--br {
   left: auto;
   right: calc(env(safe-area-inset-right, 0px) + 10px);
 }

@@ -31,6 +31,7 @@ import { GAMEPAD_STUB } from "./padStub";
  */
 const CLIENT = join(__dirname, "..", "..", "apps", "client");
 const WAIT = { timeout: 20_000, polling: 50 };
+const SHARED = join(__dirname, "..", "..", "packages", "shared", "src", "index.ts");
 
 interface Insets {
   top: number;
@@ -55,7 +56,7 @@ type Page = {
   setViewportSize(s: { width: number; height: number }): Promise<void>;
   waitForFunction(src: string, arg: undefined, o: object): Promise<unknown>;
   evaluate(src: string): Promise<unknown>;
-  keyboard: { type(text: string): Promise<void> };
+  keyboard: { type(text: string): Promise<void>; press(key: string): Promise<void> };
   touchscreen: { tap(x: number, y: number): Promise<void> };
   on(ev: "pageerror", fn: (e: Error) => void): void;
 };
@@ -117,6 +118,49 @@ async function open(device: (typeof DEVICES)[number]): Promise<Phone> {
   phones.set(device.name, p);
   return p;
 }
+
+interface Swept {
+  bad: string[];
+  /** How many controls sent the strip away from the bottom left. */
+  moved: number;
+  n: number;
+  /** How many times the strip was over something because it fits in no corner of the screen. */
+  noRoom: number;
+  /** The corners seen, e.g. "bl×3 tr×9". */
+  places: string;
+}
+/**
+ * Review M1 / M1b: the ring goes on every control of the screen on top; each time the strip must be inside the safe area,
+ * off the ringed control, and over nothing that can be pressed and no line marked `data-pad-clear`.
+ */
+const sweepJs = (p: Phone): string => `
+  const sweep = async () => {
+    const bad = []; let moved = 0; let n = 0; let noRoom = 0; const seen = {};
+    const SEL = "button,input,select,textarea,a,[role=button],[role=slider],[role=tab],[role=switch],[role=checkbox],[data-pad-clear]";
+    for (const el of controls()) {
+      pm.scope.focus(el); poll(); await wait(25);
+      const s = strip(); const r = ring();
+      if (!s || r !== el) { bad.push(name(el) + ": no strip or the ring is elsewhere"); continue; }
+      n++;
+      const a = box(s); const b = box(el);
+      const place = (s.className.match(/--(tr|tl|br)/) || [0, "bl"])[1];
+      seen[place] = (seen[place] || 0) + 1;
+      if (place !== "bl") moved++;
+      if (a.l < b.r + 3 && a.r > b.l - 3 && a.t < b.b + 3 && a.b > b.t - 3) bad.push(name(el) + ": covered by the strip (" + place + ")");
+      const hits = (l, t, w, h) => { const under = new Set(); for (let x = l + 1; x < l + w; x += 5) for (let y = t + 1; y < t + h; y += 5) for (const e of document.elementsFromPoint(x, y)) { const c = e.closest(SEL); if (c) under.add(name(c)); } return under; };
+      const w = a.r - a.l; const h = a.b - a.t;
+      const under = hits(a.l, a.t, w, h);
+      if (under.size) {
+        // allowed only where the strip fits in NO corner of this screen (then it must still leave the ringed control free, above)
+        const xs = [${p.insets.left} + 10, innerWidth - ${p.insets.right} - 10 - w]; const ys = [${p.insets.top} + 8, innerHeight - ${p.insets.bottom} - 8 - h];
+        const free = xs.some((x) => ys.some((y) => hits(x, y, w, h).size === 0));
+        if (free) bad.push(name(el) + ": the strip (" + place + ") is over " + [...under].join(", ") + " although a corner is free");
+        else noRoom++;
+      }
+      if (a.l < ${p.insets.left} || a.r > innerWidth - ${p.insets.right} || a.t < ${p.insets.top} || a.b > innerHeight - ${p.insets.bottom}) bad.push(name(el) + ": the strip (" + place + ") leaves the safe area");
+    }
+    return { bad, moved, n, noRoom, places: Object.keys(seen).map((k) => k + "×" + seen[k]).join(" ") };
+  };`;
 
 const js = (p: Phone, body: string): Promise<unknown> => p.page.evaluate(`(async () => { ${PRE} ${body} })()`);
 
@@ -218,6 +262,9 @@ describe.skipIf(!pw)("Story 17.7: a controller paired to a phone (Chromium, phon
         if (!p) return ctx.skip();
         const before = (await js(p, `poll(); return [name(ring()), tag()];`)) as string[];
         expect(before).toEqual(["start-name", "start-name"]);
+        await p.page.keyboard.press("Shift"); // re-review L8: a key that types nothing says nothing
+        await p.page.keyboard.press("ArrowLeft");
+        expect(await js(p, `poll(); return tag();`)).toBe("start-name");
         await p.page.keyboard.type("Zed");
         const typed = (await js(p, `poll(); await wait(40); const f = document.querySelector("#start-name"); const out = { active: pm.isActive, ring: name(ring()), tag: tag(), value: f.value }; f.value = ""; f.dispatchEvent(new Event("input", { bubbles: true })); return out;`)) as object;
         expect(typed).toEqual({ active: true, ring: "start-name", tag: "none", value: "Zed" });
@@ -236,41 +283,23 @@ describe.skipIf(!pw)("Story 17.7: a controller paired to a phone (Chromium, phon
         expect(got.n).toBeGreaterThan(3);
       }, 20_000);
 
-      it("B6 (review M1): with the ring on every control of Settings, the start screen and the in-run menu, the strip stays in the safe area and covers no control at all, at the bottom left and at the top right", async (ctx) => {
+      it("B6 (review M1): with the ring on every control of Settings, the start screen and the in-run menu, the strip stays in the safe area and covers no control at all, in whatever corner it takes", async (ctx) => {
         const p = phones.get(device.name);
         if (!p) return ctx.skip();
-        const SWEEP = `
-          const sweep = async () => {
-            const bad = []; let top = 0; let n = 0;
-            const SEL = "button,input,select,textarea,a,[role=button],[role=slider],[role=tab],[role=switch],[role=checkbox],[data-pad-clear]";
-            for (const el of controls()) {
-              pm.scope.focus(el); poll(); await wait(25);
-              const s = strip(); const r = ring();
-              if (!s || r !== el) { bad.push(name(el) + ": no strip or the ring is elsewhere"); continue; }
-              n++;
-              const a = box(s); const b = box(el);
-              if (s.className.includes("--top")) top++;
-              if (a.l < b.r + 3 && a.r > b.l - 3 && a.t < b.b + 3 && a.b > b.t - 3) bad.push(name(el) + ": covered by the strip");
-              // review M1: nothing that can be pressed (and no marked line of words) is under the strip's box
-              const under = new Set();
-              for (let x = a.l + 1; x < a.r; x += 5) for (let y = a.t + 1; y < a.b; y += 5) for (const e of document.elementsFromPoint(x, y)) { const c = e.closest(SEL); if (c) under.add(name(c)); }
-              if (under.size) bad.push(name(el) + ": the strip (" + (s.className.includes("--top") ? "top right" : "bottom left") + ") is over " + [...under].join(", "));
-              if (a.l < ${p.insets.left} || a.r > innerWidth - ${p.insets.right} || a.t < ${p.insets.top} || a.b > innerHeight - ${p.insets.bottom}) bad.push(name(el) + ": the strip leaves the safe area");
-            }
-            return { bad, top, n };
-          };`;
-        const settings = (await js(p, `${SWEEP} return await sweep();`)) as { bad: string[]; top: number; n: number };
-        const start = (await js(p, `${SWEEP} (await import("/src/ui/uiState.ts")).uiStore.set({ kind: "start" }); await wait(60); poll(); return await sweep();`)) as { bad: string[]; top: number; n: number };
-        const menu = (await js(p, `${SWEEP} const ui = await import("/src/ui/uiState.ts"); ui.uiStore.set({ kind: "playing", menu: "open", online: false }); await wait(80); poll(); const out = await sweep(); ui.uiStore.set({ kind: "start" }); await wait(60); poll(); return out;`)) as { bad: string[]; top: number; n: number };
+        const SWEEP = sweepJs(p);
+        const settings = (await js(p, `${SWEEP} return await sweep();`)) as Swept;
+        const start = (await js(p, `${SWEEP} (await import("/src/ui/uiState.ts")).uiStore.set({ kind: "start" }); await wait(60); poll(); return await sweep();`)) as Swept;
+        const menu = (await js(p, `${SWEEP} const ui = await import("/src/ui/uiState.ts"); ui.uiStore.set({ kind: "playing", menu: "open", online: false }); await wait(80); poll(); const out = await sweep(); ui.uiStore.set({ kind: "start" }); await wait(60); poll(); return out;`)) as Swept;
         expect(settings.bad, settings.bad.join("\n")).toEqual([]);
         expect(start.bad, start.bad.join("\n")).toEqual([]);
         expect(menu.bad, menu.bad.join("\n")).toEqual([]);
         expect(menu.n).toBeGreaterThan(1);
-        expect(settings.top).toBeGreaterThan(0); // both places were seen
-        expect(settings.n + start.n + menu.n - settings.top - start.top - menu.top).toBeGreaterThan(0);
+        expect(settings.noRoom + start.noRoom + menu.noRoom).toBe(0);
+        expect(settings.moved).toBeGreaterThan(0); // the bottom left and another corner were both seen
+        expect(settings.n + start.n + menu.n - settings.moved - start.moved - menu.moved).toBeGreaterThan(0);
         expect(settings.n).toBeGreaterThan(3);
         expect(start.n).toBeGreaterThan(5);
-        console.info(`${device.name}: strip at the top right for ${settings.top} of ${settings.n} Settings controls, ${start.top} of ${start.n} start-screen controls, ${menu.top} of ${menu.n} in-run menu controls`);
+        console.info(`${device.name}: strip corners: Settings ${settings.places}; start ${start.places}; in-run menu ${menu.places}`);
         // the rule did something: a control down in the left corner sent the strip to the top right
         const forced = (await js(
           p,
@@ -281,15 +310,62 @@ describe.skipIf(!pw)("Story 17.7: a controller paired to a phone (Chromium, phon
           low.style.cssText += ";position:fixed;left:60px;bottom:24px;z-index:99";
           pm.scope.focus(els.find((e) => e !== low)); poll(); pm.scope.focus(low); poll(); await wait(40);
           const s = strip(); const a = box(s); const b = box(low);
-          const out = { top: s.className.includes("--top"), covered: a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t, y: a.t };
+          const out = { top: s.className.includes("--tr"), covered: a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t, y: a.t };
           low.style.cssText = was; pm.scope.focus(els.find((e) => e !== low)); poll(); await wait(40);
-          out.backDown = !strip().className.includes("--top");
+          out.backDown = !strip().className.includes("--");
           ui.uiStore.set({ kind: "start" }); await wait(60); poll();
           return out;`,
         )) as { top: boolean; covered: boolean; y: number; backDown: boolean };
         expect(forced).toMatchObject({ top: true, covered: false, backDown: true });
         expect(forced.y).toBeGreaterThanOrEqual(p.insets.top);
       }, 25_000);
+
+      it("re-review M1b: on the shop, Results, the vote and the lobby the strip covers no control either (the lobby on the narrow phone has no free corner: there it leaves the ringed control free)", async (ctx) => {
+        const p = phones.get(device.name);
+        if (!p) return ctx.skip();
+        const got = (await js(
+          p,
+          `${sweepJs(p)}
+          const ui = await import("/src/ui/uiState.ts");
+          const ls = await import("/src/net/lobbyStore.ts");
+          const sh = await import("/src/ui/shopStore.ts");
+          const vm = await import("/src/ui/voteModel.ts");
+          const room = (phase) => ls.lobbyStore["set"]({ code: "ABCD", phase, hostSlot: 0, players: [0, 1, 2].map((i) => ({ playerId: "p" + i, slot: i, name: ["Ana", "Bo", "Max"][i], ready: i > 0, look: "" })), localPlayerId: "p0", district: "downtown", districtsOpen: 7, difficulty: 2, difficultyOpen: 7, cityCode: "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0, left: [] });
+          const closeShop = () => sh.shopStore.set(sh.shopStep(sh.shopStore.get(), { type: "close" }).state);
+          const openShop = async () => {
+            const S = await import("/@fs${SHARED}");
+            const cs = await import("/src/ui/cardStats.ts");
+            const b = S.loadBalance();
+            const catalog = S.cardCatalog(b);
+            const cardPrices = {}; for (const x of catalog) cardPrices[x.id] = S.cardPrice(b, x.id, 5) ?? x.basePrice;
+            let s = sh.shopStep(sh.shopStore.get(), { type: "close" }).state;
+            const step = (i) => { s = sh.shopStep(s, i).state; };
+            step({ type: "open", catalog, cardPrices, cardStats: cs.cardStatLines(b), upgradePrices: { smg: 120, shotgun: 150, pistol: 100 }, maxLevel: 4, gear: S.allGear(b), consumables: S.shopConsumables(b) });
+            step({ type: "sync", wallet: 4000, slots: ["smg", "shotgun"], levels: [2, 4], gearMask: 0, slotItem: null, slotCount: 0 });
+            step({ type: "offer", build: 5, offer: { build: 5, rev: 0, cards: catalog.slice(0, 6).map((c) => c.id), sold: 0, rerollPrice: 20, canReroll: true, borrowed: 0, lender: -1, lenderName: "" } });
+            sh.shopStore.set(s);
+          };
+          const out = {};
+          const show = async (id) => { await wait(150); poll(); poll(); out[id] = await sweep(); };
+          room("build"); ui.uiStore.set({ kind: "playing", menu: "closed", online: true }); await openShop(); await show("shop"); closeShop();
+          vm.voteStore.set(vm.voteView(true, 300, 600, 30, [{ slot: 0, vote: 0, standing: true, mine: true }, { slot: 1, vote: 1, standing: true, mine: false }], 0, false)); await show("vote"); vm.voteStore.set(vm.CLOSED_VOTE);
+          const rows = ["Mo", "Ana"].map((n, i) => ({ slot: i, name: n, kills: 120, earned: 900 }));
+          ui.uiStore.set({ kind: "results", wave: 10, rows, online: true, ending: "wiped", endless: false, seed: 1234, dawnEndsAtMs: 0, mySlot: 0 }); await show("results");
+          room("lobby"); ui.uiStore.set({ kind: "lobby", code: "ABCD" }); await show("lobby");
+          ui.uiStore.set({ kind: "start" }); await wait(60); poll();
+          return out;`,
+        )) as Record<"shop" | "vote" | "results" | "lobby", Swept>;
+        for (const id of ["shop", "vote", "results", "lobby"] as const) expect(got[id].bad, `${id}\n${got[id].bad.join("\n")}`).toEqual([]);
+        expect(got.shop.n).toBeGreaterThan(7);
+        expect(got.vote.n).toBeGreaterThan(1);
+        expect(got.results.n).toBeGreaterThan(0);
+        expect(got.lobby.n).toBeGreaterThan(3);
+        // only the lobby on the narrow phone has a control in every corner (the strip then leaves the ringed one free)
+        expect(got.shop.noRoom + got.vote.noRoom + got.results.noRoom).toBe(0);
+        if (device.name !== "iPhone 13") expect(got.lobby.noRoom).toBe(0);
+        console.info(`${device.name}: strip corners: shop ${got.shop.places}; vote ${got.vote.places}; Results ${got.results.places}; lobby ${got.lobby.places} (no free corner for ${got.lobby.noRoom} of ${got.lobby.n})`);
+        expect(errors).toEqual([]);
+      }, 28_000);
 
       it("B5: upright, under the rotate screen, the controller moves and presses nothing; turned back it works", async (ctx) => {
         const p = phones.get(device.name);

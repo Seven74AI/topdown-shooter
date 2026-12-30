@@ -33,7 +33,7 @@ so that my thumbs don't hide the screen.
 | B3 | "Tap to type": on a touch device (the browser says the main pointer is a finger), while the ring is on a text field and the phone's keyboard is not seen open, the field carries a small yellow "TAP TO TYPE" tag and the strip reads "Tap the field to type". The tag goes when the field is tapped or the keyboard is seen (the visible page got at least 100 px shorter, `controls.json › pad.touch.keyboardPx`), and comes back when the keyboard closes. The field still gets the focus as on a computer, so a phone that does open its keyboard from a controller press (to be seen on Android) just opens it | AC 4; no browser tells a page whether its keyboard will open |
 | B4 | Rumble on a phone: while the controller is my input the buzz goes to the controller only; the phone itself vibrates only when the controller could not be asked (no motor the browser can drive) | The phone sits in a clip or on a table; a buzz belongs in the hands |
 | B5 | While the "rotate your phone" screen is up the controller does nothing, in menus and in a run (it reads as untouched, like a page that lost focus) | Touch is blocked there too; nobody should press buttons they cannot see |
-| B6 | The prompt strip stays bottom left inside the safe area; when it would cover a control of the screen (the ringed one or any other, or the start screen's TV address line) it moves to the top right (also inside the safe area; review M1: the top left has Settings' Back arrow) | Phone screens are 340–410 px high: a fixed place always covers something |
+| B6 | The prompt strip stays bottom left inside the safe area; when it would cover a control of the screen (the ringed one or any other, or the start screen's TV address line) it moves to the first corner that covers none: top right, then top left, then bottom right (all inside the safe area; review M1, re-review M1b). Where every corner has a control (the lobby on a narrow phone) it takes the first corner that leaves the ringed control free | Phone screens are 340–410 px high: a fixed place always covers something |
 | B7 | The HUD's buttons are not hidden with a controller: they are the same buttons as on a computer and carry the controller's button names since 17.1 / 17.2 (RB on swap, A on Ready…). Only the two sticks are touch-only, and they already hide | The epic's "touch sticks hide"; hiding Ready or the build tiles would hide their prompts |
 | B8 | Nothing is saved and no setting is added: the input is whatever was used last, as on a computer | NR-1 |
 
@@ -110,7 +110,7 @@ Nothing below could be checked here (no real phone, no real controller, no Bluet
 7. **P7 Tap a menu.** With the ring showing, tap a menu button with a finger: it works and the ring stays.
 8. **P8 Tap to type.** Start screen, ring on Name: does the keyboard open by itself (Android)? If not, is the "TAP TO TYPE" tag there, and does one tap open the keyboard (iPhone: the field already has the focus)? After typing, does the controller still work?
 9. **P9 Rumble.** Hurt: the controller buzzes, the phone does not (Android). On an iPhone: any buzz at all?
-10. **P10 Notch.** The strip (bottom left, or top right where the corner is taken) and the labels are not under the notch or the home bar, both ways round in landscape.
+10. **P10 Notch.** The strip (bottom left, or another corner where that one is taken) and the labels are not under the notch or the home bar, both ways round in landscape.
 11. **P11 Lock and unlock, or switch apps and come back.** The controller still works without pressing reconnect.
 12. **P12 Controller off mid-fight.** The menu opens with "Controller disconnected"; switching it back on resumes; touching the picture also lets me play by touch.
 13. **P13 Installed app (home-screen icon).** The same as in the browser.
@@ -169,6 +169,9 @@ Claude (Claude Code cloud session)
 - `packages/shared/src/zombies/carCorner.test.ts`
 - `tools/checks/padPhoneDomLayout.test.ts` (new)
 - `docs/controllers/phone-test-17-7.html` (new)
+- `apps/client/src/ui/hintsPlace.ts`, `apps/client/src/ui/hintsPlace.test.ts` (new, re-review M1b: the strip's corner and its width, pure)
+- `apps/client/src/ui/padHintItems.ts` (new, re-review M1b: the strip's words moved out of `PadHints.tsx`, which re-exports them)
+- `apps/client/src/ui/SettingsPanel.tsx` (re-review L6: `data-pad-clear` on the row labels), `apps/client/src/ui/ResultsScreen.tsx` (re-review L7: on the "Wave" header)
 - `apps/client/src/ui/StartScreen.tsx` (review M1: one attribute, `data-pad-clear`, on the TV address line)
 - `docs/art/17-7/strip-top-right-settings-iphone13.png` (new: review M1, the strip at the top right in Settings)
 - `docs/art/17-7/tap-to-type-iphone13.png` (new; retaken after review M1: a still of the "TAP TO TYPE" tag, B3, a look the designer has not picked)
@@ -188,9 +191,23 @@ Checks after the fixes: `gate:fast` green (804 files / 8273 tests, release check
 
 CI note (E8-A1, not this story's code): the PR's first run on 6e9472d and master's run on 1f136b5 were red on two cases of Story 17.2's `tools/checks/padBuildDomLayout.test.ts` ("…B puts it away; Y undoes the last one" and "X with empty hands picks up…"); both went green on a re-run. Cause: the case presses Y to undo the building placed at the end of the previous case, and undo lasts 10 s of real time (`controls.build.undoWindowMs`); on CI's slow browser the presses before Y take about 9 s plus the gap between cases, so Y does nothing (timeout at line 238) and the next case fails at line 250 because that building still stands where it wants to place. Deterministic repro: a 10.5 s wait before `tap(BTN.y)` fails exactly these two cases, the other 15 pass. Owner: the CI helper session (its own PR); this branch does not touch that file.
 
+### Narrow re-review round 1 (6e9472d..3c35822, 2026-12-30)
+
+L1 and L2 clean. One medium on the M1 fix, three lows.
+
+| # | Finding | Fix |
+|---|---------|-----|
+| M1b | The top-right place covered the shop's Reroll and Close (the rule only asked about the bottom left). | `ui/hintsPlace.ts` (pure, unit-tested): four corners tried in order (bottom left, top right, top left, bottom right); the first whose box covers no control and no `data-pad-clear` line wins; if none, the first that leaves the ringed control free. `PadMenu.placeHints` gives it the boxes of the screen's controls as the page shows them: clipped to the list the ringed control scrolls in, and dropped when a pinned header hides them. The strip's width is worked out from its words before it is drawn (`hintsWidth`: 7 px a letter, never less than Chromium draws), so the answer does not depend on what the strip showed before; the corner depends on the screen and its scroll place only, not on where the ring is in a row. Worked out when the ring moves only: 0.12 ms in Settings (25 controls, load 1.8). Browser sweep, both phones: Settings, start, in-run menu, shop, vote, Results, lobby: nothing pressable and no marked line under the strip; a cover is accepted only where the test itself finds no free corner. |
+| L6 | Settings: the strip covered the ringed row's own label. | `data-pad-clear` on `.st-label` (both kinds of row). |
+| L7 | Results: the strip covered the small "WAVE" word. | `data-pad-clear` on `.rw-wave`. |
+| L8 | Any key cleared the tag. | `keyIn(target, key)`: only a key that types (one character, Backspace). Browser case: Shift and ← leave the tag, a letter clears it. |
+
+Corners seen in the sweep (iPhone 13 / Pixel 7): Settings top right 22, bottom left 3 / top right 25; start top right / bottom left; in-run menu bottom left / bottom left; shop top left / top left; vote top right / bottom left; Results top right / top right; lobby: Pixel 7 top left; **iPhone 13: no corner is free** (district, Progress, Leave along the top from x 210; Copy, Share, Ready along the bottom; the 166 px strip needs 57 to 223 at the top left), so there the strip leaves the ringed control free and sits on two others (bottom left over Copy and Share, or top right over Progress and Leave while the ring is on the bottom row). Not solved here: it needs a place that is not a corner, or a lobby layout change.
+
 ## Change Log
 
 - 2026-12-30: Story written from the code and built (B1–B8).
 - 2026-12-30: Merged master with Story 17.3 (c7a108b). One conflict, the carCorner golden digest's note and value: both notes kept, re-pinned to 1412423319 (17.3 alone 1869452903, 17.7 alone 3374639452). `GameScene.ts`, `overlay.css`, `controls.json` and `balanceSchema.ts` merged by themselves. gate:fast green on the merged tree (8273 unit tests).
 - 2026-12-30: Review fixes M1 (strip to the top right, covers no control), L1 (held direction under the rotate screen), L2 (hardware keyboard answers the tag); B6 reworded.
 - 2026-12-30: The L1 browser case corrected (▼ is held while the rotate screen is still up); CI on 9d67abc was red on it.
+- 2026-12-30: Merged master be1d091 (PR #122: the browser checks in their own CI job). Re-review round 1: M1b (four corners, `ui/hintsPlace.ts`), L6, L7, L8; B6 reworded.
