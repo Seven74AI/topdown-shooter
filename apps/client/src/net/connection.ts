@@ -158,9 +158,10 @@ export type SeatJoin = { ok: true; room: RunConnection } | { ok: false; reason: 
  * the server's rules are the phone's: a new seat in the lobby, a late join in a run, and the same token again takes
  * its seat back. Not counted by the byte meter (that follows the screen's connection).
  */
-export async function joinSeat(roomId: string, who: { guestToken: string; ticket?: string; name: string }): Promise<SeatJoin> {
+export async function joinSeat(roomId: string, who: { guestToken: string; ticket?: string; name: string; look?: string }): Promise<SeatJoin> {
   try {
-    const o: JoinOptions = { ...options("join", who.name, who.ticket === undefined ? {} : { ticket: who.ticket }), guestToken: who.guestToken };
+    // Story 17.5b (B12): a signed-in seat wears its account's look (the server checks it against what the account owns)
+    const o: JoinOptions = { ...options("join", who.name, { ...(who.ticket === undefined ? {} : { ticket: who.ticket }), ...(who.look === undefined ? {} : { look: who.look }) }), guestToken: who.guestToken };
     return { ok: true, room: (await sdk().joinById<RunStateView>(roomId, o)) as RunConnection };
   } catch (e) {
     return { ok: false, reason: recoveryFailure(e), message: String((e as { message?: unknown } | null)?.message ?? "") };

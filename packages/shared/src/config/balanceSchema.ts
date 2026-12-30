@@ -1153,6 +1153,12 @@ export const tvSeatsSchema = z
     fullNoteS: z.number().min(0.5).max(10).default(3),
     /** Results: a seat's A sends the room back to the lobby only this long after the table shows (review M3: one tap must not end everyone's Results). */
     resultsBackS: z.number().min(0).max(30).default(3),
+    /** Story 17.5b (B4): a seat's presses are ignored for this long after its card changed (a press never acts on what appeared under it). */
+    cardGuardS: z.number().min(0).max(3).default(0.4),
+    /** Story 17.5b (B5): a sign-in code that ran out (2 minutes) is replaced by itself this many times; then the card asks for a press. */
+    linkRenewals: z.number().int().min(0).max(30).default(4),
+    /** Story 17.5b (B14): the same for a guest seat's claim code on Results. */
+    claimRenewals: z.number().int().min(0).max(30).default(4),
   })
   .strict();
 

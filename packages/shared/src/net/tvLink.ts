@@ -19,6 +19,8 @@ export const TV_POLL_PATH = "/account/tv/poll";
 export const TV_SESSION_PATH = "/account/tv/session";
 export const TV_FORGET_PATH = "/account/tv/forget";
 export const TV_CLAIM_PATH = "/account/tv/claim";
+/** Story 17.5b (B17): a TV seat's own saved games (the host seat's list on the TV). */
+export const TV_SAVED_RUNS_PATH = "/account/tv/saved-runs";
 export const TV_FIND_PATH = "/account/tv/find";
 export const TV_APPROVE_PATH = "/account/tv/approve";
 export const TV_REFUSE_PATH = "/account/tv/refuse";
@@ -95,6 +97,9 @@ export const tvOkResponseSchema = z.object({ ok: z.literal(true) });
 export const tvClaimRequestSchema = z.object({ token: guestTokenSchema, runId: runIdSchema }).strict();
 export const tvClaimResponseSchema = z.object({ ticketId: tvTicketIdSchema, code: tvCodeSchema, expiresInMs: z.number().int().positive() });
 export type TvClaimResponse = z.infer<typeof tvClaimResponseSchema>;
+
+/** Story 17.5b (B17): `{ token }` of a seat (a play-only token or a guest seat's) → its resumable saved games, as `/saved-runs` lists them. */
+export const tvSavedRunsRequestSchema = z.object({ token: guestTokenSchema }).strict();
 
 /** An account a TV remembers (kept on the TV by the client's `tvLinkStore`): `token` is its play-only token. */
 export const tvProfileSchema = z.object({ token: guestTokenSchema, name: z.string().max(64), username: z.string().max(64).nullable(), savedAt: z.number() });

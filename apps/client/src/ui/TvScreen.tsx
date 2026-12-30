@@ -5,14 +5,14 @@ import { PAD, type PadFamily } from "../input/gamepads";
 import { padPrompt } from "../input/padPrompts";
 import { TV_TEXT } from "../net/tvPage";
 import { lobbyStore, lobbyView, type LobbySnapshot } from "../net/lobbyStore";
-import { loadSavedRuns } from "../net/savedRuns";
-import { tvChairStore } from "../net/tvChairStore";
+import { seatSavedRuns } from "../net/tvLinkStore";
 import { TV_SEAT_TEXT, tvSeats, type TvSeatView, type TvSeatsSnapshot } from "../net/tvSeats";
 import { tvSettingsStore } from "../net/tvSettingsStore";
 import { SLOT_COLOR_CSS, SLOT_COLOR_NAMES } from "../render/playerColors";
 import { levelButtons } from "./districtModel";
 import { pickedDistrict, resumeLine } from "./LobbyScreen";
 import { SavedRunRow } from "./SavedRunRow";
+import { TvSeatCard } from "./TvSeatCard";
 import { uiStore, type UiScreen } from "./uiState";
 
 const BUTTON_TEXT = { retry: "Try again", refresh: "Refresh", here: "Use this screen" } as const;
@@ -41,21 +41,25 @@ export function startLine(canStart: boolean, players: number, host: TvSeatView |
 
 /**
  * Story 17.3 (B15): the host's saved games on the TV, picked with the computer's mouse (17.4 brings them to the
- * controller). Asked with the HOST SEAT's own guest identity; the pick goes through that seat's connection.
+ * controller). Asked with the HOST SEAT's own identity (Story 17.5b, B17: its account's play-only token, or its guest's;
+ * `who` changes when another player or another guest takes the host's chair); the pick goes through that seat's connection.
  */
-function TvSavedGames({ lobby, chair }: { lobby: LobbySnapshot; chair: number }) {
+function TvSavedGames({ lobby, chair, who }: { lobby: LobbySnapshot; chair: number; who: string }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<readonly SavedRunSummary[] | null | undefined>(undefined);
   const [busy, setBusy] = useState("");
   useEffect(() => {
     let live = true;
-    void loadSavedRuns({ tokens: { get: () => tvChairStore.token(chair) }, credentials: "omit" }).then((l) => {
-      if (live) setList(l);
-    });
+    const token = tvSeats.tokenOf(chair);
+    if (token === "") setList(null);
+    else
+      void seatSavedRuns(token).then((r) => {
+        if (live) setList(r.ok ? r.value : null);
+      });
     return () => {
       live = false;
     };
-  }, [chair, open, lobby.resumeWave]);
+  }, [chair, who, open, lobby.resumeWave]);
   useEffect(() => {
     setBusy("");
     if (lobby.resumeWave > 0) setOpen(false);
@@ -118,7 +122,8 @@ export function TvScreen() {
   if (screen.kind !== "tv") return null;
   const { room, note, button } = screen;
   const view = lobbyView(lobby, true);
-  const seatAt = (slot: number): TvSeatView | undefined => seats.seats.find((s) => s.slot === slot);
+  const seatAt = (slot: number): TvSeatView | undefined => seats.seats.find((s) => s.slot === slot && s.card === null);
+  const cards = seats.seats.filter((s) => s.card !== null); // Story 17.5b: seats being opened (who are you?)
   const host = seatAt(lobby.hostSlot);
   const players = lobby.players.length;
   const canStart = players > 0 && lobby.players.every((p) => p.ready);
@@ -142,7 +147,14 @@ export function TvScreen() {
       )}
       {room && (
         <div class="tv__room">
-          <section class="tv__join" aria-label="Join">
+          <section class={`tv__join${cards.length > 0 ? " tv__join--cards" : ""}`} aria-label="Join">
+            {cards.length > 0 && (
+              <ul class="tv__cards" data-testid="tv-cards" data-count={cards.length}>
+                {cards.map((s) => (
+                  <TvSeatCard key={s.chair} seat={s} />
+                ))}
+              </ul>
+            )}
             <p class="tv__press" data-testid="tv-press">
               Press <b>✕</b> or <b>A</b>
             </p>
@@ -194,7 +206,7 @@ export function TvScreen() {
                     ))}
                   </div>
                 )}
-                <TvSavedGames lobby={lobby} chair={host.chair} />
+                <TvSavedGames lobby={lobby} chair={host.chair} who={`${host.name}:${host.signedIn}:${host.state}`} />
               </div>
             )}
           </div>

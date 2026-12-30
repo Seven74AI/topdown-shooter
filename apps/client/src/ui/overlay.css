@@ -5487,6 +5487,259 @@ button.lobby__district {
   width: calc(var(--tvu) * 640);
   font-size: calc(var(--tvu) * 28);
 }
+/* Story 17.5b: a seat being opened: its card (who are you?) takes the join plate's place, two cards per row; the
+   players' rows stay on the right. Every size is a multiple of --tvu except the QR code's (whole pixels, `TvSeatCard.tsx`). */
+.tv-page .tv__join--cards {
+  width: auto;
+  padding: calc(var(--tvu) * 18) calc(var(--tvu) * 18) calc(var(--tvu) * 12);
+}
+/* under the cards, one line: "Press ✕ or A on your controller to join · Game ABCD" */
+.tv-page .tv__join--cards {
+  flex-flow: row wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: calc(var(--tvu) * 14);
+}
+.tv-page .tv__join--cards .tv__cards {
+  flex: 0 0 100%;
+  margin-bottom: calc(var(--tvu) * 8);
+}
+.tv-page .tv__join--cards .tv__press {
+  font-size: calc(var(--tvu) * 36);
+}
+.tv-page .tv__join--cards .tv__label {
+  margin-top: 0;
+  font-size: calc(var(--tvu) * 28);
+}
+.tv-page .tv__join--cards .tv__code {
+  font-size: calc(var(--tvu) * 36);
+}
+.tv-page .tv__join--cards .tv__kb {
+  display: none;
+}
+.tv__cards {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: center;
+  gap: calc(var(--tvu) * 16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tv__cards[data-count="1"] {
+  grid-template-columns: auto;
+}
+.tv-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tvu) * 4);
+  width: calc(var(--tvu) * 552);
+  height: calc(var(--tvu) * 376);
+  padding: calc(var(--tvu) * 10) calc(var(--tvu) * 14) calc(var(--tvu) * 6);
+  border: calc(var(--tvu) * 3) solid #3b4048;
+  border-radius: calc(var(--tvu) * 6);
+  background: #14171a;
+  color: var(--h1-white, #fff);
+  font: 600 calc(var(--tvu) * 28) / 1.25 var(--h1-font, system-ui);
+  text-align: left;
+}
+.tv-card p {
+  margin: 0;
+}
+.tv-card__who,
+.tv-card__or,
+.tv-card__time,
+.tv-card__addr {
+  color: var(--tv-dim, #b4bcc4);
+}
+.tv-card__scan {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: calc(var(--tvu) * 18);
+  row-gap: calc(var(--tvu) * 2);
+  align-items: start;
+}
+.tv-card__qr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #14171a;
+}
+.tv-qr {
+  display: block;
+  flex: none;
+}
+.tv-card__side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tvu) * 4);
+  min-width: 0;
+}
+.tv-card__title {
+  font-size: calc(var(--tvu) * 34);
+}
+.tv-card__or {
+  margin-top: calc(var(--tvu) * 14);
+}
+.tv-card__code {
+  font: 600 calc(var(--tvu) * 58) / 1.1 var(--h1-font, system-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tv-card__time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.tv-card__addr {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: calc(var(--tvu) * 30);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-card__addr b {
+  color: var(--h1-white, #fff);
+  font-weight: 600;
+}
+.tv-card__pick {
+  flex: 1;
+  min-height: 0;
+}
+.tv-card__list {
+  margin: calc(var(--tvu) * 6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tv-card__item {
+  overflow: hidden;
+  padding: calc(var(--tvu) * 3) calc(var(--tvu) * 12);
+  border: calc(var(--tvu) * 3) solid transparent;
+  border-radius: calc(var(--tvu) * 6);
+  font-size: calc(var(--tvu) * 32);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-card__item--on {
+  border-color: var(--h1-amber, #f5c542);
+  color: var(--h1-amber, #f5c542);
+}
+.tv-card__item--taken {
+  opacity: 0.55;
+}
+.tv-card__busy {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--tvu) * 34);
+}
+.tv-card__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--tvu) * 12);
+  margin-top: auto !important;
+  overflow: hidden;
+  color: var(--tv-dim, #b4bcc4);
+  white-space: nowrap;
+}
+.tv-card__foot > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-card__note {
+  color: var(--h1-amber, #f5c542);
+}
+/* Story 17.5b: Results on the TV: each guest seat's code to keep this run's rewards: one row of up to four cells. */
+.tv-claims {
+  flex: none;
+  margin: calc(var(--tvu) * 8) 0 0;
+  color: var(--h1-white, #fff);
+  font: 600 calc(var(--tvu) * 28) / 1.2 var(--h1-font, system-ui);
+  text-align: center;
+}
+.tv-claims p {
+  margin: 0;
+}
+.tv-claims__head {
+  color: var(--tv-dim, #b4bcc4);
+}
+.tv-claims__head b {
+  color: var(--h1-white, #fff);
+  font-weight: 600;
+}
+.tv-claims__row {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--tvu) * 14);
+  margin: calc(var(--tvu) * 6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tv-claim {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: calc(var(--tvu) * 264);
+  padding: calc(var(--tvu) * 6) calc(var(--tvu) * 10) calc(var(--tvu) * 4);
+  border: calc(var(--tvu) * 3) solid #3b4048;
+  border-top-width: calc(var(--tvu) * 10); /* the seat's colour */
+  border-radius: calc(var(--tvu) * 6);
+  background: #14171a;
+}
+.tv-claim__qr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+}
+.tv-claim--saved .tv-claim__qr,
+.tv-claim--out .tv-claim__qr {
+  background: none;
+}
+.tv-claim__done {
+  color: var(--tv-ready, #7fd483);
+  font-size: calc(var(--tvu) * 96);
+}
+.tv-claim__who {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--tvu) * 10);
+  align-self: stretch;
+  margin-top: calc(var(--tvu) * 4) !important;
+  color: var(--tv-dim, #b4bcc4);
+}
+.tv-claim__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-claim--saved .tv-claim__who,
+.tv-claim--out .tv-claim__who {
+  justify-content: center;
+}
+.tv-claim__time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.tv-claim__code {
+  font: 600 calc(var(--tvu) * 44) / 1.05 var(--h1-font, system-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tv-claim__line {
+  max-width: 100%;
+  font-size: calc(var(--tvu) * 30);
+  line-height: calc(var(--tvu) * 46);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-claim--saved .tv-claim__line {
+  color: var(--tv-ready, #7fd483);
+}
 /* Story 17.3: a seat's own menu in a run (Start / Options): a small plate, the seat's colour down its side. */
 .tv-seat-menus {
   position: fixed;

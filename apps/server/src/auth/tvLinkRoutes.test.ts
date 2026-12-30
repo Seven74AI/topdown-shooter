@@ -5,6 +5,7 @@ import { accountsRepo, adminsRepo, isAdminAccount } from "../db/accountsRepo";
 import { type Database, openPglite } from "../db/client";
 import { deviceTokensRepo } from "../db/deviceTokensRepo";
 import { progressRepo } from "../db/progressRepo";
+import { savedRunsRepo } from "../db/savedRunsRepo";
 import { accountRowForTest, accountStateForTest, ageTvTokensForTest, countRunRewards } from "../db/testQueries";
 import { tvTokensRepo } from "../db/tvTokensRepo";
 import { MAX_TV_WRONG_CODES_PER_ACCOUNT, MAX_TV_WRONG_CODES_PER_IP } from "../net/limits";
@@ -651,6 +652,39 @@ describe("Story 17.5a: sign in on the TV with your phone (routes, PGlite)", () =
     expect((await accountRowForTest(database, guest.id))?.mergedInto).toBeNull();
     // …and the TV can ask for a new code while the seat is unclaimed (B9).
     expect((await post("/account/tv/claim", { token: guest.token, runId: guest.runId })).status).toBe(200);
+  });
+
+  // ── Story 17.5b (B17): a seat's own saved games ──
+
+  it("Story 17.5b B17: /account/tv/saved-runs lists a play-only seat's and a guest seat's saved games, and nobody else's", async () => {
+    const me = await phone();
+    const other = await phone();
+    const saves = savedRunsRepo(database);
+    const row = (id: string, accountId: string, roomCode: string) => ({ id, district: "downtown", seed: 7, snapshot: { schemaVersion: 1, wave: 4 }, schemaVersion: 1, wave: 4, names: [{ name: "Ana", slot: 0 }], roomCode, links: [{ accountId, seatKey: `acct:${accountId}` }] });
+    const mine = randomUUID();
+    const theirs = randomUUID();
+    const later = new Date(Date.now() + 86_400_000);
+    expect(await saves.upsertOpen(row(mine, me.id, "TVSA"))).toBe(true);
+    expect(await saves.upsertOpen(row(theirs, other.id, "TVSB"))).toBe(true);
+    expect(await saves.markSaved(mine, "TVSA", later)).toBe(true);
+    expect(await saves.markSaved(theirs, "TVSB", later)).toBe(true);
+    const seat = await signedInSeat(me);
+    const list = await post<never>("/account/tv/saved-runs", { token: seat.seatToken });
+    expect(list.status).toBe(200);
+    expect(list.body as unknown).toMatchObject([{ id: mine, wave: 4, district: "downtown" }]);
+    expect((list.body as unknown as unknown[]).length).toBe(1);
+    expect(list.cookie).toBeNull();
+    // the general list still knows nothing of a play-only token (17.5a AC 5)
+    expect((await post("/saved-runs", { deviceToken: seat.seatToken })).body).toEqual([]);
+    // a guest seat of a TV: its own saves
+    const guest = tvSeatSessionSchema.parse((await post("/account/tv/session", {})).body);
+    expect((await post("/account/tv/saved-runs", { token: guest.token })).body).toEqual([]);
+    // a full account's DEVICE token is never accepted from a body; an unknown or removed token neither
+    expect((await post("/account/tv/saved-runs", { token: me.token })).body.message).toBe("tv_gone");
+    expect((await post("/account/tv/saved-runs", { token: mintGuestToken() })).status).toBe(401);
+    expect((await post("/account/tv/forget", { token: seat.seatToken })).status).toBe(200);
+    expect((await post("/account/tv/saved-runs", { token: seat.seatToken })).body.message).toBe("tv_gone");
+    expect((await post("/account/tv/saved-runs", {})).status).toBe(400);
   });
 
   it("refuses a foreign Origin when PUBLIC_ORIGIN is set, and bad bodies", async () => {

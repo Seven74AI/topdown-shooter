@@ -126,6 +126,9 @@
     "lostGraceS": 0.5,
     "lobbyFreeS": 10,
     "fullNoteS": 3,
-    "resultsBackS": 3
+    "resultsBackS": 3,
+    "cardGuardS": 0.4,
+    "linkRenewals": 4,
+    "claimRenewals": 4
   }
 }

@@ -45,7 +45,7 @@ import { soundWaits } from "./audio/soundWaits";
 import { TV_RETRY_MS, TV_TEXT, openTvRoom, tvErrorNote, tvLostNote, tvOnlineUi } from "./net/tvPage";
 import type { TvRoomCard } from "./ui/uiState";
 import { controllerRun, controllerUi } from "./controller/controllerRun";
-import { shareLink } from "./ui/share";
+import { shareLink, tvLinkUrl } from "./ui/share";
 import { linkStore } from "./net/linkMonitor";
 import { NET_PROTOCOL_VERSION, RECONNECT, shouldRescueReload } from "@topdown/shared";
 import { signalBootLoader } from "./ui/bootLoaderSignal";
@@ -53,6 +53,7 @@ import { installHintStore } from "./install/installHint";
 import { browserGamepads } from "./input/gamepads";
 import { seatIdentity } from "./net/tvSeatIdentity";
 import { tvChairStore } from "./net/tvChairStore";
+import * as tvLinkStore from "./net/tvLinkStore";
 import { SEAT_BTN, tvSeats, type SeatBtn } from "./net/tvSeats";
 import { resumeRefusedText } from "./net/lobbyStore";
 import { padMenu } from "./ui/padMenu";
@@ -197,7 +198,7 @@ function enterRoom(room: RunConnection, c: Connection, tv: TvRoomCard | null = n
         if (tv) {
           // Story 16.2: the TV page never goes to the start screen: it opens its next room, or says who has the seat
           if (reason === "taken_over") {
-            tvSeats.close(); // Story 17.3 (re-review M-a): another tab is the TV now: this tab's seats go, so that tab's can sit
+            tvSeats.close(false, true); // Story 17.3 (re-review M-a): another tab is the TV now: this tab's seats go, so that tab's can sit (17.5b RL2: a duplicated tab holds the same sign-ins: they are not ended)
             uiStore.set({ kind: "tv", room: null, note: TV_TEXT.takenOver, button: "here" });
           } else openTv(tvLostNote(reason, serverText)); // (review L2) the seats stay: the same room back keeps chairs and survivors; another room drops them (`tvSeats.watch` → `open`)
           uiStore.request("leaveRun"); // mid-run: stop the Game scene (the Boot scene keeps the TV's screen)
@@ -275,8 +276,9 @@ function openTv(note = tvNote): void {
       // Story 17.3 (ADR-09): each controller seat is one more connection of this page (the SDK came with `c`)
       tvSeats.configure({
         join: c.joinSeat,
-        identity: seatIdentity,
+        identity: (chair, as, how) => seatIdentity(chair, as, { renew: how === "renew", back: how === "back" }),
         store: tvChairStore,
+        signIn: { link: tvLinkStore, linkUrl: (ticketId) => tvLinkUrl(ticketId), now: Date.now }, // Story 17.5b: the seat's card and the guest's claim
         cfg: clientBalance().controls.tvSeats,
         pad: clientBalance().controls.pad,
         dawnEndsAtMs: () => {
