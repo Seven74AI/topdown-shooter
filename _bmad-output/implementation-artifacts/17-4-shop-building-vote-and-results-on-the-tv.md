@@ -174,6 +174,15 @@ H1, M1, M3, M4, the Start guard, the lobby fixes and L2 hold. 1 new medium, 4 lo
 | RL3 | Keyboard seat's Y: nothing on AZERTY (its Z key is the walk-up key) | **B17**: the reviewer's fix (read the letter z first) would make AZERTY's walk-up key also undo a building, so: X and Y are the keys MARKED X and Y on every layout (`seatKeyOf` in `tvSeats.ts`); Z is Y too where Z does not walk (QWERTY, QWERTZ). The prompt word is "Y" | unit `tvSeats.test.ts` › "re-review RL3 …" (QWERTY, AZERTY, QWERTZ) |
 | RL4 | Pick page wording | "mock-up, not built yet" under COVER B and C; PANEL: "the ring starts on Repair when the building is damaged, else on Close" | none |
 
+### Narrow re-review, round 2 (42e2d0c, 2026-12-30)
+
+No high, no medium; two lows, fixed in one commit (the re-review cap is reached: the main session checks the diff).
+
+| # | Finding | Fix | Test |
+| --- | --- | --- | --- |
+| R2-L1 | ▼ became the ring's "down" when the other building left reach: ▼ then A sold | A on a building's Sell is dropped for `openGuardMs` after the ring came onto it (a press restarts the wait), and an A in the same frame as a ring move is dropped by a building's panel. Only for A with the ring ON Sell: passing over Sell holds nothing. The keyboard seat's mouse click on Sell is not held (a click is aimed) | rig `tvSeatShop.test.ts` › "re-review round 2 …" (▼ ▼ then A ×4: not sold; after the wait a calm A sells); "▼ by a building …" waits for it too. Fails on the code before at its B step (checked); its Sell step was not run against the old code |
+| R2-L2 | After a buy B did not close the shop (the answer's wait dropped B and each B restarted it) | the answer / price wait is its own, A-only (`holdAUntilMs`): B and a click on Close go through and do not restart it. The open guard of a panel that opened by itself is unchanged (A and B) | same rig test (A after the buy: held; B: the shop closes at once); the browser check's click on Close after a buy no longer waits |
+
 ### Merge of master 03c0e5a (Story 17.5b, sign-in cards) into this branch (2026-12-30)
 
 Six files conflicted; all keep-both:
@@ -198,3 +207,4 @@ Looked at in Chromium at 1280 × 720 (and 1920 × 1080 for shops and Results): t
 - 2026-12-30: Master 1754871 (Story 17.7) merged; TV tests re-run on the merged tree.
 - 2026-12-30: Re-review round 1 fixes (RM1, RL1–RL4).
 - 2026-12-30: Master 03c0e5a (Story 17.5b) merged; Results seat cards give way to the claim cells.
+- 2026-12-30: Re-review round 2 fixes (R2-L1, R2-L2).

@@ -177,7 +177,12 @@ describe("Story 17.4: shop, building, vote and Results on the TV", () => {
     expect(mine(r, 0)).toHaveLength(1);
     await r.press(0, PAD.down);
     await until("the panel again", () => kinds(r)[0] === "act");
-    await r.pick(0, "sell");
+    await r.pick(0, "sell", false);
+    await r.press(0, PAD.a); // (re-review R2-L1: an A right after the ring came onto Sell sells nothing)
+    await sleep(200);
+    expect(mine(r, 0)).toHaveLength(1);
+    await sleep(guard(r) + 60);
+    await r.press(0, PAD.a);
     await until("sold", () => mine(r, 0).length === 0, 5000);
     await until("the panel closed with its building", () => kinds(r)[0] === "");
   });
@@ -280,6 +285,44 @@ describe("Story 17.4: shop, building, vote and Results on the TV", () => {
     expect(sold).toBe(false);
     expect(mine(r, 0)).toHaveLength(2);
     expect(r.truth(0).wallet).toBeLessThanOrEqual(5000);
+  });
+
+  it("re-review round 2 (R2-L1, R2-L2): the ring come onto Sell takes no A at first; after a buy B closes the shop at once", async () => {
+    const r = await run(1);
+    await until("the shop's cards", () => r.seat(0).panel?.rows.some((x) => x.key === "card:0") === true, 5000);
+    r.truth(0).wallet = 5000;
+    await until("the TV sees the wallet", () => r.seat(0).panel?.wallet === 5000);
+    await sleep(guard(r) + 60);
+    // R2-L2: a card bought; B, pressed in the answer's wait, closes the shop (A would not)
+    await r.pick(0, "card:0");
+    await r.press(0, PAD.a);
+    await until("paid", () => r.truth(0).wallet < 5000, 5000);
+    await until("the answer is on the TV", () => r.seat(0).ring === "close");
+    await r.press(0, PAD.a); // (held: the same mash)
+    expect(kinds(r)[0]).toBe("shop");
+    await r.press(0, PAD.b);
+    await until("B closed the shop", () => kinds(r)[0] === "");
+    // R2-L1: one hurt building in reach: ▼ opens its panel on Repair, ▼ again is the ring's down: onto Sell
+    await r.press(0, PAD.right);
+    await until("holds a building", () => r.seat(0).line !== "");
+    await settle(r);
+    await r.press(0, PAD.a);
+    await until("built", () => mine(r, 0).length === 1, 5000);
+    await r.press(0, PAD.b);
+    await until("hands empty", () => r.seat(0).line === "");
+    const b = mine(r, 0)[0]!;
+    b.hp = Math.ceil(b.hp / 2);
+    await until("the TV sees the damage", () => r.host!.world.buildings.list.some((x) => x.id === b.id && x.hp === b.hp));
+    await r.press(0, PAD.down);
+    await until("its panel, on Repair", () => kinds(r)[0] === "act" && r.seat(0).ring === "repair");
+    await r.press(0, PAD.down);
+    await until("the ring on Sell", () => r.seat(0).ring === "sell");
+    for (let k = 0; k < 4; k++) await r.press(0, PAD.a); // A at once, mashed: nothing is sold
+    await sleep(300);
+    expect(mine(r, 0)).toHaveLength(1);
+    await sleep(guard(r) + 60);
+    await r.press(0, PAD.a); // a calm A sells
+    await until("sold", () => mine(r, 0).length === 0, 5000);
   });
 
   it("re-review RL1: A mashed on a shop upgrade buys one level and the shop stays open; mashed on Reroll, one reroll", async () => {

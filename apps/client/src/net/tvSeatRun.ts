@@ -103,6 +103,10 @@ class SeatRun {
   autoShop = false;
   /** Until then a panel that opened by itself takes no A / B; the vote likewise. */
   guardUntilMs = Number.NEGATIVE_INFINITY;
+  /** Re-review R2-L2: until then A is dropped (the shop answered, a price changed, the ring came onto Sell); B and Close go through. */
+  holdAUntilMs = Number.NEGATIVE_INFINITY;
+  /** Re-review R2-L1: until then A on a building's Sell is dropped (the ring just came onto it). */
+  sellFromMs = Number.NEGATIVE_INFINITY;
   voteFromMs = Number.NEGATIVE_INFINITY;
   /** Review L6: the ringed row and what it costs, to see a price change under the ring. */
   ringKey = "";
@@ -266,14 +270,14 @@ export class TvSeatRun {
       if (seat.panel !== panelWas || ring !== d.ringKey) {
         const rows = seat.panel.rows;
         for (let i = 0; i < rows.length; i++) if ((rows[i] as PanelRow).key === ring) right = (rows[i] as PanelRow).label + "\u0000" + (rows[i] as PanelRow).right;
-        if (ring === d.ringKey && d.scope.layer === layerWas && right !== d.ringRight && (ring === "reroll" || ring.startsWith("up:") || ring.startsWith("item:"))) d.guardUntilMs = nowMs + menuCfg.openGuardMs;
+        if (ring === d.ringKey && d.scope.layer === layerWas && right !== d.ringRight && (ring === "reroll" || ring.startsWith("up:") || ring.startsWith("item:"))) d.holdAUntilMs = nowMs + menuCfg.openGuardMs;
         d.ringKey = ring;
         d.ringRight = right;
       }
     } else d.ringKey = "";
     // re-review RL1: the shop answered (a buy, an upgrade, a reroll at a flat price): the A that asked does not ask again
     const shopBusy = build.shop.pending !== null;
-    if (d.shopBusy && !shopBusy && seat.panel?.kind === "shop") d.guardUntilMs = nowMs + menuCfg.openGuardMs;
+    if (d.shopBusy && !shopBusy && seat.panel?.kind === "shop") d.holdAUntilMs = nowMs + menuCfg.openGuardMs;
     d.shopBusy = shopBusy;
     // re-review RM1: a building's panel always opens on its own first row (Repair or Close): the ring has no memory of
     // where it was on that building, so ▼ ▼ ▼ round two buildings never lands on Sell
@@ -295,6 +299,17 @@ export class TvSeatRun {
         if (a || b) d.guardUntilMs = nowMs + menuCfg.openGuardMs;
         a = b = false;
       }
+      if (a && nowMs < d.holdAUntilMs) {
+        // re-review R2-L2: an answer's wait holds A only (B still closes)
+        d.holdAUntilMs = nowMs + menuCfg.openGuardMs;
+        a = false;
+      }
+      if (a && seat.panel.kind === "act" && (d.nav.dir !== NAV_NONE || (d.panel.ring === "sell" && nowMs < d.sellFromMs))) {
+        // re-review R2-L1: by a building the ring moves first, and Sell takes a calm A once the ring is on it
+        if (d.nav.dir === NAV_NONE) d.sellFromMs = nowMs + menuCfg.openGuardMs;
+        a = false;
+      }
+      const ringBefore = d.panel.ring;
       // re-review RM1: by a building's panel the d-pad's ▼ that goes to the next building is not the ring's "down" too
       if (down && seat.panel.kind === "act" && build.otherInReach()) d.nav.dir = NAV_NONE;
       d.nav.confirm = a;
@@ -302,6 +317,8 @@ export class TvSeatRun {
       d.left = false;
       d.scope.frame(d.nav);
       if (d.left) return; // the seat left the game
+      // re-review R2-L1: the ring came onto Sell (▼ meant "the next building" a moment ago): Sell takes a calm A
+      if (d.panel.ring === "sell" && ringBefore !== "sell") d.sellFromMs = nowMs + menuCfg.openGuardMs;
       // the panel has the buttons; of the build set only X (Move) and Y (undo) by a building's panel
       const act = seat.panel?.kind === "act";
       const btn = d.btn;
@@ -464,8 +481,13 @@ export class TvSeatRun {
     const d = this.data[seat.chair];
     if (!d) return;
     const now = this.nowMs;
+    const guardMs = this.view.host.world.balance.controls.pad.menu.openGuardMs;
     if (now < d.guardUntilMs) {
-      d.guardUntilMs = now + this.view.host.world.balance.controls.pad.menu.openGuardMs;
+      d.guardUntilMs = now + guardMs;
+      return;
+    }
+    if (now < d.holdAUntilMs && key !== "close") {
+      d.holdAUntilMs = now + guardMs; // (re-review R2-L2: Close goes through)
       return;
     }
     this.activate(seats, seat, key);
