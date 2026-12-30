@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the page's own globals */
 /**
- * Story 16.8: what the real `/tv` page shows of four scripted phones when survivors go out, drop and come back, when a vote is
+ * Story 16.8: what the real `/tv` page shows of four scripted seats when survivors go out, drop and come back, when a vote is
  * a tie, a Stay or loses a phone, when everyone leaves, and when the server stops in a run. One part a process, each its own
  * folder, so that they can run side by side.
  *   npx tsx tools/tv/tvSurvivors.ts <out folder> <split | vote | tie | leave | stop-build | stop-wave>
@@ -10,12 +10,12 @@ import { BYTES, C2S, INPUT_BYTES, NEUTRAL_INPUT, VIEW_TICK_SCALE, downPlayer, en
 import { openPglite } from "../../apps/server/src/db/client";
 import { joinOptions, newPlayer } from "../../apps/server/src/test/saveKit";
 import { cut } from "../../apps/server/src/test/screenKit";
-import { openLobby, tvCode } from "./pagesRig";
-import { until } from "./tvRig";
+import { until } from "./tvSeatsRig";
+import { openTvLobby, tvCode } from "./tvStage";
 
 const [out = "tv-survivors", part = "split"] = process.argv.slice(2);
 const database = openPglite();
-const l = await openLobby(out, [], [], database);
+const l = await openTvLobby(out, database);
 const { tv, errors } = l;
 const room = l.room(l.code);
 const phones: Room<unknown, RunStateView>[] = [];
@@ -36,7 +36,7 @@ const ready = async (): Promise<void> => {
 
 try {
   for (const name of ["Ana", "Bo", "Cy", "Di"]) {
-    const c = await new Client(l.serverUrl).joinById<RunStateView>(l.code, joinOptions("join", await newPlayer(database, name)));
+    const c = await new Client(l.serverUrl).joinById<RunStateView>(l.code, joinOptions("join", await newPlayer(database, name), { seat: l.seatToken }));
     c.onMessage("*", () => {});
     c.reconnection.enabled = false;
     phones.push(c);

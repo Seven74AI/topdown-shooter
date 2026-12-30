@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BYTES, NET_NONE, S2C, type RunPhase } from "@topdown/shared";
+import { NET_NONE, S2C, type RunPhase } from "@topdown/shared";
 import type { UiScreen } from "../ui/uiState";
 import type { RunConnection } from "./connection";
 import { fakePlayer } from "./fakeRoom";
@@ -68,7 +68,7 @@ describe("Story 16.2: which room the TV page opens", () => {
 
   it("the online flow's lobby is the TV's page, and its Results have nothing to press", () => {
     const set: UiScreen[] = [];
-    const card = { code: "ABCD", link: "l", qr: "p", qrSize: 1 };
+    const card = { code: "ABCD" };
     const ui = tvOnlineUi({ set: (s) => void set.push(s), request: () => {} }, card);
     ui.set({ kind: "lobby", code: "ABCD" });
     ui.set({ kind: "results", wave: 1, rows: [], online: true, ending: "wiped", endless: false, seed: 1, dawnEndsAtMs: 0 });
@@ -111,7 +111,6 @@ describe("Story 16.2: the lobby store follows a TV's room", () => {
     expect(lobbyStore.get().localPlayerId).toBe(SCREEN_PLAYER_ID);
     expect(tvSeatStore.load()).toEqual({ roomId: "ABCD", token: "ABCD:tok", name: "TV" });
     expect(seatStore.load()).toBeNull();
-    expect(handlers.has(BYTES.INPUT_FORWARDED)).toBe(true); // the SDK warns about a message nobody listens to
   });
 });
 

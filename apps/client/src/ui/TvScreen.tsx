@@ -114,7 +114,7 @@ function TvSavedGames({ lobby, chair, seats, y }: { lobby: LobbySnapshot; chair:
 /**
  * Story 16.2 (AC 1): the TV page's lobby (`/tv`). Story 17.3: every controller that presses A / ✕ gets a seat (and the
  * keyboard, with Enter); a seat readies with A, leaves with B, and the host's seat starts with Start / Options. No QR
- * code any more: the small game code stays for a phone joining by code (until 17.6). Story 17.4: the host's other
+ * code any more: the small game code stays (Story 17.6: a phone that types it is told the TV is played with controllers). Story 17.4: the host's other
  * choices are its seat's too: ◀ ▶ the difficulty, Y the saved games (the computer's mouse still works).
  */
 export function TvScreen() {

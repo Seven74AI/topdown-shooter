@@ -9,11 +9,9 @@ export const CONNECTION_TEXT = {
   reconnecting: "Connection lost, reconnecting…",
   seatKept: "Your seat is kept. You'll rejoin at the next build phase",
   paused: "Paused: nobody connected",
-  /** Story 16.2: a TV room waits for its TV as it does for its players. */
-  pausedNoTv: "Paused: waiting for the TV",
-  /** Story 16.6: the same on the TV, which waits for its phones: a title and a line. */
+  /** Story 16.6: on the TV, which waits for its seats' controllers (Story 17.6: no phones): a title and a line. */
   pausedTvTitle: "PAUSED",
-  pausedTv: "No phone is connected. The game waits.",
+  pausedTv: "No controller is connected. The game waits.",
   back: "Get ready",
   leave: "Leave",
 } as const;
@@ -49,7 +47,7 @@ export function clock(s: number): string {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 }
 
-export function connectionView(link: LinkSnapshot, state: RunStateView | null | undefined, localPlayerId: string | null, nowMs: number, controller = false, tv = false): ConnectionView {
+export function connectionView(link: LinkSnapshot, state: RunStateView | null | undefined, localPlayerId: string | null, nowMs: number, tv = false): ConnectionView {
   const chips: HeldChip[] = [];
   const inRun = !!state && (state.phase === "build" || state.phase === "wave" || state.phase === "vote" || state.phase === "extract"); // Story 12.2
   if (state && inRun) {
@@ -64,8 +62,7 @@ export function connectionView(link: LinkSnapshot, state: RunStateView | null | 
   }
   if (link.status === "seat_kept") return { screen: "seat_kept", line: CONNECTION_TEXT.seatKept, resumeIn: 0, leave: true, chips: [] };
   if (state && inRun && state.frozen) {
-    // Story 16.2: a phone in a TV room is connected itself, so the room waits for the TV
-    const line = (controller || tv) && state.resumeIn > 0 ? CONNECTION_TEXT.back : controller ? CONNECTION_TEXT.pausedNoTv : tv ? CONNECTION_TEXT.pausedTv : CONNECTION_TEXT.paused;
+    const line = tv && state.resumeIn > 0 ? CONNECTION_TEXT.back : tv ? CONNECTION_TEXT.pausedTv : CONNECTION_TEXT.paused;
     return { screen: "paused", line, title: tv && state.resumeIn === 0 ? CONNECTION_TEXT.pausedTvTitle : "", resumeIn: state.resumeIn, leave: false, chips };
   }
   return { screen: "none", line: "", resumeIn: 0, leave: false, chips };

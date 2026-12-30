@@ -33,7 +33,7 @@ class FakeRoom implements SeatRoom {
     this.left = consented;
   }
   joined(slot: number): void {
-    this.handlers.get(S2C.RUN_JOINED)?.({ playerId: `p${slot}`, slot, tickRateHz: 20, controller: true });
+    this.handlers.get(S2C.RUN_JOINED)?.({ playerId: `p${slot}`, slot, tickRateHz: 20 });
   }
 }
 

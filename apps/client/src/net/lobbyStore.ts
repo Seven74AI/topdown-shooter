@@ -363,7 +363,6 @@ class LobbyStore {
         saveSeat();
         schedule();
       });
-      room.onMessage(BYTES.INPUT_FORWARDED, () => {}); // the phones' inputs: Story 16.4 moves the survivors with them
     }
     // Story 8.1 (AC 6): the seat is kept in sessionStorage (room code + the SDK's token + my name) so a reload can take it back.
     const saveSeat = (): void => {

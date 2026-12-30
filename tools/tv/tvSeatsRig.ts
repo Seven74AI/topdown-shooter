@@ -65,6 +65,10 @@ export interface SeatsRig {
   host: NetSimHost | null;
   readonly events: SimEvent[];
   readonly chairs: TvChairStore;
+  /** Story 17.6: every kind of message the TV's own connection got that the page has no listener for here (the horde's frames, 1, among them). */
+  readonly tvTypes: ReadonlySet<string | number>;
+  /** Story 17.6: the TV's guest token (a seat proves with it that it is this TV's). */
+  readonly tvToken: string;
   /** Plugs a controller in at `index`. */
   plug(index: number, id?: string): FakeGamepad;
   /** One press and release of a controller's button (as long as two frames each). */
@@ -128,6 +132,7 @@ export async function startSeatsRig(opts: SeatsRigOptions = {}): Promise<SeatsRi
   const kb: MutableInput = { seq: 0, moveX: 0, moveY: 0, aimX: 1, aimY: 0, fire: false, swap: false, consumable: false, isMouse: true, viewTick: -1 };
   let stopped = false;
   let view: TvRunView | null = null;
+  const tvTypes = new Set<string | number>();
 
   const identity = async (chair: number): Promise<SeatIdentity> => {
     const guestToken = chairs.token(chair);
@@ -139,7 +144,7 @@ export async function startSeatsRig(opts: SeatsRigOptions = {}): Promise<SeatsRi
     s.configure({
       join: async (roomId, who) => {
         try {
-          const room = await client.joinById<RunStateView>(roomId, options("join", who.name, who.guestToken, who.ticket === undefined ? {} : { ticket: who.ticket }));
+          const room = await client.joinById<RunStateView>(roomId, options("join", who.name, who.guestToken, who.ticket === undefined ? { seat: tvToken } : { seat: tvToken, ticket: who.ticket }));
           return { ok: true, room };
         } catch (e) {
           return failure(e);
@@ -159,7 +164,7 @@ export async function startSeatsRig(opts: SeatsRigOptions = {}): Promise<SeatsRi
       : await client.joinById<RunStateView>(roomId, options("join", SCREEN_NAME, tvToken, { role: "screen" }));
     tv.reconnection.enabled = false;
     tv.onMessage(S2C.SCREEN_JOINED, () => {});
-    tv.onMessage("*", () => {});
+    tv.onMessage("*", (type) => void tvTypes.add(type as string | number));
     await tv.waitForInitialState();
     return tv;
   };
@@ -176,6 +181,8 @@ export async function startSeatsRig(opts: SeatsRigOptions = {}): Promise<SeatsRi
     host: null,
     events,
     chairs,
+    tvTypes,
+    tvToken,
     plug: (index, id) => (pads[index] = id === undefined ? new FakeGamepad(index) : new FakeGamepad(index, id)),
     press: async (index, button) => {
       const pad = pads[index];

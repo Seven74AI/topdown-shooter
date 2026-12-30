@@ -7,7 +7,7 @@
  */
 import { BOSS_ATTACK, BOSS_STATE, C2S, EVENT_KINDS, OBJECTIVE_STATE, TWIST_KINDS, changeDecayStage, downPlayer, endSpecialEvent, forceEvent, setForcedBlackout, skipWave, spawnZombie, startBossWarning } from "@topdown/shared";
 import { writeFileSync } from "node:fs";
-import { until } from "./tvRig";
+import { until } from "./tvSeatsRig";
 import { SCENES, openTvStage } from "./tvStage";
 
 const [out = "tv-display", sizeArg = "1080", nArg = "4", part = "all"] = process.argv.slice(2);

@@ -85,7 +85,7 @@ export function seatText(state: number, secs: number, local = false): string {
     case SEAT.HELD:
       return `Held ${secs} s`;
     case SEAT.LOST:
-      return local ? "Reconnect controller" : `Phone lost ${clock(secs)}`; // (no clock: the words fill the plate, and the TV keeps trying)
+      return local ? "Reconnect controller" : `Seat lost ${clock(secs)}`; // (no clock: the words fill the plate, and the TV keeps trying)
     case SEAT.OUT:
       return "Out this wave";
     case SEAT.JOINS:

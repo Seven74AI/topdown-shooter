@@ -29,9 +29,8 @@ describe("Story 8.1 connection overlay model (AC 1, 4, 9, 10; brief 24)", () => 
   it("Story 16.6: Leave is on a phone's panels; a TV that reconnects by itself has none, one whose seat waits keeps the way out", () => {
     const lost = { status: "reconnecting" as const, sinceMs: 0 };
     expect(connectionView(lost, null, "p0", 0).leave).toBe(true);
-    expect(connectionView(lost, null, "p0", 0, true).leave).toBe(true); // a controller
-    expect(connectionView(lost, null, "screen", 0, false, true)).toMatchObject({ screen: "reconnecting", leave: false });
-    expect(connectionView({ status: "seat_kept", sinceMs: 0 }, null, "screen", 0, false, true).leave).toBe(true);
+    expect(connectionView(lost, null, "screen", 0, true)).toMatchObject({ screen: "reconnecting", leave: false });
+    expect(connectionView({ status: "seat_kept", sinceMs: 0 }, null, "screen", 0, true).leave).toBe(true);
   });
 
   it("clock is m:ss and never negative", () => {
@@ -132,17 +131,15 @@ describe("Story 8.12 (AC 6; was 8.1 RR1-M1): the vote panel counts only connecte
   });
 });
 
-describe("Story 16.2: a phone in a TV room", () => {
-  it("the TV: paused while no phone is connected, Get ready with the 3-2-1", () => {
+describe("Story 16.2: a frozen TV room", () => {
+  it("the TV: paused while no controller is connected (Story 17.6: the words name controllers), Get ready with the 3-2-1", () => {
     const frozen = (resumeIn: number) => state({ frozen: true, resumeIn }, []);
-    expect(connectionView(OK, frozen(0), "tv", 0, false, true)).toMatchObject({ title: CONNECTION_TEXT.pausedTvTitle, line: CONNECTION_TEXT.pausedTv });
-    expect(connectionView(OK, frozen(2), "tv", 0, false, true)).toMatchObject({ screen: "paused", title: "", line: CONNECTION_TEXT.back, resumeIn: 2 });
+    expect(connectionView(OK, frozen(0), "tv", 0, true)).toMatchObject({ title: CONNECTION_TEXT.pausedTvTitle, line: "No controller is connected. The game waits." });
+    expect(connectionView(OK, frozen(2), "tv", 0, true)).toMatchObject({ screen: "paused", title: "", line: CONNECTION_TEXT.back, resumeIn: 2 });
   });
 
-  it("a frozen room waits for the TV, then says Get ready with the 3-2-1; a normal room's line is as before", () => {
+  it("a normal room's line is as before", () => {
     const frozen = (resumeIn: number) => state({ frozen: true, resumeIn }, []);
-    expect(connectionView(OK, frozen(0), "p0", 0, true)).toMatchObject({ screen: "paused", line: CONNECTION_TEXT.pausedNoTv, resumeIn: 0 });
-    expect(connectionView(OK, frozen(3), "p0", 0, true)).toMatchObject({ line: CONNECTION_TEXT.back, resumeIn: 3 });
     expect(connectionView(OK, frozen(3), "p0", 0).line).toBe(CONNECTION_TEXT.paused);
   });
 });

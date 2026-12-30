@@ -10,7 +10,6 @@ import { lobbyLayout, type Insets, type Rect } from "./lobbyLayout";
 import { districtCards, districtResetText, levelButtons, levelResetText } from "./districtModel";
 import { CITY_CODE_LENGTH, RANDOM_CITY, difficultyName, districtName, loadBalance, parseCityCode } from "@topdown/shared";
 import { MENU_TEXT, removeConfirmText } from "./menuItems";
-import { TvSavesSheet, useTvSaves } from "./TvSaves";
 import { HOST_TOAST_TEXT, HostToastWatch } from "./hostToast";
 
 /** How long "Link copied" stays visible. */
@@ -63,11 +62,6 @@ export function LobbyScreen() {
   const [notice, setNotice] = useState("");
   const [cityNote, setCityNote] = useState(""); // Story 11.7: said on the Random city card (the notice lies under the sheet)
   const [sheet, setSheet] = useState(false); // Story 7.7: the DP2 district sheet
-  // Story 16.8 (AC 7, 8): in a TV room the host opens a saved game here
-  const tvHost = screen.kind === "lobby" && lobby.phase === "lobby" && lobbyStore.joinedInfo()?.controller === true && lobbyView(lobby, ALLOW_SOLO_START).isHost;
-  const saves = useTvSaves(lobby, tvHost);
-  const resuming = lobby.resumeWave > 0 || saves.opening !== "";
-  const savesButton = tvHost && (resuming || saves.sheet || saves.list === null || (saves.list?.length ?? 0) > 0);
   const vp = useViewport();
   const [startTap, setStartTap] = useState<number | null>(null); // Stories 7.4/7.5: "Starting…" while the server reads progress
   const [confirmRemove, setConfirmRemove] = useState<{ playerId: string; name: string; who: number } | null>(null); // Story 8.3 (H2)
@@ -104,10 +98,10 @@ export function LobbyScreen() {
     const mine = lobby.players.find((p) => p.playerId === lobby.localPlayerId)?.slot;
     if (hostWatch.observe(lobby.hostSlot, mine, lobby.resumeWave)) setNotice(HOST_TOAST_TEXT);
   }, [lobby.hostSlot, lobby.localPlayerId, lobby.players, lobby.resumeWave]);
-  // Story 16.8: a resumed run has no district sheet, and the saved games' sheet takes its place.
+  // Story 16.8: a resumed run has no district sheet.
   useEffect(() => {
-    if (lobby.resumeWave > 0 || saves.sheet) setSheet(false);
-  }, [lobby.resumeWave, saves.sheet]);
+    if (lobby.resumeWave > 0) setSheet(false);
+  }, [lobby.resumeWave]);
   // Story 8.3: a confirm for someone who has left meanwhile closes. Story 16.8: or who sits elsewhere now.
   useEffect(() => {
     if (confirmRemove && !lobby.players.some((p) => p.playerId === confirmRemove.playerId && (p.who ?? 0) === confirmRemove.who)) setConfirmRemove(null);
@@ -172,10 +166,7 @@ export function LobbyScreen() {
         </div>
         )
       ) : (
-        <button type="button" class="lobby__panel lobby__district" style={place(L.district)} aria-label={`District ${pickedName}, difficulty ${difficultyName(lobby.difficulty)}. ${view.isHost ? "Change" : "See"} districts`} aria-expanded={sheet} data-pad-back={sheet ? true : undefined} onClick={() => {
-            if (saves.sheet) saves.toggle();
-            setSheet(!sheet);
-          }}>
+        <button type="button" class="lobby__panel lobby__district" style={place(L.district)} aria-label={`District ${pickedName}, difficulty ${difficultyName(lobby.difficulty)}. ${view.isHost ? "Change" : "See"} districts`} aria-expanded={sheet} data-pad-back={sheet ? true : undefined} onClick={() => setSheet(!sheet)}>
           <span class="lobby__district-thumb" aria-hidden="true" />
           <span class="lobby__district-text">
             <span class="lobby__label lobby__label--accent">{difficultyName(lobby.difficulty)}</span>
@@ -326,28 +317,9 @@ export function LobbyScreen() {
       <button type="button" class="lobby__btn" style={place(L.copy)} onClick={onCopy}>
         {notice === "Link copied" ? "Copied" : "Copy"}
       </button>
-      {savesButton ? (
-        // Story 16.8: the TV shows the QR code, so its host's Share place holds the saved games (Copy still copies the link)
-        <button
-          type="button"
-          class="lobby__btn lobby__saves"
-          style={place(L.share)}
-          aria-expanded={saves.sheet}
-          data-testid="tv-saves-button"
-          onClick={() => {
-            if (resuming) return saves.cancel();
-            setSheet(false);
-            saves.toggle();
-          }}
-        >
-          {resuming ? "Cancel resume" : "Saved games"}
-        </button>
-      ) : (
-        <button type="button" class="lobby__btn" style={place(L.share)} onClick={onShare}>
-          Share
-        </button>
-      )}
-      <TvSavesSheet saves={saves} at={L.sheet.panel} />
+      <button type="button" class="lobby__btn" style={place(L.share)} onClick={onShare}>
+        Share
+      </button>
       <button
         type="button"
         // Story 9.7g (designer G1): exactly one amber action per state: READY while I'm not ready (host or guest),
@@ -364,7 +336,7 @@ export function LobbyScreen() {
           type="button"
           class={`lobby__btn${lobbyMainAction(ready, view.isHost, view.canStart) === "start" ? " lobby__btn--primary" : ""} lobby__start`}
           style={place(L.start)}
-          disabled={!view.canStart || saves.opening !== "" || startButton(startTap, performance.now()).starting}
+          disabled={!view.canStart || startButton(startTap, performance.now()).starting}
           title={view.startHint ?? undefined}
           aria-label={view.startHint ? `Start. ${view.startHint}` : "Start"}
           onClick={() => {

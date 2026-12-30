@@ -48,9 +48,7 @@
     "dragStartPx": 8,
     "undoWindowMs": 10000,
     "longPressMs": 450,
-    "longPressRingMs": 150,
-    "nearReachM": 1.2,
-    "nearKeepM": 0.3
+    "longPressRingMs": 150
   },
   "tv": {
     "viewMinM": 24,
@@ -87,15 +85,8 @@
     "fastHoldS": 30,
     "evenFps": 23,
     "evenMs": 3,
-    "playOutS": 0.025,
-    "playOutRate": 0.1,
-    "playOutMaxS": 0.2,
-    "playOutMarginInputs": 16,
-    "playOutMarginFullS": 0.03,
     "flameOutS": 0.15,
-    "handGlideS": 0.03,
-    "handShowMs": 40,
-    "handTvLagMaxMs": 250
+    "handGlideS": 0.03
   },
   "pad": {
     "moveDeadZone": 0.15,

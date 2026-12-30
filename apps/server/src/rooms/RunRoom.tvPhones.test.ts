@@ -68,7 +68,7 @@ describe("a phone at a TV room's door", () => {
       expect(await refusal(join(t.tv.roomId, joinOptions("join", phone("Eve"))))).toBe("526 tv_controllers");
       expect(await refusal(join(t.tv.roomId, joinOptions("join", t.players[1]!)))).toBe("526 tv_controllers"); // Bo's token from a phone: no takeover
       expect(t.room.members.size).toBe(2);
-      expect(t.room.waitingIds.size).toBe(0);
+      expect(t.room.state.players.size).toBe(2); // nobody waits for the next build phase either
       expect([...w.players.keys()].sort()).toEqual(["p0", "p1"]);
       expect(t.inbox.map((g) => g.closes)).toEqual([[], []]); // nobody was taken over
     };

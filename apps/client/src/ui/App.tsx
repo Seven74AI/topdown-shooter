@@ -1,5 +1,4 @@
 import { ResultsScreen } from "./ResultsScreen";
-import { ControllerScreen } from "./ControllerScreen";
 import { EvacVote } from "./EvacVote";
 import { InRunMenu } from "./InRunMenu";
 import { ShopScreen } from "./ShopScreen";
@@ -38,7 +37,6 @@ export function App({ joinCode = null }: AppProps) {
       <AccountScreen />
       <SurvivorEditor />
       <SettingsScreen />
-      <ControllerScreen />
       <EvacVote />
       <ResultsScreen />
       <ShopScreen />

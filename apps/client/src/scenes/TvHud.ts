@@ -416,7 +416,7 @@ export class TvHud {
       if (v.open) {
         const stay = v.result.startsWith("STAY");
         this.voteTitle.setText(v.result === "" ? "EVAC IS HERE" : stay ? "STAY" : "EXTRACT").setColor(v.result === "" ? INK : AMBER);
-        this.voteLine.setText(v.result === "" ? `Vote on your phone · ${v.secondsLeft} s` : stay ? "Fight on: endless waves" : "Get to the helicopter");
+        this.voteLine.setText(v.result === "" ? `Vote with your controller · ${v.secondsLeft} s` : stay ? "Fight on: endless waves" : "Get to the helicopter");
         this.voteBoxes.forEach((b, j) => b.count.setText(String(v.chips.filter((c) => !c.dimmed && c.vote === j + 1).length)));
       }
     }

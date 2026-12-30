@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
- * Story 16.8: a TV room's lobby on the host's phone (its saved games, a run that opens or is refused around what is on
- * screen), and the pictures a page with a join link asks for, in a real browser. The room is made up: what the server
- * would send is set on the page's store. Skipped (never failed) where Chromium + Playwright are not installed.
+ * Story 16.8: a phone's lobby when a saved game opens around what is on screen, and the pictures a page with a join link
+ * asks for, in a real browser. The room is made up: what the server would send is set on the page's store. Story 17.6: a
+ * phone is never in a TV room's lobby any more, so the host's "Saved games" sheet there is gone with its checks (review
+ * M4's sheet half, L1, L3); the TV's own lobby has them (`tvSeatPanelsDomLayout`, `tools/tv/tvSeats.test.ts`). Skipped (never failed) where Chromium + Playwright are not installed.
  */
 const CLIENT = join(__dirname, "..", "..", "apps", "client");
 type Page = {
@@ -39,7 +40,7 @@ const SETUP = `(async () => {
     async tap(s) { T.q(s).click(); await T.wait(200); },
   });
   window.fetch = (u, o) => (String(u).endsWith("/saved-runs") ? Promise.resolve(new Response(JSON.stringify(T.saves.map((id) => ({ id, district: "downtown", wave: 6, savedAt: new Date().toISOString(), names: [{ name: "Ana", slot: 0 }] }))), { status: 200, headers: { "content-type": "application/json" } })) : real(u, o));
-  lobbyStore.joinedInfo = () => ({ playerId: "p0", slot: 0, tickRateHz: 20, controller: true });
+  lobbyStore.joinedInfo = () => ({ playerId: "p0", slot: 0, tickRateHz: 20 });
   lobbyStore.resumeSaved = (id) => T.sent.push("resume:" + id);
   lobbyStore.remove = (id, who) => T.sent.push("remove:" + id + ":" + who);
   T.state = { ...lobbyStore.get(), code: "KX4P", phase: "lobby", hostSlot: 0, localPlayerId: "p0", players: [T.player(0, "Ana", 1), T.player(1, "Max", 2), T.player(2, "Bo", 3)], districtsOpen: 3 };
@@ -52,7 +53,7 @@ let server: { listen(): Promise<unknown>; close(): Promise<void>; resolvedUrls: 
 let browser: Browser | null = null;
 let base = "";
 
-describe.skipIf(!pw)("Story 16.8: saved games in a TV room's lobby, and join links", () => {
+describe.skipIf(!pw)("Story 16.8: a saved game opens around a phone's lobby, and join links", () => {
   beforeAll(async () => {
     const { createServer } = await import("vite");
     server = (await createServer({ root: CLIENT, configFile: join(CLIENT, "vite.config.ts"), logLevel: "silent", server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false } })) as unknown as typeof server;
@@ -81,7 +82,7 @@ describe.skipIf(!pw)("Story 16.8: saved games in a TV room's lobby, and join lin
     await page.waitForSelector("#start-name", { timeout: 25_000 });
     await page.waitForTimeout(700); // the title's delayed start screen is past
     await page.evaluate(SETUP);
-    await page.waitForSelector("[data-testid=tv-saves-button]", { timeout: 5000 });
+    await page.waitForSelector("[data-testid=lobby-remove]", { timeout: 5000 });
     return page;
   }
   const run = async (page: Page, js: string): Promise<unknown> => page.evaluate(`(async () => { const T = window.T; ${js} })()`);
@@ -139,61 +140,20 @@ describe.skipIf(!pw)("Story 16.8: saved games in a TV room's lobby, and join lin
     await page.close();
   });
 
-  it("review M4, L6: the district sheet closes when a run opens, and for the saved games' sheet", async (ctx) => {
+  it("review M4: the district sheet closes when a saved game opens", async (ctx) => {
     if (!browser) return ctx.skip();
     const page = await lobbyPage();
     const got = await run(page, `
-      const seen = () => [T.q("[data-testid=district-sheet]") !== null, T.q("[data-testid=tv-saves]") !== null];
+      const seen = () => T.q("[data-testid=district-sheet]") !== null;
       const out = {};
       await T.tap(".lobby__district"); out.open = seen();
       await T.lobby({ resumeWave: 6 }); out.resumed = seen();
       await T.lobby({ resumeWave: 0 }); out.takenBack = seen();
       await T.tap(".lobby__district"); out.again = seen();
-      await T.lobby({ resumeRefused: "There's no place for Eve in this saved game", resumeRefusedSeq: 1 }); out.refused = seen();
-      out.note = T.q(".tv-saves__note").textContent;
-      await T.tap(".lobby__district"); out.back = seen();
+      out.savesButton = T.q("[data-testid=tv-saves-button]") !== null; // Story 17.6: Share is always there
       return out;
     `);
-    expect(got).toEqual({ open: [true, false], resumed: [false, false], takenBack: [false, false], again: [true, false], refused: [false, true], note: "There's no place for Eve in this saved game", back: [true, false] });
-    await page.close();
-  });
-
-  it("review L1: a run that was opened, played and is over isn't offered again in the lobby", async (ctx) => {
-    if (!browser) return ctx.skip();
-    const page = await lobbyPage();
-    const got = await run(page, `
-      const rows = () => document.querySelectorAll(".tv-saves .saved-games__resume").length;
-      const out = {};
-      await T.tap("[data-testid=tv-saves-button]"); out.before = rows();
-      await T.tap(".saved-games__resume");
-      T.saves = []; // the server doesn't list an open run
-      await T.lobby({ resumeWave: 6 });
-      await T.lobby({ resumeWave: 0 }); await T.wait(1800);
-      await T.tap("[data-testid=tv-saves-button]"); out.takenBack = rows(); // still offered
-      await T.tap(".saved-games__resume");
-      await T.lobby({ resumeWave: 6 });
-      await T.lobby({ resumeWave: 0, phase: "build" });
-      await T.lobby({ phase: "results" });
-      await T.lobby({ phase: "lobby" }); await T.wait(400);
-      out.button = T.q("[data-testid=tv-saves-button]") !== null;
-      return out;
-    `);
-    expect(got).toEqual({ before: 1, takenBack: 1, button: false });
-    await page.close();
-  });
-
-  it("review L3: no answer for 10 s: the phone takes the tap back, so that the run can't open by itself later", async (ctx) => {
-    if (!browser) return ctx.skip();
-    const page = await lobbyPage();
-    const got = await run(page, `
-      await T.tap("[data-testid=tv-saves-button]");
-      await T.tap(".saved-games__resume");
-      await T.wait(8000);
-      const early = [...T.sent];
-      await T.wait(2600);
-      return { early, sent: T.sent };
-    `);
-    expect(got).toEqual({ early: ["resume:r1"], sent: ["resume:r1", "resume:"] });
+    expect(got).toEqual({ open: true, resumed: false, takenBack: false, again: true, savesButton: false });
     await page.close();
   });
 });

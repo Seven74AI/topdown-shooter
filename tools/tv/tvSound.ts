@@ -3,18 +3,18 @@
  * Story 16.6: the sound of the real `/tv` page, measured (nobody can listen here).
  *   npx tsx tools/tv/tvSound.ts <out folder> <blocked | allowed | level>
  * `blocked` / `allowed`: the lobby under each autoplay rule: "Click once for sound", and gone after the click.
- * `level`: four phones firing without a pause in a crowd: the loudest sample before and after the limiter, voices per second.
+ * `level`: four seats firing without a pause in a crowd: the loudest sample before and after the limiter, voices per second.
  */
 import { Client, type Room } from "@colyseus/sdk";
 import { BYTES, C2S, INPUT_BYTES, NEUTRAL_INPUT, VIEW_TICK_SCALE, encodeInput, spawnZombie, type RunStateView } from "@topdown/shared";
 import { openPglite } from "../../apps/server/src/db/client";
 import { joinOptions, newPlayer } from "../../apps/server/src/test/saveKit";
-import { openLobby } from "./pagesRig";
-import { until } from "./tvRig";
+import { until } from "./tvSeatsRig";
+import { openTvLobby } from "./tvStage";
 
 const [out = "tv-sound", part = "level"] = process.argv.slice(2);
 const database = openPglite();
-const l = await openLobby(out, [], [], database, [`--autoplay-policy=${part === "blocked" ? "document-user-activation-required" : "no-user-gesture-required"}`]);
+const l = await openTvLobby(out, database, [`--autoplay-policy=${part === "blocked" ? "document-user-activation-required" : "no-user-gesture-required"}`]);
 const { tv, errors } = l;
 const notes: Record<string, unknown> = {};
 const state = (): Promise<unknown> => tv.evaluate(async () => {
@@ -37,7 +37,7 @@ if (part !== "level") {
   const phones: Room<unknown, RunStateView>[] = [];
   let firing = false;
   for (const [i, name] of ["Ana", "Bo", "Cy", "Di"].entries()) {
-    const c = await new Client(l.serverUrl).joinById<RunStateView>(l.code, joinOptions("join", await newPlayer(database, name)));
+    const c = await new Client(l.serverUrl).joinById<RunStateView>(l.code, joinOptions("join", await newPlayer(database, name), { seat: l.seatToken }));
     c.onMessage("*", () => {});
     phones.push(c);
     const input = { ...NEUTRAL_INPUT };
