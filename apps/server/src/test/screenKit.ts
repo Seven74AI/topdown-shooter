@@ -1,4 +1,8 @@
-/** Story 16.2 test kit: a TV room with real clients (the TV and its phones), with or without accounts and saves. */
+/**
+ * Story 16.2 test kit: a TV room with real clients, with or without accounts and saves: the TV and its players. Since
+ * Story 17.6 a player of a TV room is a seat of that TV (it names the TV's token in its join, `seatOptions`); the tests
+ * written when phones were the controllers still call them `phones`.
+ */
 import type { Room as SdkRoom } from "@colyseus/sdk";
 import type { ColyseusTestServer } from "@colyseus/testing";
 import {
@@ -10,10 +14,8 @@ import {
   SCREEN_NAME,
   SCREEN_REPORT_BYTES,
   VIEW_TICK_SCALE,
-  decodeForwardedInput,
   encodeScreenReport,
   type NetEvent,
-  type PlayerInput,
   type RunJoined,
   type RunRewards,
   type RunStateView,
@@ -32,7 +34,6 @@ export interface TvInbox extends Inbox {
   pings: number;
   horde: Uint8Array[];
   events: NetEvent[];
-  forwarded: { slot: number; input: PlayerInput }[];
 }
 
 export interface PhoneInbox extends Inbox {
@@ -43,20 +44,18 @@ export interface PhoneInbox extends Inbox {
 }
 
 export const phone = (name: string): Player => ({ name, accountId: null, token: hex() });
+/** Story 17.6: a seat's join: a player's own options, plus the token of the TV whose seat it is. */
+export const seatOptions = (p: Player, tvToken: string, extra: Record<string, unknown> = {}) => joinOptions("join", p, { seat: tvToken, ...extra });
 export const tvOptions = (intent: "create" | "join" | "resume", token: string, extra: Record<string, unknown> = {}) =>
   joinOptions(intent, { name: SCREEN_NAME, accountId: null, token }, { role: "screen", ...extra });
 
 export function listenTv(c: RunSdkRoom): TvInbox {
-  const got: TvInbox = Object.assign(listen(c), { screens: 0, joined: 0, pings: 0, horde: [], events: [], forwarded: [] });
+  const got: TvInbox = Object.assign(listen(c), { screens: 0, joined: 0, pings: 0, horde: [], events: [] });
   c.onMessage(S2C.SCREEN_JOINED, () => got.screens++);
   c.onMessage(S2C.RUN_JOINED, () => got.joined++);
   c.onMessage(S2C.NET_PINGED, () => got.pings++);
   c.onMessage(BYTES.HORDE_FRAME, (b: Uint8Array) => got.horde.push(b.slice()));
   c.onMessage(S2C.SIM_EVENTS_FLUSHED, (m: { events: NetEvent[] }) => got.events.push(...m.events));
-  c.onMessage(BYTES.INPUT_FORWARDED, (b: Uint8Array) => {
-    const input = { ...NEUTRAL_INPUT };
-    got.forwarded.push({ slot: decodeForwardedInput(b, input), input });
-  });
   return got;
 }
 
@@ -79,7 +78,7 @@ export interface TvRoom {
   readonly room: RunRoom;
 }
 
-/** A TV room and `players`' phones in its lobby. */
+/** A TV room and `players` as its seats in its lobby. */
 export async function tvLobby(colyseus: ColyseusTestServer, players: Player[], tvToken = hex()): Promise<TvRoom> {
   const tv = await colyseus.sdk.create<RunStateView>(RUN_ROOM_NAME, tvOptions("create", tvToken));
   const tvIn = listenTv(tv);
@@ -89,7 +88,7 @@ export async function tvLobby(colyseus: ColyseusTestServer, players: Player[], t
   const phones: RunSdkRoom[] = [];
   const inbox: PhoneInbox[] = [];
   for (const p of players) {
-    const c = await colyseus.sdk.joinById<RunStateView>(tv.roomId, joinOptions("join", p));
+    const c = await colyseus.sdk.joinById<RunStateView>(tv.roomId, seatOptions(p, tvToken));
     inbox.push(listenPhone(c));
     await c.waitForInitialState();
     phones.push(c);

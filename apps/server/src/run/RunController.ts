@@ -505,7 +505,8 @@ export class RunController {
   /**
    * Queues one input (already validated). Old or duplicate seqs are ignored; a full ring drops its oldest.
    * Story 16.2: returns the input as it was queued (the ring's own slot: read it at once), or null when nothing of it
-   * counts. `screenView`: in a TV room, the tick the TV drew (−1 none), which replaces the phone's own; `ackTick`: see `isStaleInput`.
+   * counts. `screenView`: in a TV room, the tick the TV drew (−1 none), which replaces the input's own (a TV seat sends
+   * none); `ackTick`: see `isStaleInput`.
    */
   queueInput(playerId: string, input: PlayerInput, screenView?: number, ackTick = -1): PlayerInput | null {
     const s = this.slots.get(playerId);

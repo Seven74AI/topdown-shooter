@@ -35,7 +35,6 @@ import {
   buildingSellSchema,
   buildingMoveSchema,
   buildingGhostSchema,
-  buildingHandSchema,
   buildingTypeIds,
   ghostError,
   isTestScenario,
@@ -55,9 +54,7 @@ import {
   decodeInput,
   decodeInputAck,
   decodeInputSendMs,
-  FORWARDED_INPUT_BYTES,
   decodeScreenReport,
-  encodeForwardedInput,
   type ScreenJoined,
   type ScreenReport,
   runStartSchema,
@@ -93,8 +90,6 @@ import {
   type BuildingMoveRefused,
   type BuildingGhost,
   type BuildingGhosted,
-  type BuildingHand,
-  type BuildingHandShown,
   PING_KINDS,
   pingSendSchema,
   type PingSend,
@@ -205,6 +200,8 @@ export interface RunAuth {
   rawLook?: unknown;
   /** Story 16.2: this device joins as the room's TV (no player, no account). */
   screen?: true;
+  /** Story 17.6: SHA-256 of the TV's guest token this connection named as its TV (`seat` in the join); absent for a phone. */
+  seatOfHash?: string;
 }
 
 export type RunClient = Client<{ auth: RunAuth }>;
@@ -426,15 +423,14 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   /** sessionId → server-only member record, in join order (Story 2.3). */
   readonly members = new Map<string, Member>();
   /**
-   * Story 16.2: this room was made by a TV: its phones are controllers. `screen` is the TV's seat; null in a normal room,
-   * and once the room closes itself.
+   * Story 16.2: this room was made by a TV. Its players are the seats that TV's page opens (Story 17.3, ADR-09; the phones
+   * that were its controllers are gone, Story 17.6). `screen` is the TV's seat; null in a normal room, and once the room
+   * closes itself.
    */
   tvRoom = false;
   screen: ScreenSeat | null = null;
-  /** Story 16.2: the TV's report as decoded, and a forwarded input's bytes (both reused). */
+  /** Story 16.2: the TV's report as decoded (reused). */
   private readonly screenReport: ScreenReport = { viewTick: -1, ack: -1, sendMs: -1 };
-  private readonly forwarded = new Uint8Array(FORWARDED_INPUT_BYTES);
-  private readonly forwardedInput = this.forwarded.subarray(1);
   /** Story 7.6: removes this room from `auth/devicesInRooms` (set in onCreate). */
   private unregisterDevices: (() => void) | null = null;
   /** Increments on every join; the lowest `joinOrder` is the longest-connected member. */
@@ -651,7 +647,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     // member's progress (`loadMemberProgress`, B26). Logged as a count only, never the player-chosen text.
     const look = decodeLook(parsed.data.look, ownedParts());
     if (look.replaced > 0) authLog.info({ fields: look.replaced }, "look_replaced");
-    return { name: parsed.data.name, ip: ctx.ip, guestTokenHash, accountId, look: encodeLook(look.look), rawLook: parsed.data.look };
+    return { name: parsed.data.name, ip: ctx.ip, guestTokenHash, accountId, look: encodeLook(look.look), rawLook: parsed.data.look, ...(parsed.data.seat === undefined ? {} : { seatOfHash: hashGuestToken(parsed.data.seat) }) };
   }
 
   override async onCreate(options: { intent?: unknown } & Partial<RunRoomOptions>): Promise<void> {
@@ -718,7 +714,6 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.onMessage(C2S.BUILDING_SELL, this.net.guard(buildingSellSchema, (c, m) => this.onSellBuilding(c, m.id))); // Story 5.20
     this.onMessage(C2S.BUILDING_MOVE, this.net.guard(buildingMoveSchema, (c, m) => this.onMoveBuilding(c, m))); // Story 5.22
     this.onMessage(C2S.BUILDING_GHOST, this.net.guard(buildingGhostSchema, (c, m) => this.onGhost(c, m), "ghost")); // Story 5.24: own bucket (D1)
-    this.onMessage(C2S.BUILDING_HAND, this.net.guard(buildingHandSchema, (c, m) => this.onHand(c, m), "hand")); // Story 16.7
     this.onMessage(C2S.SHOP_UPGRADE, this.net.guard(shopUpgradeSchema, (c, m) => this.onShopUpgrade(c, m.weapon))); // Story 5.1
     this.onMessage(C2S.SHOP_BUY_ITEM, this.net.guard(shopBuyItemSchema, (c, m) => this.onShopBuyItem(c, m.item))); // Story 5.11
     this.onMessage(C2S.HOST_REMOVE, this.net.guard(hostRemoveSchema, (c, m) => this.onHostRemove(c, m.playerId, m.who))); // Story 8.3 (D9)
@@ -778,6 +773,9 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     if (!auth) throw refuse("invalid_options");
     if (this.closing) throw refuse("run_started");
     if (auth.screen === true) return this.joinScreen(client, auth);
+    // Story 17.6: a TV room is played with the controllers of its TV's computer. Its players are the seats that TV's page
+    // opens (ADR-09), which name the TV by its guest token; anyone else (a phone with the code or the link) is told so.
+    if (this.screen !== null && auth.seatOfHash !== this.screen.guestTokenHash) throw refuse("tv_controllers");
     const key = seatKey(auth);
     // Story 8.3 (H3, E8-H2): a removed seat never joins this room again (lobby or any later run).
     if (this.bannedSeats.some((b) => sameSeat(b, auth))) throw refuse("removed");
@@ -846,7 +844,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   }
 
   private sendJoined(client: RunClient, member: Member): void {
-    client.send(S2C.RUN_JOINED, { playerId: member.playerId, slot: member.slot, tickRateHz: TICK_RATE_HZ, ...(this.tvRoom ? { controller: true as const } : {}) } satisfies RunJoined);
+    client.send(S2C.RUN_JOINED, { playerId: member.playerId, slot: member.slot, tickRateHz: TICK_RATE_HZ } satisfies RunJoined);
   }
 
   /** A frame over maxPayload is refused by ws, which closes this socket (AC 5 "too large"). */
@@ -1000,14 +998,6 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const world = this.controller?.world;
     if (world) this.screen?.noteView(report.viewTick, world.tick);
     this.horde?.ack(client, report.ack, performance.now(), report.sendMs);
-  }
-
-  /** One accepted controller input to the TV, now: it must not wait for the next tick's patch (the one exception to Story 8.11's one write per tick). */
-  private forwardInput(slot: number, input: PlayerInput): void {
-    const tv = this.screen?.client;
-    if (!tv) return;
-    encodeForwardedInput(slot, input, this.forwarded, this.forwardedInput);
-    tv.sendBytes(BYTES.INPUT_FORWARDED, this.forwarded); // copied synchronously
   }
 
   /** Story 15.5: who joins or comes back gets every molotov fire that burns now: they missed its events, a Firefighter's that cut it short, or the build start that put all out (then: none). */
@@ -2059,25 +2049,6 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.broadcast(S2C.BUILDING_GHOSTED, g, { except: client });
   }
 
-  private readonly handMsg: BuildingHandShown = [0, -1, 0, 0, 0, 0, 0];
-
-  /** Story 16.7: `building.hand`: what a controller carries, to the room's TV only, under the ghosts' relay check. */
-  onHand(client: RunClient, m: BuildingHand): void {
-    const member = this.members.get(client.sessionId);
-    const world = this.controller?.world;
-    const tv = this.screen?.client;
-    if (!member || !world || !tv || ghostError(world, member.playerId, m) !== null) return;
-    const h = this.handMsg;
-    h[0] = member.slot;
-    h[1] = m.type === "" ? -1 : buildingTypeIds(world.balance).indexOf(m.type);
-    h[2] = m.gx;
-    h[3] = m.gy;
-    h[4] = m.rot;
-    h[5] = m.look;
-    h[6] = m.id;
-    tv.send(S2C.BUILDING_HAND_SHOWN, h);
-  }
-
   /**
    * `shop.buy` (Story 3.3; Story 5.13: a card of my offer): the shared `buyCard` rules decide (build
    * phase, standing, the offer's build and rev, the card holds the item and is unsold, not owned,
@@ -2939,7 +2910,6 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       const member = this.members.get(client.sessionId) ?? (this.isScreen(client) ? this.screen : null); // Story 16.2: the TV too (its link watchdog hears it in a frozen room)
       if (!member) continue;
       const pinged: NetPinged = { id: this.pingId, rttMs: Math.round(member.rttMs) };
-      if (this.screen && member !== this.screen) pinged.tvRttMs = Math.round(this.screen.rttMs); // Story 16.7
       client.send(S2C.NET_PINGED, pinged);
     }
   }
@@ -3563,7 +3533,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     if (!member) return;
     // Story 8.13: the newest tick this phone has received times the line to it (the slow-line horde skip).
     this.horde?.ack(client, this.inputAck, performance.now(), this.inputSendMs);
-    // Story 16.3 (review L7): a controller's input has no view tick; its ack says when it was made.
+    // Story 16.3 (review L7): a TV seat's input has no view tick; its ack says when it was made.
     const ackTick = this.tvRoom && this.controller ? ackTickFrom(this.inputAck, this.controller.world.tick) : -1;
     this.inputAck = -1;
     this.inputSendMs = -1;
@@ -3574,10 +3544,10 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       this.controller?.queueInput(member.playerId, input);
       return;
     }
-    // Story 16.2: the player aimed at the TV's picture, so the shot is tested at the tick the TV drew; the TV gets the input at once.
+    // Story 16.2: the player aimed at the TV's picture, so the shot is tested at the tick the TV drew. (Story 17.6: the
+    // input is no longer handed on to the TV: the TV's page sent it itself, for one of its seats.)
     const controller = this.controller;
-    const queued = controller?.queueInput(member.playerId, input, this.screen?.viewAt(controller.world.tick) ?? -1, ackTick);
-    if (queued) this.forwardInput(member.slot, queued);
+    controller?.queueInput(member.playerId, input, this.screen?.viewAt(controller.world.tick) ?? -1, ackTick);
   }
 }
 

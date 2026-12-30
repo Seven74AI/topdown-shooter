@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { INPUT_BYTES, NEUTRAL_INPUT, quantizeInput, type PlayerInput } from "./input";
 import { joinOptionsSchema } from "./messages";
-import { FORWARDED_INPUT_BYTES, SCREEN_REPORT_BYTES, decodeForwardedInput, decodeScreenReport, encodeForwardedInput, encodeScreenReport } from "./screen";
+import { SCREEN_REPORT_BYTES, decodeScreenReport, encodeScreenReport } from "./screen";
 
 const report = (view: number, ack: number, sent: number) => {
   const b = new Uint8Array(SCREEN_REPORT_BYTES);
@@ -42,24 +41,16 @@ describe("Story 16.2: the TV's report", () => {
   });
 });
 
-describe("Story 16.2: a forwarded input", () => {
-  it("round-trips the slot and the input exactly as queued", () => {
-    const input = { ...NEUTRAL_INPUT, seq: 4_000_000, moveX: 0.5, moveY: -1, aimX: 0.1, aimY: 0.9, fire: true, swap: true, viewTick: 1234 };
-    quantizeInput(input, new Uint8Array(INPUT_BYTES)); // as the phone sent it
-    const b = new Uint8Array(FORWARDED_INPUT_BYTES);
-    encodeForwardedInput(3, input, b, b.subarray(1));
-    const out: PlayerInput = { ...NEUTRAL_INPUT };
-    expect(decodeForwardedInput(b, out)).toBe(3);
-    expect(out).toEqual(input);
-    expect(decodeForwardedInput(b.subarray(1), out)).toBe(-1);
-  });
-});
-
 describe("Story 16.2: the join's role", () => {
   const base = { intent: "create", name: "TV", balanceVersion: "b", mapVersion: "m", netProtocolVersion: 17, guestToken: "a".repeat(32) };
   it("is 'screen' or absent, nothing else", () => {
     expect(joinOptionsSchema.safeParse(base).error?.issues ?? []).toEqual([]);
     expect(joinOptionsSchema.safeParse({ ...base, role: "screen" }).success).toBe(true);
     for (const role of ["player", "", null, 1, true]) expect(joinOptionsSchema.safeParse({ ...base, role }).success).toBe(false);
+  });
+
+  it("Story 17.6: a seat names its TV by that TV's guest token, nothing else", () => {
+    expect(joinOptionsSchema.safeParse({ ...base, intent: "join", seat: "b".repeat(32) }).success).toBe(true);
+    for (const seat of ["", "tv", "B".repeat(32), "b".repeat(31), null, 1, true]) expect(joinOptionsSchema.safeParse({ ...base, intent: "join", seat }).success).toBe(false);
   });
 });

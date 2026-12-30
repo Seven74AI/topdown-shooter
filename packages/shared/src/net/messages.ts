@@ -52,8 +52,6 @@ export const C2S = {
    * holding, sent only on change (≤ 4 Hz) plus a 2 Hz keepalive; relayed to the others as `building.ghosted`.
    */
   BUILDING_GHOST: "building.ghost",
-  /** `BuildingHand` (Story 16.7): what a controller holds and which building it stands by, for the TV (own bucket; no answer). */
-  BUILDING_HAND: "building.hand",
   /** `{ weapon }` in a build phase (Story 5.1); answered with `shop.upgraded` or `shop.upgrade_refused`. */
   SHOP_UPGRADE: "shop.upgrade",
   /**
@@ -149,8 +147,6 @@ export const S2C = {
   BUILDING_MOVE_REFUSED: "building.move_refused",
   /** `[slot, typeIdx, gx, gy, rot]` to every other player (Story 5.24): a teammate's held building (cosmetic; `typeIdx` −1 = none). */
   BUILDING_GHOSTED: "building.ghosted",
-  /** `BuildingHandShown` (Story 16.7): one controller's hand, to the room's TV only. */
-  BUILDING_HAND_SHOWN: "building.hand_shown",
   /** `{ weapon, slot, level }` to the sender only (Story 5.1); wallet and level follow in the state. */
   SHOP_UPGRADED: "shop.upgraded",
   /** `{ weapon, error: WeaponUpgradeError }` to the sender only (Story 5.1); nothing changed. */
@@ -209,15 +205,18 @@ export type S2CType = (typeof S2C)[keyof typeof S2C];
 // Story 15.8, part B: 18 = the Chained's dog (type 15) and the leash (`pairKind` 2 to 4).
 // Story 16.7: 19 = `building.hand` / `building.hand_shown` and `tvRttMs` in `net.pinged` (TV rooms only).
 // Story 16.8: 20 = `lobby.resume` / `lobby.resume_refused`, and a second `run.joined` when a resumed run moves a player to its own seat (TV rooms only).
-export const NET_PROTOCOL_VERSION = 20;
+// Story 17.6: 21 = the phone controllers are gone. A TV room takes only its own TV's seats (`seat` in the join; the refusal
+// `tv_controllers`); `controller` in `run.joined`, `building.hand` / `building.hand_shown`, `tvRttMs` in `net.pinged` and
+// the binary message 4 (a controller's input forwarded to the TV) no longer exist.
+export const NET_PROTOCOL_VERSION = 21;
 
 /**
  * Binary messages use numeric types (1 byte on the wire instead of a string). Story 2.5: `HORDE_FRAME` (server →
  * phone). Story 8.11: `INPUT` (phone → server, `encodeInput`/`decodeInput`; replaces the msgpack `input.send`).
- * Story 16.2 (`net/screen.ts`): `SCREEN_REPORT` (TV → server: the tick it draws), `INPUT_FORWARDED` (server → TV: one
- * controller's input, sent the moment it is accepted).
+ * Story 16.2 (`net/screen.ts`): `SCREEN_REPORT` (TV → server: the tick it draws). 4 was a phone controller's input
+ * forwarded to the TV (Stories 16.2 to 17.5): gone with the phone controllers (Story 17.6); the number is not used again.
  */
-export const BYTES = { HORDE_FRAME: 1, INPUT: 2, SCREEN_REPORT: 3, INPUT_FORWARDED: 4 } as const;
+export const BYTES = { HORDE_FRAME: 1, INPUT: 2, SCREEN_REPORT: 3 } as const;
 
 /** `RunState.phase` (Story 3.1: the run state machine's phases, `run/runStateMachine.ts`). */
 export type { RunPhase } from "../run/runStateMachine";
@@ -232,8 +231,10 @@ export type { RunPhase } from "../run/runStateMachine";
  * or kept for a teammate's held or remembered seat (J3, decision E8-J3). Story 8.3: `removed` — the host removed this
  * seat from the room (H3, decision E8-H2: for the room's lifetime).
  * Story 16.2: `screen_taken` — this TV room already has its TV (another device's).
+ * Story 17.6: `tv_controllers` — a TV room is played with the controllers of its TV's computer: a phone (anyone who is not
+ * a seat opened by that TV's page) can't join it.
  */
-export type JoinRefusal = "invalid_options" | "balance_mismatch" | "run_started" | "rate_limited" | "already_joined" | "seat_kept" | "update_required" | "run_full" | "removed" | "save_busy" | "save_gone" | "save_unavailable" | "save_too_old" | "city_too_old" | "screen_taken";
+export type JoinRefusal = "invalid_options" | "balance_mismatch" | "run_started" | "rate_limited" | "already_joined" | "seat_kept" | "update_required" | "run_full" | "removed" | "save_busy" | "save_gone" | "save_unavailable" | "save_too_old" | "city_too_old" | "screen_taken" | "tv_controllers";
 
 /** Players per run (architecture › Run Room Rules); slots are 0 to MAX_PLAYERS − 1. */
 export const MAX_PLAYERS = 4;
@@ -320,6 +321,11 @@ export const joinOptionsSchema = z
      * takes back the TV seat it already had. Absent for a phone.
      */
     role: z.literal("screen").optional(),
+    /**
+     * Story 17.6: this connection is a seat opened by a TV room's own TV page (ADR-09): that TV's guest token. The room
+     * takes a player only with it (`tv_controllers` otherwise); a normal room ignores it. The server keeps only its SHA-256.
+     */
+    seat: guestTokenSchema.optional(),
   })
   .strict();
 
@@ -468,30 +474,8 @@ export const GHOST_KEEPALIVE_MS = 500;
 /** …so a receiver hides a ghost this long after its last update. */
 export const GHOST_TIMEOUT_MS = 1000;
 
-/** Story 16.7: how the TV draws a carried building: green, red, or faded on the box just built. */
+/** Story 16.7: how the TV draws a carried building: green, red, or faded on the box just built (drawn by the TV itself, Story 17.4; never sent). */
 export const HAND_LOOK = { ok: 0, blocked: 1, resting: 2 } as const;
-
-/** Story 16.6: a `building.hand` with this `id` says "my Place was refused just now": the TV buzzes once, as a phone does. No building gets it. */
-export const HAND_REFUSED_ID = 65535;
-
-/**
- * `building.hand` (Story 16.7, TV rooms only): the building this controller carries, at the cell a Place would send
- * (`type: ""` = empty hands), how it looks, and the building it stands by or moves (`id`, 0 = none). Only the shape is
- * checked here; the server's `ghostError` decides whether it reaches the TV.
- */
-export const buildingHandSchema = buildingGhostSchema
-  .extend({
-    look: z.number().int().min(0).max(2),
-    id: z.number().int().min(0).max(65535),
-  })
-  .strict();
-export type BuildingHand = z.infer<typeof buildingHandSchema>;
-
-/** `building.hand_shown` payload: the sender's slot, the type's index in `buildingTypeIds` (−1 = empty hands), then as sent. */
-export type BuildingHandShown = [slot: number, typeIdx: number, gx: number, gy: number, rot: number, look: number, id: number];
-
-/** Story 16.7: a controller sends its hand at most every this many ms (the input rate); unchanged: `GHOST_KEEPALIVE_MS`. */
-export const HAND_MIN_INTERVAL_MS = 50;
 
 /** `building.move_refused` payload (Story 5.22), to the sender only. */
 export interface BuildingMoveRefused {
@@ -681,8 +665,6 @@ export type RunStarted = z.infer<typeof runStartedSchema>;
 export interface NetPinged {
   id: number;
   rttMs: number;
-  /** Story 16.7: the TV's own round trip, to the controllers of a TV room: how old the picture is that a player answers to. */
-  tvRttMs?: number;
 }
 
 /** `net.pong` (Story 2.4): the client echoes the id of the ping it just got. */
@@ -695,8 +677,6 @@ export interface RunJoined {
   playerId: string;
   slot: number;
   tickRateHz: number;
-  /** Story 16.2: only in a TV room (absent otherwise): this phone is a controller, the fight is on the TV; no horde frames come. */
-  controller?: true;
 }
 
 /** `screen.joined` payload (Story 16.2). */
