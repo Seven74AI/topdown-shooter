@@ -53,7 +53,7 @@ export interface SeatsRigOptions {
   /** Story 17.5b: signing in on the TV (the seats' cards and claims); without it a seat joins at once, as in 17.3. */
   signIn?: SignInDeps;
   /** Story 17.5b: who a seat is (the game's own `seatIdentity` over the test server), given this page's chair store. */
-  identity?: (chairs: TvChairStore) => (chair: number, as?: SeatAccount) => Promise<SeatIdentity>;
+  identity?: (chairs: TvChairStore) => (chair: number, as?: SeatAccount, renew?: boolean) => Promise<SeatIdentity>;
 }
 
 export interface SeatsRig {

@@ -38,7 +38,8 @@ export type SeatJoinResult = { ok: true; room: SeatRoom } | { ok: false; reason:
 export interface TvSeatsDeps {
   join(roomId: string, who: SeatIdentity): Promise<SeatJoinResult>;
   /** Who the chair's seat is (`tvSeatIdentity.ts`): its own guest, or the account `as` it signed in to (Story 17.5b). */
-  identity(chair: number, as?: SeatAccount): Promise<SeatIdentity>;
+  /** `renew`: the lobby's guest swap after Results asks; only then may a paid chair get a new guest (review M1). */
+  identity(chair: number, as?: SeatAccount, renew?: boolean): Promise<SeatIdentity>;
   /**
    * Story 17.5b: signing in on the TV (`tvLinkStore`). With it a seat opened in the lobby first shows its card (a QR
    * code, the remembered names, B = guest) and a guest seat shows its claim on Results; without it every seat is a
@@ -249,6 +250,7 @@ export class TvSeats {
       const room = seat.room;
       seat.room = null;
       this.quiet(seat);
+      this.endSignIn(seat);
       this.run?.release(seat);
       if (room) void room.leave(leave);
     }
@@ -519,57 +521,101 @@ export class TvSeats {
    * they sat (so the host role, which follows the longest-connected member, ends where it began when all are guests).
    */
   private resultsOver(toLobby: boolean): void {
+    const swap: Seat[] = [];
     for (const seat of this.seats) {
       if (seat.claim) {
         seat.claim.dispose();
         seat.claim = null;
         this.dirty = true;
       }
-      if (toLobby && seat.state === "in" && !seat.account && this.deps && (seat.claimed || this.deps.store.spent(seat.chair))) this.swapGuest(seat);
+      // review L3: what these Results paid is over with them (a seat that keeps its guest must not show this run's
+      // code on the next Results)
+      seat.paid = 0;
+      seat.paidRun = "";
+      if (toLobby && seat.state === "in" && !seat.busy && !seat.account && this.deps && (seat.claimed || this.deps.store.spent(seat.chair))) {
+        seat.busy = true;
+        swap.push(seat);
+      }
     }
+    if (swap.length > 0) this.swapGuests(swap);
   }
 
-  private swapGuest(seat: Seat): void {
+  /**
+   * The guest swap, one seat after the other. Who is left out (they keep their guest; "spent" stays, so the next
+   * Results ask again):
+   * - review M2: **a guest that still has a saved game** (as another guest it could not open it, nor take its
+   *   survivor back). One `seatSavedRuns` call per seat; no answer keeps the guest too;
+   * - review M3: **the host's seat, unless every other member of the room is a seat swapping here** (a leave hands
+   *   the host role to the longest-connected member that stays: a phone, a signed-in seat, a guest that keeps its
+   *   guest). When all swap, the order they sat in ends the role on the first seat again. A host whose reward was
+   *   CLAIMED swaps all the same: its guest no longer exists, and it would play on unsaved.
+   */
+  private swapGuests(list: Seat[]): void {
     const deps = this.deps;
     const roomId = this.roomId;
-    if (!deps || seat.busy) return;
-    seat.busy = true;
-    const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-    const here = (): boolean => this.roomId === roomId && this.seats.includes(seat);
+    if (!deps) return;
+    const here = (seat: Seat): boolean => this.roomId === roomId && this.seats.includes(seat) && seat.state === "in" && seat.room !== null;
     this.queue = this.queue
       .then(async () => {
-        if (!here() || seat.state !== "in" || !seat.room) return void (seat.busy = false);
-        const who = await deps.identity(seat.chair);
-        if (!here() || seat.state !== "in" || !seat.room) return void (seat.busy = false);
-        if (who.guestToken === seat.token && !seat.claimed) return void (seat.busy = false); // no new guest to be had: it keeps the one it has
-        // out as the old guest…
-        const old = seat.room;
-        const pid = seat.playerId;
-        seat.room = null;
-        seat.state = "joining";
-        seat.slot = -1;
-        seat.claimed = false;
-        seat.paid = 0;
-        this.dirty = true;
-        await Promise.race([Promise.resolve(old.leave(true)).catch(() => undefined), wait(SWAP_WAIT_MS)]);
-        for (let t = 0; t < SWAP_WAIT_MS && here() && this.screen?.()?.players?.has(pid) === true; t += SWAP_LOOK_MS) await wait(SWAP_LOOK_MS); // …its slot (colour) is free again
-        if (!here()) return void (seat.busy = false);
-        // …and in as the new one
-        const r = await deps.join(roomId, who);
-        seat.busy = false;
-        if (!here()) {
-          if (r.ok) void r.room.leave(true);
-          return;
+        const go: Seat[] = [];
+        for (const seat of list) {
+          let keep = !here(seat);
+          if (!keep && !seat.claimed && deps.signIn) {
+            const r = await deps.signIn.link.seatSavedRuns(seat.token);
+            keep = r.ok ? r.value.length > 0 : r.error !== "tv_gone";
+          }
+          if (keep) seat.busy = false;
+          else go.push(seat);
         }
-        if (r.ok) return this.attach(seat, r.room, who);
-        if (r.message === "run_full") this.sayFull();
-        else this.say(TV_SEAT_TEXT.failed);
-        this.forget(seat);
+        const host = this.hostSeat();
+        if (host && !host.claimed && go.includes(host) && (this.screen?.()?.players?.size ?? 0) > go.length) {
+          host.busy = false;
+          go.splice(go.indexOf(host), 1);
+        }
+        for (const seat of go) {
+          try {
+            await this.swapGuest(seat, deps, roomId);
+          } catch {
+            seat.busy = false;
+            if (this.roomId === roomId && this.seats.includes(seat) && seat.room === null) this.forget(seat);
+          }
+        }
       })
       .catch(() => {
-        seat.busy = false;
-        if (here() && seat.room === null) this.forget(seat);
+        for (const seat of list) seat.busy = false;
       });
+  }
+
+  private async swapGuest(seat: Seat, deps: TvSeatsDeps, roomId: string): Promise<void> {
+    const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const here = (): boolean => this.roomId === roomId && this.seats.includes(seat);
+    if (!here() || seat.state !== "in" || !seat.room) return void (seat.busy = false);
+    const who = await deps.identity(seat.chair, undefined, true);
+    if (!here() || seat.state !== "in" || !seat.room) return void (seat.busy = false);
+    if (who.guestToken === seat.token && !seat.claimed) return void (seat.busy = false); // no new guest to be had: it keeps the one it has
+    // out as the old guest…
+    const old = seat.room;
+    const pid = seat.playerId;
+    seat.room = null;
+    seat.state = "joining";
+    seat.slot = -1;
+    seat.claimed = false;
+    seat.paid = 0;
+    this.dirty = true;
+    await Promise.race([Promise.resolve(old.leave(true)).catch(() => undefined), wait(SWAP_WAIT_MS)]);
+    for (let t = 0; t < SWAP_WAIT_MS && here() && this.screen?.()?.players?.has(pid) === true; t += SWAP_LOOK_MS) await wait(SWAP_LOOK_MS); // …its slot (colour) is free again
+    if (!here()) return void (seat.busy = false);
+    // …and in as the new one
+    const r = await deps.join(roomId, who);
+    seat.busy = false;
+    if (!here()) {
+      if (r.ok) void r.room.leave(true);
+      return;
+    }
+    if (r.ok) return this.attach(seat, r.room, who);
+    if (r.message === "run_full") this.sayFull();
+    else this.say(TV_SEAT_TEXT.failed);
+    this.forget(seat);
   }
 
   private lobbyFrame(seat: Seat, state: RunStateView): void {
@@ -789,11 +835,18 @@ export class TvSeats {
   private remove(seat: Seat, consented: boolean): void {
     const room = seat.room;
     seat.room = null;
-    // Story 17.5b (B10): a sign-in that was not remembered ends with its seat (the server forgets the token)
-    if (consented && seat.account && !seat.account.remembered) void this.deps?.signIn?.link.forgetProfile(seat.account.token);
     this.run?.release(seat);
     this.forget(seat);
     if (room) void room.leave(consented);
+  }
+
+  /**
+   * Story 17.5b (B10; review L2): a sign-in that was not remembered ends with its seat, however the seat ends (left,
+   * its controller gone, refused, the room over): this TV keeps the token nowhere, so the server forgets it.
+   */
+  private endSignIn(seat: Seat): void {
+    if (seat.account && !seat.account.remembered) void this.deps?.signIn?.link.forgetProfile(seat.account.token);
+    seat.account = null;
   }
 
   private forget(seat: Seat): void {
@@ -801,6 +854,7 @@ export class TvSeats {
     if (i < 0) return;
     this.seats.splice(i, 1);
     this.quiet(seat);
+    this.endSignIn(seat);
     if (seat.pad === KB_PAD) this.keys = 0;
     this.save();
     this.dirty = true;

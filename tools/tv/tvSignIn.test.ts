@@ -109,15 +109,19 @@ async function tv(cfg: Partial<typeof serverBalance.controls.tvSeats> = {}, prof
     dropProfile: (t) => store.dropProfile(t, over),
     createClaim: (g, run) => store.createClaim(g, run, over),
     waitForClaim: (c, g, o) => store.waitForClaim(c, g, o, over),
+    seatSavedRuns: (t) => store.seatSavedRuns(t, over),
   };
   const signIn: SignInDeps = { link, linkUrl: (id) => `https://tv.test/tv-link/${id}`, now: () => Date.now() };
   const identity =
     (chairs: TvChairStore) =>
-    (chair: number, as?: SeatAccount): Promise<SeatIdentity> =>
-      identityModule.seatIdentity(chair, as, { session: (token?: string) => store.seatSession(token, over), store: chairs, now: () => Date.now() });
+    (chair: number, as?: SeatAccount, renew?: boolean): Promise<SeatIdentity> =>
+      identityModule.seatIdentity(chair, as, { session: (token?: string) => (guests.none && token === undefined ? Promise.resolve({ ok: false, error: "rate_limited" }) : store.seatSession(token, over)), store: chairs, now: () => Date.now(), renew: renew === true });
   const r = (rig = await startSeatsRig({ server, signIn, identity, cfg: { cardGuardS: GUARD_S, resultsBackS: 0.3, ...cfg } }));
   return { r, calls, profiles, over };
 }
+
+/** `none`: the server has no new guest to give (its limit of 20 an hour per address). */
+const guests = { none: false };
 
 let n = 0;
 interface Phone {
@@ -550,5 +554,117 @@ describe("Story 17.5b: sign in on the TV with your phone (the TV seat's side, a 
     expect(r.world().waves.number).toBe(1);
     expect(r.truth(1).wallet).toBeGreaterThanOrEqual(4321); // the guest's own money
     expect(r.truth(0).wallet).toBeLessThan(4000);
+  }, 30_000);
+  /** Results are over: A after the guard, the lobby, the TV's Game scene gone. */
+  const backToLobby = async (r: SeatsRig): Promise<void> => {
+    await sleep(400);
+    await r.press(0, PAD.a);
+    await until("the lobby", () => r.tv.state.phase === "lobby");
+    r.leaveRun();
+  };
+  const savedCalls = (t: Tv): number => t.calls.filter(([path]) => path === "/account/tv/saved-runs").length;
+
+  it("review M1: no new guest to be had at the swap (the server's limit); in the next run a TV reload returns each seat as the SAME guest, on its survivor", async () => {
+    const t = await tv();
+    const { r } = t;
+    await guest(r, 0);
+    await guest(r, 1);
+    const accounts = [member(r, 0)!.accountId, member(r, 1)!.accountId];
+    const tokens = [r.seats.tokenOf(0), r.seats.tokenOf(1)];
+    await play(r, [0, 1]);
+    await toResults(r, [0, 1]);
+    guests.none = true;
+    try {
+      await backToLobby(r);
+      await until("the swap asked about both seats and gave up", () => savedCalls(t) >= 2 && r.seats.seats.every((s) => !s.busy));
+    } finally {
+      guests.none = false; // the hour is over
+    }
+    expect([r.seats.tokenOf(0), r.seats.tokenOf(1)]).toEqual(tokens); // both kept their guest
+    await play(r, [0, 1]);
+    r.world().debug.godMode = true;
+    for (const i of [0, 1]) await r.press(i, PAD.a);
+    await until("wave 1", () => r.server.state.phase === "wave");
+    await r.reload();
+    await r.enterRun();
+    await until("both seats are back", () => seated(r, 0) && seated(r, 1) && r.seats.seats.every((s) => r.host!.tvSurvivors[s.slot]?.local === true), 10_000);
+    expect(member(r, 0)).toMatchObject({ accountId: accounts[0], playerId: "p0" });
+    expect(member(r, 1)).toMatchObject({ accountId: accounts[1], playerId: "p1" });
+    expect(r.server.members.size).toBe(2); // nobody new, no survivor left behind
+    expect([r.seats.tokenOf(0), r.seats.tokenOf(1)]).toEqual(tokens);
+  }, 30_000);
+
+  it("review M3, L3, L2: a guest host keeps its guest and the host role while a signed-in seat stays; the other guest is swapped; no old code on the next Results; a sign-in that was not remembered dies with its controller", async () => {
+    const t = await tv({ lobbyFreeS: 0.4 });
+    const { r } = t;
+    const mia = await phone();
+    await guest(r, 0); // the host: the first in
+    await scan(r, 1, mia);
+    await guest(r, 2);
+    const tokens = [0, 1, 2].map((c) => r.seats.tokenOf(c));
+    const hostAccount = member(r, 0)!.accountId;
+    await play(r, [0, 1, 2]);
+    await toResults(r, [0, 1, 2]);
+    await until("both guests' codes", () => claimOf(r, 0)?.state === "show" && claimOf(r, 2)?.state === "show");
+    await backToLobby(r);
+    await until("seat 3 is a new guest", () => seated(r, 2) && r.seats.tokenOf(2) !== tokens[2] && r.server.members.size === 3 && r.seats.seats.every((s) => !s.busy), 8000);
+    expect(r.seats.tokenOf(0)).toBe(tokens[0]);
+    expect(member(r, 0)!.accountId).toBe(hostAccount);
+    expect(r.server.state.hostSlot).toBe(0); // still the host
+    expect([0, 1, 2].map((c) => seatOf(r, c)!.slot)).toEqual([0, 1, 2]);
+    // L3: the next Results (a run that paid nothing: no wave cleared) show no code of the run before
+    await play(r, [0, 1, 2]);
+    (r.server as unknown as { endRun(c: unknown, wave: number): void }).endRun(r.server.controller, 0);
+    await until("Results on the TV", () => r.tv.state.phase === "results");
+    await sleep(300);
+    expect([claimOf(r, 0), claimOf(r, 2)]).toEqual([null, null]);
+    expect(t.calls.filter(([path]) => path === "/account/tv/claim")).toHaveLength(2);
+    await backToLobby(r);
+    // L2: mia's controller is gone in the lobby: her seat is freed, and her token (kept nowhere) is dead on the server
+    expect((await store.seatSession(tokens[1], t.over)).ok).toBe(true);
+    r.pads[1] = null;
+    await until("mia's seat is freed", () => seatOf(r, 1) === undefined, 8000);
+    await until("her token is forgotten", async () => !(await store.seatSession(tokens[1], t.over)).ok);
+  }, 30_000);
+
+  it("review M2: a guest host with a saved game plays another run to Results: it keeps its guest, and its saved game is still its own", async () => {
+    const t = await tv();
+    const { r } = t;
+    await guest(r, 0);
+    await guest(r, 1);
+    const tokens = [r.seats.tokenOf(0), r.seats.tokenOf(1)];
+    await play(r, [0, 1]);
+    const w = r.world();
+    w.debug.bossWaves = [];
+    w.debug.godMode = true;
+    for (const i of [0, 1]) await r.press(i, PAD.a);
+    await until("wave 1", () => r.server.state.phase === "wave");
+    skipWave(w);
+    await until("the build phase, on the TV too", () => r.server.state.phase === "build" && r.host!.world.run.phase === "build");
+    const id = r.server.bank!.runId;
+    let closed = 0;
+    r.tv.onLeave((code) => (closed = code));
+    await r.press(0, PAD.start);
+    await r.press(0, PAD.down);
+    await r.press(0, PAD.down);
+    await r.press(0, PAD.a);
+    await until("the run is saved and the room closed", () => closed !== 0, 8000);
+    await until("saved", async () => (await savedRunStatus(database, id)) === "saved");
+    await until("the seats are over", () => r.seats.seats.length === 0);
+    // another evening: a new game instead of the saved one, played to Results
+    await r.newRoom();
+    await guest(r, 0);
+    await guest(r, 1);
+    expect([r.seats.tokenOf(0), r.seats.tokenOf(1)]).toEqual(tokens);
+    await play(r, [0, 1]);
+    await toResults(r, [0, 1]);
+    const before = savedCalls(t);
+    await backToLobby(r);
+    await until("the swap asked about both seats", () => savedCalls(t) >= before + 2 && r.seats.seats.every((s) => !s.busy));
+    await sleep(300);
+    expect([r.seats.tokenOf(0), r.seats.tokenOf(1)]).toEqual(tokens); // both are in the saved game: both keep their guest
+    const mine = await store.seatSavedRuns(r.seats.tokenOf(0), t.over);
+    expect(mine.value.map((s: { id: string }) => s.id)).toEqual([id]);
+    expect(r.server.state.hostSlot).toBe(seatOf(r, 0)!.slot);
   }, 30_000);
 });

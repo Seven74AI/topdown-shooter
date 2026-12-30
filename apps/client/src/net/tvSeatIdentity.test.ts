@@ -36,7 +36,7 @@ describe("Story 17.5b: who a seat is", () => {
     expect((await seatIdentity(0, undefined, deps)).guestToken).toBe(tok("2"));
   });
 
-  it("B9: after a run that paid it (spent) the chair gets a NEW guest; before that never", async () => {
+  it("B9 (review M1, L1): after a run that paid it (spent) ONLY the lobby's swap (`renew`) gets the chair a NEW guest; a seat coming back or sitting again keeps it", async () => {
     const s = store();
     let n = 0;
     const session = vi.fn(async (token?: string) => ok(guest(token ?? tok(String(++n)))));
@@ -45,7 +45,11 @@ describe("Story 17.5b: who a seat is", () => {
     forgetSeatTickets(); // (a reload)
     expect((await seatIdentity(1, undefined, deps)).guestToken).toBe(tok("1")); // a reload mid-run: the same guest
     s.markSpent(1);
-    expect((await seatIdentity(1, undefined, deps)).guestToken).toBe(tok("2")); // …and not from the ticket cache
+    expect((await seatIdentity(1, undefined, deps)).guestToken).toBe(tok("1")); // a rejoin, a reload, a new sit: the same guest
+    forgetSeatTickets();
+    expect((await seatIdentity(1, undefined, { ...deps, renew: false })).guestToken).toBe(tok("1"));
+    expect(s.spent(1)).toBe(true);
+    expect((await seatIdentity(1, undefined, { ...deps, renew: true })).guestToken).toBe(tok("2")); // …and not from the ticket cache
     expect(s.spent(1)).toBe(false);
     expect(s.guest(1)).toBe(tok("2"));
   });
@@ -55,8 +59,13 @@ describe("Story 17.5b: who a seat is", () => {
     s.setToken(0, tok("7"));
     s.markSpent(0);
     const limited = vi.fn(async (token?: string) => (token === undefined ? no("rate_limited") : ok(guest(token))));
-    expect(await seatIdentity(0, undefined, { session: limited, store: s, now: () => 0 })).toEqual({ guestToken: tok("7"), ticket: TICKET, name: "Player 1" });
-    expect(s.spent(0)).toBe(true); // still owed a new guest next time
+    expect(await seatIdentity(0, undefined, { session: limited, store: s, now: () => 0, renew: true })).toEqual({ guestToken: tok("7"), ticket: TICKET, name: "Player 1" });
+    expect(s.spent(0)).toBe(true); // still owed a new guest at the next swap
+    // review M1: …and the limit is free again when the seat comes back to its run: still the same guest
+    forgetSeatTickets();
+    const free = vi.fn(async (token?: string) => ok(guest(token ?? tok("9"))));
+    expect((await seatIdentity(0, undefined, { session: free, store: s, now: () => 0 })).guestToken).toBe(tok("7"));
+    expect(free).toHaveBeenCalledTimes(1);
     // its reward was claimed: the token is dead, and no new guest → a token of this page, no ticket
     forgetSeatTickets();
     const dead = vi.fn(async (token?: string) => (token === undefined ? no("rate_limited") : no("tv_gone")));

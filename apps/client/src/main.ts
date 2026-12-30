@@ -276,7 +276,7 @@ function openTv(note = tvNote): void {
       // Story 17.3 (ADR-09): each controller seat is one more connection of this page (the SDK came with `c`)
       tvSeats.configure({
         join: c.joinSeat,
-        identity: seatIdentity,
+        identity: (chair, as, renew) => seatIdentity(chair, as, { renew: renew === true }),
         store: tvChairStore,
         signIn: { link: tvLinkStore, linkUrl: (ticketId) => tvLinkUrl(ticketId), now: Date.now }, // Story 17.5b: the seat's card and the guest's claim
         cfg: clientBalance().controls.tvSeats,

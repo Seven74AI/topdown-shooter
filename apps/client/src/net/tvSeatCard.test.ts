@@ -147,6 +147,9 @@ describe("Story 17.5b: a TV seat's card", () => {
     c.press(CARD_BTN.a);
     expect(c.results).toEqual([]);
     expect(c.card.view().note).toBe(CARD_TEXT.taken("Bo"));
+    c.press(CARD_BTN.x); // review L4: a name that is playing here can't be forgotten from another seat's card
+    expect(c.card.view().mode).toBe("list");
+    expect(f.log.filter((l) => l.startsWith("forget"))).toEqual([]);
     c.press(CARD_BTN.up); // Ana
     c.press(CARD_BTN.a);
     expect(c.results).toEqual([{ kind: "account", account: { token: tok("a"), name: "Ana", account: "ana", remembered: true } }]);

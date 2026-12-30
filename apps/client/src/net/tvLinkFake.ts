@@ -14,7 +14,7 @@ export function fakeLink() {
   const profiles: TvProfile[] = [];
   const waits: { ticketId: string; seatToken: string; signal: AbortSignal | undefined; answer: (r: Wait) => void }[] = [];
   const log: string[] = [];
-  const ctl = { ticketFails: false, claimFails: false, n: 0 };
+  const ctl = { ticketFails: false, claimFails: false, n: 0, saved: new Set<string>() };
   const wait = (ticketId: string, seatToken: string, signal?: AbortSignal): Promise<Wait> =>
     new Promise((resolve) => {
       waits.push({ ticketId, seatToken, signal, answer: resolve });
@@ -53,6 +53,7 @@ export function fakeLink() {
       return { ok: true, value: { ticketId: String(n).padStart(32, "0"), code: String(100000 + n), expiresInMs: 120_000 } };
     },
     waitForClaim: (c, guestToken, o) => wait(c.ticketId, guestToken, o.signal),
+    seatSavedRuns: async (token) => ({ ok: true, value: ctl.saved.has(token) ? [{}] : [] }),
   };
   const deps: SignInDeps = { link, linkUrl: (id) => `https://tv.example/tv-link/${id}`, now: () => 5_000_000 };
   return { link, deps, profiles, waits, log, ctl };

@@ -35,6 +35,8 @@ export interface TvLinkApi {
   dropProfile(token: string): TvProfile[];
   createClaim(guestToken: string, runId: string): Promise<TvLinkResult<TvClaimResponse>>;
   waitForClaim(claim: { ticketId: string; expiresInMs?: number }, guestToken: string, opts: { signal?: AbortSignal }): Promise<TvWaitResult>;
+  /** The saved games a seat's token can take up again (review M2: a guest with one keeps its guest). */
+  seatSavedRuns(token: string): Promise<TvLinkResult<readonly unknown[]>>;
 }
 
 export interface SignInDeps {
@@ -191,7 +193,7 @@ export class SeatCard {
     // list
     if (btn === CARD_BTN.b) return this.finish({ kind: "close" });
     const profile = item.kind === "profile" ? this.profiles[this.focus] : undefined;
-    if (btn === CARD_BTN.x && profile) {
+    if (btn === CARD_BTN.x && profile && !item.taken) {
       this.forgetting = profile;
       this.title = CARD_TEXT.forgetTitle(profile.name);
       this.items = [

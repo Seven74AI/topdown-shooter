@@ -13,9 +13,12 @@ import { seatSession, type TvLinkResult } from "./tvLinkStore";
  * - **A guest seat:** the chair's own guest (`tvChairStore`), made by the server (`seatSession()`).
  *   **The rule (17.5b B9): a chair's guest is the same from the moment it sits until the run it played reaches
  *   Results** (so a reload, a lost controller and a saved game find the same guest); once that run paid it
- *   (`markSpent`) the next call makes a new guest. If the server can't make one (its limit of new guests per hour, or
- *   no answer) the chair keeps the guest it has; if that guest is gone too (its reward was claimed) the seat plays
- *   unsaved with a token of this page.
+ *   (`markSpent`) **only a call with `renew` makes a new guest, and only the lobby's swap after Results asks with it**
+ *   (review M1, L1: a seat coming back to its run, a reload, a controller found again and a new sit of the chair all
+ *   keep the guest, whatever "spent" says: a survivor is never left behind, and a reward not claimed yet stays with the
+ *   chair). If the server can't make one (its limit of new guests per hour, or no answer) the chair keeps the guest it
+ *   has; if that guest is gone (its reward was claimed) any call makes a new one, else the seat plays unsaved with a
+ *   token of this page.
  *
  * Every call goes out WITHOUT the device's cookie (`tvLinkStore`: `credentials: "omit"`), so a seat is never the
  * account of whoever is logged in on this computer (NR-2). Never throws.
@@ -52,7 +55,7 @@ export function forgetSeatTickets(): void {
 
 const lookOf = (s: TvSeatSession): string | undefined => s.progress?.look ?? undefined;
 
-export async function seatIdentity(chair: number, as?: SeatAccount, over: Partial<SeatIdentityDeps> = {}): Promise<SeatIdentity> {
+export async function seatIdentity(chair: number, as?: SeatAccount, over: Partial<SeatIdentityDeps> & { renew?: boolean } = {}): Promise<SeatIdentity> {
   const deps = { ...defaults(), ...over };
   const kept = tickets.get(chair);
   const fresh = (token: string): Kept | null => (kept && kept.token === token && deps.now() - kept.atMs < TICKET_REUSE_MS ? kept : null);
@@ -77,7 +80,7 @@ export async function seatIdentity(chair: number, as?: SeatAccount, over: Partia
   const name = seatName(chair);
   const stored = deps.store.guest(chair);
   let dead = false;
-  if (stored !== null && !deps.store.spent(chair)) {
+  if (stored !== null && !(over.renew === true && deps.store.spent(chair))) {
     const have = fresh(stored);
     if (have) return out(have);
     const r = await deps.session(stored);

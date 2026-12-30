@@ -49,6 +49,7 @@ function setup() {
   const state = { phase: "lobby", hostSlot: 0, players: new Map<string, { ready: boolean }>() };
   const ctl = { fail: null as Extract<SeatJoinResult, { ok: false }> | null, gone: new Set<string>(), guests: 0, noNewGuest: false };
   const asked: (SeatAccount | undefined)[] = [];
+  const renews: [number, boolean][] = [];
   /** The room's slots, as the server deals them: the lowest free one. */
   const join = async (id: string, who: SeatIdentity): Promise<SeatJoinResult> => {
     if (ctl.fail) return ctl.fail;
@@ -60,11 +61,12 @@ function setup() {
     return { ok: true, room };
   };
   /** As `tvSeatIdentity.ts`: an account's token, or the chair's guest (a new one once the old one is spent). */
-  const identity = async (chair: number, as?: SeatAccount): Promise<SeatIdentity> => {
+  const identity = async (chair: number, as?: SeatAccount, renew?: boolean): Promise<SeatIdentity> => {
     asked.push(as);
+    renews.push([chair, renew === true]);
     if (as) return { guestToken: as.token, name: as.name, account: as.account, ticket: "T", ...(ctl.gone.has(as.token) ? { gone: true } : {}) };
     let token = store.guest(chair);
-    if (token === null || (store.spent(chair) && !ctl.noNewGuest)) {
+    if (token === null || (renew === true && store.spent(chair) && !ctl.noNewGuest)) {
       token = (++ctl.guests).toString(16).padStart(32, "0");
       store.setToken(chair, token);
     }
@@ -87,6 +89,7 @@ function setup() {
     ctl,
     pads,
     asked,
+    renews,
     reload: (): TvSeats => (env.seats = make()),
     frame: async (dtS = 1 / 60): Promise<void> => {
       now += dtS * 1000;
@@ -290,28 +293,28 @@ describe("Story 17.5b: a TV seat signs in (the seats, fake rooms)", () => {
       e.plug(i);
       await e.mash(i, PAD.a);
     }
-    await e.press(0, PAD.b); // guest
-    await approve(e, 1, "Ana"); // an account
+    await approve(e, 0, "Ana"); // an account (the host: the first in)
+    await e.press(1, PAD.b); // guest
     await e.press(2, PAD.b); // guest
     expect(e.seats.seats.map((s) => s.slot)).toEqual([0, 1, 2]);
     const first = [e.seats.tokenOf(0), e.seats.tokenOf(1), e.seats.tokenOf(2)];
     e.state.phase = "wave";
     await e.frame();
     for (const r of e.rooms) r.tell(S2C.RUN_STARTED, { runId: "run-1" });
-    // the run ends: seat 1 (guest) and Ana were paid, seat 3 (guest) got nothing
-    e.rooms[0]!.tell(S2C.RUN_REWARDS, { runId: "run-1", status: "saved", total: 180 });
-    e.rooms[1]!.tell(S2C.RUN_REWARDS, { runId: "run-1", status: "saved", total: 200 });
+    // the run ends: Ana and seat 2 (guest) were paid, seat 3 (guest) got nothing
+    e.rooms[0]!.tell(S2C.RUN_REWARDS, { runId: "run-1", status: "saved", total: 200 });
+    e.rooms[1]!.tell(S2C.RUN_REWARDS, { runId: "run-1", status: "saved", total: 180 });
     e.rooms[2]!.tell(S2C.RUN_REWARDS, { runId: "run-1", status: "saved", total: 0 });
-    expect(e.store.spent(0)).toBe(true);
-    expect(e.store.spent(1)).toBe(false); // an account's chair is not a guest
+    expect(e.store.spent(1)).toBe(true);
+    expect(e.store.spent(0)).toBe(false); // an account's chair is not a guest
     e.state.phase = "results";
     await e.frame();
-    expect(e.view(0).claim).toMatchObject({ state: "show", total: 180 });
-    expect(e.view(1).claim).toBeNull();
+    expect(e.view(1).claim).toMatchObject({ state: "show", total: 180 });
+    expect(e.view(0).claim).toBeNull();
     expect(e.view(2).claim).toBeNull();
     expect(e.link.log.filter((l) => l === "claim")).toHaveLength(1);
     const claimWait = e.link.waits.at(-1)!;
-    expect(claimWait.seatToken).toBe(first[0]);
+    expect(claimWait.seatToken).toBe(first[1]);
     await e.frame();
     expect(e.link.log.filter((l) => l === "claim")).toHaveLength(1); // made once
     // back to the lobby
@@ -319,16 +322,133 @@ describe("Story 17.5b: a TV seat signs in (the seats, fake rooms)", () => {
     await e.frame();
     await e.frame();
     expect(claimWait.signal!.aborted).toBe(true);
-    expect(e.view(0).claim).toBeNull();
+    expect(e.view(1).claim).toBeNull();
     expect(e.rooms).toHaveLength(4);
-    expect(e.rooms[0]!.left).toBe(true); // the old guest left on purpose
-    expect(e.rooms[1]!.left).toBeNull(); // Ana stayed
+    expect(e.rooms[1]!.left).toBe(true); // the old guest left on purpose
+    expect(e.rooms[0]!.left).toBeNull(); // Ana stayed
     expect(e.rooms[2]!.left).toBeNull(); // the unpaid guest stayed (nothing to carry)
-    expect(e.seats.tokenOf(0)).not.toBe(first[0]);
-    expect(e.rooms[3]!.who.guestToken).toBe(e.seats.tokenOf(0));
+    expect(e.seats.tokenOf(1)).not.toBe(first[1]);
+    expect(e.rooms[3]!.who.guestToken).toBe(e.seats.tokenOf(1));
     expect(e.seats.seats.map((s) => [s.chair, s.slot, s.state])).toEqual([[0, 0, "in"], [1, 1, "in"], [2, 2, "in"]]); // the same colour
-    expect(e.store.spent(0)).toBe(false);
-    expect([e.seats.tokenOf(1), e.seats.tokenOf(2)]).toEqual([first[1], first[2]]);
+    expect(e.store.spent(1)).toBe(false);
+    expect([e.seats.tokenOf(0), e.seats.tokenOf(2)]).toEqual([first[0], first[2]]);
+    expect(e.renews.filter(([, renew]) => renew)).toEqual([[1, true]]); // only the swap asks for a new guest
+  });
+
+  /** Guests on the first `n` controllers; a run that paid each of them; Results. */
+  const paidGuests = async (n: number, run = "run-1") => {
+    const e = setup();
+    for (let i = 0; i < n; i++) {
+      e.plug(i);
+      await e.mash(i, PAD.a);
+      await e.press(i, PAD.b);
+    }
+    const pay = async (id: string): Promise<void> => {
+      e.state.phase = "wave";
+      await e.frame();
+      for (const s of e.seats.seats) (s.room as unknown as FakeRoom).tell(S2C.RUN_REWARDS, { runId: id, status: "saved", total: 50 });
+      e.state.phase = "results";
+      await e.frame();
+    };
+    const lobby = async (): Promise<void> => {
+      e.state.phase = "lobby";
+      await e.frame();
+      await e.frame();
+    };
+    await pay(run);
+    return { e, pay, lobby, first: e.seats.seats.map((s) => s.token) };
+  };
+
+  it("review M3: a guest HOST keeps its guest (and so the host role) while somebody else stays in the room; when every member swaps, all do, in seat order", async () => {
+    // a phone is in the room too: it would be the longest-connected member once the host's seat left
+    const a = await paidGuests(2);
+    a.e.state.players.set("phone", { ready: false });
+    await a.lobby();
+    expect(a.e.seats.tokenOf(0)).toBe(a.first[0]); // the host's seat: untouched
+    expect(a.e.rooms[0]!.left).toBeNull();
+    expect(a.e.store.spent(0)).toBe(true); // asked again after the next Results
+    expect(a.e.seats.tokenOf(1)).not.toBe(a.first[1]); // the other guest: a new one
+    expect(a.e.seats.seats.map((s) => [s.slot, s.state, s.busy])).toEqual([[0, "in", false], [1, "in", false]]);
+    // review L3: the host kept its guest; the next Results show no code for a run that paid it nothing
+    a.e.state.phase = "wave";
+    await a.e.frame();
+    a.e.state.phase = "results";
+    await a.e.frame();
+    expect(a.e.view(0).claim).toBeNull();
+    expect(a.e.seats.seats[0]!.paid).toBe(0);
+
+    // only this TV's guests in the room: every seat swaps, the first seat first (it is the longest-connected again)
+    const b = await paidGuests(3);
+    await b.lobby();
+    expect(b.e.seats.seats.map((s, i) => s.token !== b.first[i])).toEqual([true, true, true]);
+    expect(b.e.rooms.slice(3).map((r) => r.slot)).toEqual([0, 1, 2]);
+    expect(b.e.renews.filter(([, renew]) => renew).map(([chair]) => chair)).toEqual([0, 1, 2]);
+  });
+
+  it("review M2: a guest that still has a saved game keeps its guest (it could not open it as another guest); no answer about it keeps it too", async () => {
+    const a = await paidGuests(2);
+    a.e.link.ctl.saved.add(a.first[1]!);
+    a.e.state.players.set("phone", { ready: false }); // (the host stays for M3; seat 2 is the one looked at)
+    await a.lobby();
+    expect(a.e.seats.tokenOf(1)).toBe(a.first[1]);
+    expect(a.e.rooms[1]!.left).toBeNull();
+    expect(a.e.store.spent(1)).toBe(true);
+    expect(a.e.seats.seats[1]!.busy).toBe(false);
+    expect(a.e.renews.some(([, renew]) => renew)).toBe(false);
+    // the saved game of a NON-host guest keeps the host from swapping alone too (it would lose the role to that seat)
+    const b = await paidGuests(2);
+    b.e.link.ctl.saved.add(b.first[1]!);
+    await b.lobby();
+    expect(b.e.seats.seats.map((s) => s.token)).toEqual(b.first);
+    // no answer: nothing is swapped
+    const c = await paidGuests(1);
+    c.e.link.link.seatSavedRuns = async () => ({ ok: false, error: "offline" });
+    await c.lobby();
+    expect(c.e.seats.tokenOf(0)).toBe(c.first[0]);
+  });
+
+  it("review M1: a paid guest seat whose swap got no new guest comes back to its next run as the SAME guest (a controller lost and found)", async () => {
+    const a = await paidGuests(1);
+    a.e.ctl.noNewGuest = true; // the server's limit at the swap
+    await a.lobby();
+    expect(a.e.seats.tokenOf(0)).toBe(a.first[0]);
+    expect(a.e.store.spent(0)).toBe(true);
+    a.e.ctl.noNewGuest = false; // …free again during the next run
+    a.e.state.phase = "wave";
+    await a.e.frame();
+    a.e.pads[0] = null; // the controller is lost: its connection is cut, the server holds the survivor
+    for (let i = 0; i < 20 && a.e.seats.seats[0]?.state === "in"; i++) await a.e.frame(1);
+    expect(a.e.seats.seats[0]!.state).toBe("lost");
+    a.e.state.players.delete("p0"); // (the fake room frees nothing on an unconsented leave; the slot is the server's to keep)
+    a.e.plug(0);
+    await a.e.frame(1);
+    await a.e.frame(1);
+    expect(a.e.seats.seats[0]!.state).toBe("in");
+    expect(a.e.seats.tokenOf(0)).toBe(a.first[0]); // the same guest takes its survivor back
+    expect(a.e.rooms.at(-1)!.who.guestToken).toBe(a.first[0]);
+    // …and a reload mid-run too
+    const seats = a.e.reload();
+    await a.e.frame(1);
+    await a.e.frame(1);
+    expect(seats.tokenOf(0)).toBe(a.first[0]);
+  });
+
+  it("review L2: a sign-in that was not remembered is forgotten on the server however its seat ends: its controller gone in the lobby, the room closed", async () => {
+    const e = setup();
+    for (const i of [0, 1]) {
+      e.plug(i);
+      await e.mash(i, PAD.a);
+    }
+    await approve(e, 0, "Ana");
+    await approve(e, 1, "Ben");
+    const [ana, ben] = [e.seats.tokenOf(0), e.seats.tokenOf(1)];
+    e.pads[0] = null; // Ana's controller is gone: after the lobby's wait her seat is freed
+    for (let i = 0; i < 12 && e.seats.seats.length === 2; i++) await e.frame(1);
+    expect(e.seats.seats.map((s) => s.chair)).toEqual([1]);
+    expect(e.link.log).toContain(`forget:${ana[0]}`);
+    expect(e.link.log).not.toContain(`forget:${ben[0]}`);
+    e.seats.close(true); // the TV's room is over
+    expect(e.link.log).toContain(`forget:${ben[0]}`);
   });
 
   it("B9: a claimed reward says who took it; no new guest to be had → an unclaimed seat keeps its guest", async () => {
