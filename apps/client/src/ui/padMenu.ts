@@ -4,6 +4,10 @@ import { NAV_NONE, NavRepeat, padNavDir, type NavConfig } from "../input/focusNa
 import { GamepadReader, MAX_PADS, PAD, browserGamepads, type GamepadLike, type PadConfig, type PadFamily, type PadState } from "../input/gamepads";
 import { MOUSE_SWITCH_PX } from "../input/selectSource";
 import { DomFocusHost, controlKind, sendEscape, type DomControlKind } from "./domFocus";
+import { KeyboardWatch, type ViewportLike } from "./phoneKeyboard";
+
+/** Story 17.7 (B3): the mark on a text field that must be tapped to be typed in (the CSS draws the "TAP TO TYPE" tag). */
+export const PAD_TAP_ATTR = "data-pad-tap";
 
 /**
  * Story 17.2: the controller in the menus. One driver for the whole overlay on a computer: it reads the controllers
@@ -12,8 +16,10 @@ import { DomFocusHost, controlKind, sendEscape, type DomControlKind } from "./do
  * strip, the family's button names).
  *
  * - The controller takes over on a button press or a stick leaving its dead zone, as in a fight (17.1-B4); that first
- *   press only shows the ring. The mouse (a move over 4 px, a button, the wheel), a touch or a key outside a text field
- *   hands the menus back: the ring hides, the focus stays where it was.
+ *   press only shows the ring. The mouse (a move over 4 px, a button, the wheel), a key outside a text field or a
+ *   touch on the play area (anything outside the overlay) hands the menus back: the ring hides, the focus stays where
+ *   it was. A touch on a menu does NOT (Story 17.7: a controller paired to a phone): the tapped button acts, the ring
+ *   and the strip stay.
  * - While a dialog is up it `captured` the controller's menu buttons: the Game scene then drops A, B, X, Y and the
  *   d-pad (nothing is placed behind a menu) and my survivor stands still by the existing rules.
  * - Start / Options is not read here: in a run it is the Game scene's (it opens and closes the in-run menu).
@@ -32,6 +38,10 @@ export interface PadMenuState {
   readonly kind: DomControlKind | "";
   /** B is held back: a text field of the layer holds typed text that B would throw away (the strip then shows no B). */
   readonly backHeld?: boolean;
+  /** Story 17.7 (B3): the ring is on a text field of a touch device whose keyboard is not up: "tap to type". */
+  readonly tapToType?: boolean;
+  /** Story 17.7 (B6): the strip stands at the top left (at the bottom left it would cover the ringed control). */
+  readonly hintsTop?: boolean;
 }
 
 type Listener = (s: PadMenuState) => void;
@@ -42,6 +52,10 @@ const RELEASE_MS = 150;
 const OWN_OPEN_MS = 600;
 /** With no controller plugged in, the browser's list is read only this often (frames). */
 const IDLE_POLL_FRAMES = 30;
+/** Story 17.7 (B6): the strip's box at the bottom left before it was ever measured, and the room kept round it (CSS px). */
+const HINTS_W = 340;
+const HINTS_H = 64;
+const HINTS_GAP = 10;
 
 /** One frame of one scope for one controller: the direction (with repeat), A and B. Returns true when it acted. */
 export function frameScope<T>(scope: FocusScope<T>, reader: GamepadReader, index: number, repeat: NavRepeat, dirState: { dir: number }, nowMs: number, cfg: NavConfig, input: { dir: number; confirm: boolean; back: boolean }): boolean {
@@ -68,7 +82,7 @@ export class PadMenu {
   private readonly dirState = { dir: NAV_NONE };
   private readonly input = { dir: NAV_NONE, confirm: false, back: false };
   private readonly listeners = new Set<Listener>();
-  private state: PadMenuState = { active: false, family: "xbox", layer: false, kind: "", backHeld: false };
+  private state: PadMenuState = { active: false, family: "xbox", layer: false, kind: "", backHeld: false, tapToType: false, hintsTop: false };
   private padIndex = -1;
   private active = false;
   private layerUp = false;
@@ -85,10 +99,30 @@ export class PadMenu {
   private mouseX = Number.NaN;
   private mouseY = Number.NaN;
   private stop: (() => void) | null = null;
+  // Story 17.7: a controller paired to a phone
+  private readonly root: () => ParentNode | null;
+  private readonly keyboard: KeyboardWatch;
+  /** The browser's "the main pointer is a finger" and "the page is upright" answers (made in `start`; null = unknown: no). */
+  private coarse: { readonly matches: boolean } | null = null;
+  private portrait: { readonly matches: boolean } | null = null;
+  private rotateEl: HTMLElement | null = null;
+  private view: { readonly innerWidth: number; readonly innerHeight: number } | null = null;
+  /** The control the ring was on at the last `publish` (what follows is worked out only when it changes). */
+  private lastCur: HTMLElement | null = null;
+  /** The text field the player tapped (its tag is gone until the ring leaves it or the keyboard closes). */
+  private tapped: HTMLElement | null = null;
+  /** The field that carries the tag now. */
+  private tagged: HTMLElement | null = null;
+  private hintsTop = false;
+  /** The strip's right edge and top as last measured at the bottom left (−1 = never). */
+  private hintsRight = -1;
+  private hintsTopY = -1;
 
-  constructor(root: () => ParentNode | null, padCfg: PadConfig & { menu: NavConfig & { openGuardMs: number } } = loadBalance().controls.pad) {
+  constructor(root: () => ParentNode | null, padCfg: PadConfig & { menu: NavConfig & { openGuardMs: number }; touch?: { keyboardPx: number } } = loadBalance().controls.pad) {
     this.reader = new GamepadReader(padCfg);
     this.cfg = padCfg.menu;
+    this.root = root;
+    this.keyboard = new KeyboardWatch(padCfg.touch?.keyboardPx ?? 100);
     this.host = new DomFocusHost(root, {
       onBack: () => {
         this.sendingKey = true;
@@ -130,12 +164,27 @@ export class PadMenu {
     return this.active;
   }
 
+  /**
+   * Story 17.7 (B5): the "rotate your phone" screen is up: the controller does nothing, in the menus and in the run
+   * (touch is blocked there too). The media query is asked first; the screen's own size only while the page is upright
+   * (the TV link screens hide it).
+   */
+  get blocked(): boolean {
+    if (this.portrait === null || !this.portrait.matches) return false;
+    let el = this.rotateEl;
+    if (el === null || !el.isConnected) {
+      const root = this.root();
+      el = this.rotateEl = root ? (root.querySelector(".rotate-overlay") as HTMLElement | null) : null;
+    }
+    return el !== null && el.offsetWidth > 0;
+  }
+
   /** One frame: `list` = the browser's controllers. */
   poll(list: ArrayLike<GamepadLike | null | undefined> | null | undefined, nowMs: number): void {
     this.nowMs = nowMs;
     this.polledFrame = this.frames;
     const r = this.reader;
-    r.poll(list);
+    r.poll(list, this.blocked);
     const used = r.activeIndex(this.padIndex);
     let tookOver = false;
     if (used >= 0) {
@@ -216,14 +265,63 @@ export class PadMenu {
     this.publish();
   }
 
+  /** Story 17.7 (B1, B2): a finger went down on `target`. On a menu it changes nothing; anywhere else the menus are touch's again. */
+  touchDown(target: EventTarget | null): void {
+    const root = this.root() as (ParentNode & { contains?(n: unknown): boolean }) | null;
+    if (!root || typeof root.contains !== "function" || target === null || !root.contains(target)) return this.pointerUsed();
+    // a tapped text field: its "tap to type" tag is answered (the browser opens the keyboard from this touch)
+    const el = target as HTMLElement;
+    if (typeof el.tagName === "string" && controlKind(el) === "text") this.tapped = el;
+  }
+
+  /** Story 17.7 (B3): the visible page's size changed (the phone's keyboard came or went). */
+  viewportSize(width: number, height: number): void {
+    if (this.keyboard.size(width, height) && !this.keyboard.open) this.tapped = null; // closed: the next typing needs a tap again
+  }
+
+  /** Story 17.7 (B6): would the strip at the bottom left cover `cur` (with the ring round it)? */
+  private coveredByHints(cur: HTMLElement): boolean {
+    const v = this.view;
+    if (v === null || typeof cur.getBoundingClientRect !== "function") return false;
+    if (!this.hintsTop) {
+      const root = this.root();
+      const strip = root ? (root.querySelector(".pad-hints") as HTMLElement | null) : null;
+      if (strip) {
+        const sr = strip.getBoundingClientRect();
+        if (sr.width > 0) {
+          this.hintsRight = sr.right;
+          this.hintsTopY = sr.top;
+        }
+      }
+    }
+    // the strip's words change with the control (a slider's line is longer): room is kept beyond what was measured
+    const right = this.hintsRight < 0 ? HINTS_W : Math.max(HINTS_W, this.hintsRight + 4 * HINTS_GAP);
+    const top = this.hintsTopY < 0 ? v.innerHeight - HINTS_H : this.hintsTopY;
+    const r = cur.getBoundingClientRect();
+    return r.left - HINTS_GAP < right && r.bottom + HINTS_GAP > top;
+  }
+
   private publish(): void {
     const s = this.state;
     const cur = this.active && this.layerUp ? this.scope.current : null;
     const kind: DomControlKind | "" = cur ? controlKind(cur) : "";
     const family = this.padIndex >= 0 ? (this.reader.states[this.padIndex] as PadState).family : s.family;
     const backHeld = cur !== null && this.host.typedText();
-    if (s.active === this.active && s.layer === this.layerUp && s.kind === kind && s.family === family && s.backHeld === backHeld) return;
-    this.state = { active: this.active, family, layer: this.layerUp, kind, backHeld };
+    if (cur !== this.lastCur) {
+      this.lastCur = cur;
+      if (cur !== this.tapped) this.tapped = null;
+      this.hintsTop = cur !== null && this.coveredByHints(cur);
+    }
+    const tapToType = cur !== null && kind === "text" && this.coarse !== null && this.coarse.matches && !this.keyboard.open && this.tapped !== cur;
+    const tag = tapToType ? cur : null;
+    if (tag !== this.tagged) {
+      if (this.tagged) this.tagged.removeAttribute(PAD_TAP_ATTR);
+      if (tag) tag.setAttribute(PAD_TAP_ATTR, "");
+      this.tagged = tag;
+    }
+    const hintsTop = this.hintsTop;
+    if (s.active === this.active && s.layer === this.layerUp && s.kind === kind && s.family === family && s.backHeld === backHeld && s.tapToType === tapToType && s.hintsTop === hintsTop) return;
+    this.state = { active: this.active, family, layer: this.layerUp, kind, backHeld, tapToType, hintsTop };
     for (const l of this.listeners) l(this.state);
   }
 
@@ -235,6 +333,25 @@ export class PadMenu {
     if (this.stop) return this.stop;
     let raf = 0;
     let connected = false;
+    // Story 17.7: what the browser says about the device (each is absent in some browser: then "no", NR-2)
+    const mq = (q: string): { readonly matches: boolean } | null => {
+      try {
+        return typeof win.matchMedia === "function" ? win.matchMedia(q) : null;
+      } catch {
+        return null;
+      }
+    };
+    this.coarse = mq("(pointer: coarse)");
+    this.portrait = mq("(orientation: portrait)");
+    this.view = win;
+    const vv = (win as { visualViewport?: ViewportLike | null }).visualViewport ?? null;
+    const onViewport = (): void => {
+      if (vv) this.viewportSize(vv.width, vv.height);
+    };
+    if (vv && typeof vv.addEventListener === "function") {
+      vv.addEventListener("resize", onViewport);
+      onViewport();
+    }
     const tick = (): void => {
       raf = win.requestAnimationFrame(tick);
       this.frames++;
@@ -248,7 +365,7 @@ export class PadMenu {
     };
     const onMove = (e: Event): void => {
       const m = e as MouseEvent;
-      if ((e as PointerEvent).pointerType === "touch") return this.pointerUsed();
+      if ((e as PointerEvent).pointerType === "touch") return; // Story 17.7: the touch-down decided (`touchDown`)
       if (!this.active || Number.isNaN(this.mouseX)) {
         // measured from where the mouse was when the controller took over
         this.mouseX = m.clientX;
@@ -265,6 +382,7 @@ export class PadMenu {
     };
     const onDown = (e: Event): void => {
       if (e.isTrusted === false) return; // the controller's own press on a button
+      if ((e as PointerEvent).pointerType === "touch") return this.touchDown(e.target);
       this.pointerUsed();
     };
     const onKey = (e: Event): void => {
@@ -289,6 +407,9 @@ export class PadMenu {
       win.removeEventListener("pointerdown", onDown, true);
       win.removeEventListener("wheel", onDown, true);
       win.removeEventListener("keydown", onKey, true);
+      if (vv && typeof vv.removeEventListener === "function") vv.removeEventListener("resize", onViewport);
+      if (this.tagged) this.tagged.removeAttribute(PAD_TAP_ATTR);
+      this.tagged = null;
       this.scope.setShown(false);
       this.stop = null;
     };
@@ -306,3 +427,6 @@ export function padMenu(): PadMenu {
 
 /** Whether a dialog has the controller's menu buttons (false before the driver exists: tests, the TV page). */
 export const padMenuCaptured = (): boolean => shared !== null && shared.captured;
+
+/** Story 17.7 (B5): the "rotate your phone" screen is up: the Game scene reads the controllers as untouched. */
+export const padMenuBlocked = (): boolean => shared !== null && shared.blocked;

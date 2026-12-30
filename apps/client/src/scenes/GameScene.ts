@@ -169,7 +169,7 @@ import { rumble, setRumblePad, vibrate } from "../audio/haptics";
 import { browserGamepads } from "../input/gamepads";
 import { padLink, padLostNote, padNotice, PAD_LOST_TEXT, type PadLink } from "../input/padLink";
 import { cycleTile, nearBuilding, newPadBuildButtons, newPadBuildOut, routePadBuild, takePadBuild, type PadBuildCtx, type PadBuildState } from "./padBuild";
-import { padMenu, padMenuCaptured } from "../ui/padMenu";
+import { padMenu, padMenuBlocked, padMenuCaptured } from "../ui/padMenu";
 import { decayLossText, placementHintText, type HintContext } from "./blockText";
 import { ChipText, chipLeft } from "./chipText";
 import { BUILDING_TAP_TOLERANCE_M, RepairPanel, moveRefusalText, repairRefusalText, sellRefusalText, upgradeRefusalText } from "./repairPanel";
@@ -2797,7 +2797,7 @@ export class GameScene extends Phaser.Scene {
 
     // Story 17.1: the controllers, read once per frame before the input is built (the TV's seats are Story 17.3)
     // Review L6: a page without the focus reads them as untouched (browsers differ on whether they still report input).
-    if (!this.watchingTv) router.pollPads(browserGamepads(), document.hasFocus());
+    if (!this.watchingTv) router.pollPads(browserGamepads(), document.hasFocus() && !padMenuBlocked()); // Story 17.7 (B5): nor under the "rotate your phone" screen
     router.pingChipsOpen = this.hudModel.ping.open; // review M1: LT takes the right stick only while the chips show
     this.hudModel.padFamily = router.padFamily;
     // Mouse aim: survivor (last drawn position) → cursor, through the camera that drew that frame.

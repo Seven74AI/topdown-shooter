@@ -1122,6 +1122,16 @@ export const padSchema = z
       })
       .strict()
       .prefault({}),
+    /**
+     * Story 17.7: a controller paired to a phone. The phone's keyboard counts as open while the visible page is at
+     * least `keyboardPx` shorter than it was (the "tap to type" tag on a text field hides then).
+     */
+    touch: z
+      .object({
+        keyboardPx: z.number().int().min(20).max(600).default(100),
+      })
+      .strict()
+      .prefault({}),
   })
   .strict()
   .refine((p) => p.aimDeadZone <= p.fireThreshold, { message: "aimDeadZone must not exceed fireThreshold" })
