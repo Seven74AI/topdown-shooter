@@ -5876,12 +5876,15 @@ button.lobby__district {
 }
 
 /*
- * Story 17.7 (a controller paired to a phone). B6: the strip goes to the top left (inside the safe area too) when at the
- * bottom left it would cover the control the ring is on.
+ * Story 17.7 (a controller paired to a phone). B6 (review M1): the strip goes to the top right (inside the safe area
+ * too) when at the bottom left it would cover a control. No screen has a control up there (Settings' Back arrow and
+ * title are at the top left).
  */
 .pad-hints--top {
   top: calc(env(safe-area-inset-top, 0px) + 8px);
   bottom: auto;
+  left: auto;
+  right: calc(env(safe-area-inset-right, 0px) + 10px);
 }
 
 /*

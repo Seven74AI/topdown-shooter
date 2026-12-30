@@ -40,7 +40,7 @@ export interface PadMenuState {
   readonly backHeld?: boolean;
   /** Story 17.7 (B3): the ring is on a text field of a touch device whose keyboard is not up: "tap to type". */
   readonly tapToType?: boolean;
-  /** Story 17.7 (B6): the strip stands at the top left (at the bottom left it would cover the ringed control). */
+  /** Story 17.7 (B6): the strip stands at the top right (at the bottom left it would cover a control; review M1). */
   readonly hintsTop?: boolean;
 }
 
@@ -56,6 +56,8 @@ const IDLE_POLL_FRAMES = 30;
 const HINTS_W = 340;
 const HINTS_H = 64;
 const HINTS_GAP = 10;
+/** Review M1: words the strip must not sit on (marked in the screen's own markup). */
+const PAD_CLEAR = "[data-pad-clear]";
 
 /** One frame of one scope for one controller: the direction (with repeat), A and B. Returns true when it acted. */
 export function frameScope<T>(scope: FocusScope<T>, reader: GamepadReader, index: number, repeat: NavRepeat, dirState: { dir: number }, nowMs: number, cfg: NavConfig, input: { dir: number; confirm: boolean; back: boolean }): boolean {
@@ -106,6 +108,7 @@ export class PadMenu {
   private coarse: { readonly matches: boolean } | null = null;
   private portrait: { readonly matches: boolean } | null = null;
   private rotateEl: HTMLElement | null = null;
+  private wasBlocked = false;
   private view: { readonly innerWidth: number; readonly innerHeight: number } | null = null;
   /** The control the ring was on at the last `publish` (what follows is worked out only when it changes). */
   private lastCur: HTMLElement | null = null;
@@ -117,6 +120,8 @@ export class PadMenu {
   /** The strip's right edge and top as last measured at the bottom left (−1 = never). */
   private hintsRight = -1;
   private hintsTopY = -1;
+  /** The screen's controls, listed when the ring moves (review M1; reused). */
+  private readonly hintsItems: HTMLElement[] = [];
 
   constructor(root: () => ParentNode | null, padCfg: PadConfig & { menu: NavConfig & { openGuardMs: number }; touch?: { keyboardPx: number } } = loadBalance().controls.pad) {
     this.reader = new GamepadReader(padCfg);
@@ -184,7 +189,11 @@ export class PadMenu {
     this.nowMs = nowMs;
     this.polledFrame = this.frames;
     const r = this.reader;
-    r.poll(list, this.blocked);
+    const blocked = this.blocked;
+    r.poll(list, blocked);
+    // review L1: the rotate screen just went: what is held now was held under it
+    const unblocked = this.wasBlocked && !blocked;
+    this.wasBlocked = blocked;
     const used = r.activeIndex(this.padIndex);
     let tookOver = false;
     if (used >= 0) {
@@ -219,14 +228,14 @@ export class PadMenu {
       this.dirState.dir = tookOver && this.padIndex >= 0 ? padNavDir(r.states[this.padIndex] as PadState, NAV_NONE, this.cfg) : NAV_NONE;
       if (tookOver) this.repeat.step(this.dirState.dir, nowMs + 1e9, this.cfg); // held: swallowed until released
     } else {
-      if (opened) {
+      if (opened || unblocked) {
         // review M3: a dialog that appears takes nothing that was already going on. A direction held (walking with the
         // stick) moves the ring only after it was let go; and a dialog this controller did not open itself (a vote, a
         // notice) takes no A / B for `openGuardMs` (an A meant for the game casts no vote).
         this.repeat.reset();
         this.dirState.dir = padNavDir(r.states[this.padIndex] as PadState, NAV_NONE, this.cfg);
         this.repeat.step(this.dirState.dir, nowMs + 1e9, this.cfg);
-        if (!own) this.guardUntilMs = nowMs + this.cfg.openGuardMs;
+        if (opened && !own) this.guardUntilMs = nowMs + this.cfg.openGuardMs;
       }
       if (nowMs < this.guardUntilMs) {
         // a press dropped by the guard starts it again: A pressed again and again never gets through (re-review L8)
@@ -274,12 +283,23 @@ export class PadMenu {
     if (typeof el.tagName === "string" && controlKind(el) === "text") this.tapped = el;
   }
 
+  /**
+   * Story 17.7 (B3, review L2): a real key went down in `target`. In the ringed text field it means a keyboard is
+   * there (a hardware one on a tablet): the "tap to type" tag is answered.
+   */
+  keyIn(target: EventTarget | null): void {
+    if (target !== null && target === this.scope.current && controlKind(target as HTMLElement) === "text") this.tapped = target as HTMLElement;
+  }
+
   /** Story 17.7 (B3): the visible page's size changed (the phone's keyboard came or went). */
   viewportSize(width: number, height: number): void {
     if (this.keyboard.size(width, height) && !this.keyboard.open) this.tapped = null; // closed: the next typing needs a tap again
   }
 
-  /** Story 17.7 (B6): would the strip at the bottom left cover `cur` (with the ring round it)? */
+  /**
+   * Story 17.7 (B6, review M1): would the strip at the bottom left cover a control of the screen on top (the ringed one
+   * with its ring, or any other)? Then it goes to the top right, where no screen has a control.
+   */
   private coveredByHints(cur: HTMLElement): boolean {
     const v = this.view;
     if (v === null || typeof cur.getBoundingClientRect !== "function") return false;
@@ -297,8 +317,25 @@ export class PadMenu {
     // the strip's words change with the control (a slider's line is longer): room is kept beyond what was measured
     const right = this.hintsRight < 0 ? HINTS_W : Math.max(HINTS_W, this.hintsRight + 4 * HINTS_GAP);
     const top = this.hintsTopY < 0 ? v.innerHeight - HINTS_H : this.hintsTopY;
-    const r = cur.getBoundingClientRect();
-    return r.left - HINTS_GAP < right && r.bottom + HINTS_GAP > top;
+    const list = this.hintsItems;
+    list.length = 0;
+    const n = this.host.collect(list);
+    let covered = false;
+    for (let i = 0; i < n && !covered; i++) {
+      const r = (list[i] as HTMLElement).getBoundingClientRect();
+      // a control scrolled out of the page (above it or below it) is under nothing
+      covered = r.width > 0 && r.left - HINTS_GAP < right && r.bottom + HINTS_GAP > top && r.top < v.innerHeight;
+    }
+    list.length = 0;
+    if (covered) return true;
+    // a line of words that must stay readable (the start screen's TV address) counts like a control
+    const root = this.root();
+    const keep = root ? root.querySelectorAll(PAD_CLEAR) : null;
+    for (let i = 0; keep !== null && i < keep.length && !covered; i++) {
+      const r = (keep[i] as HTMLElement).getBoundingClientRect();
+      covered = r.width > 0 && r.left - HINTS_GAP < right && r.bottom + HINTS_GAP > top && r.top < v.innerHeight;
+    }
+    return covered;
   }
 
   private publish(): void {
@@ -389,7 +426,7 @@ export class PadMenu {
       if (this.sendingKey || e.isTrusted === false) return;
       const t = e.target as { tagName?: string; isContentEditable?: boolean } | null;
       // typing in the field the ring is on is the controller's flow (17.2: fields are typed on the keyboard)
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable === true)) return;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable === true)) return this.keyIn(e.target);
       const k = (e as KeyboardEvent).key;
       if (k === "Shift" || k === "Control" || k === "Alt" || k === "Meta") return;
       this.pointerUsed();

@@ -33,7 +33,7 @@ so that my thumbs don't hide the screen.
 | B3 | "Tap to type": on a touch device (the browser says the main pointer is a finger), while the ring is on a text field and the phone's keyboard is not seen open, the field carries a small yellow "TAP TO TYPE" tag and the strip reads "Tap the field to type". The tag goes when the field is tapped or the keyboard is seen (the visible page got at least 100 px shorter, `controls.json › pad.touch.keyboardPx`), and comes back when the keyboard closes. The field still gets the focus as on a computer, so a phone that does open its keyboard from a controller press (to be seen on Android) just opens it | AC 4; no browser tells a page whether its keyboard will open |
 | B4 | Rumble on a phone: while the controller is my input the buzz goes to the controller only; the phone itself vibrates only when the controller could not be asked (no motor the browser can drive) | The phone sits in a clip or on a table; a buzz belongs in the hands |
 | B5 | While the "rotate your phone" screen is up the controller does nothing, in menus and in a run (it reads as untouched, like a page that lost focus) | Touch is blocked there too; nobody should press buttons they cannot see |
-| B6 | The prompt strip stays bottom left inside the safe area; when it would cover the control the ring is on it moves to the top left (also inside the safe area) | Phone screens are 340–410 px high: a fixed place always covers something |
+| B6 | The prompt strip stays bottom left inside the safe area; when it would cover a control of the screen (the ringed one or any other, or the start screen's TV address line) it moves to the top right (also inside the safe area; review M1: the top left has Settings' Back arrow) | Phone screens are 340–410 px high: a fixed place always covers something |
 | B7 | The HUD's buttons are not hidden with a controller: they are the same buttons as on a computer and carry the controller's button names since 17.1 / 17.2 (RB on swap, A on Ready…). Only the two sticks are touch-only, and they already hide | The epic's "touch sticks hide"; hiding Ready or the build tiles would hide their prompts |
 | B8 | Nothing is saved and no setting is added: the input is whatever was used last, as on a computer | NR-1 |
 
@@ -110,7 +110,7 @@ Nothing below could be checked here (no real phone, no real controller, no Bluet
 7. **P7 Tap a menu.** With the ring showing, tap a menu button with a finger: it works and the ring stays.
 8. **P8 Tap to type.** Start screen, ring on Name: does the keyboard open by itself (Android)? If not, is the "TAP TO TYPE" tag there, and does one tap open the keyboard (iPhone: the field already has the focus)? After typing, does the controller still work?
 9. **P9 Rumble.** Hurt: the controller buzzes, the phone does not (Android). On an iPhone: any buzz at all?
-10. **P10 Notch.** The strip (bottom left) and the labels are not under the notch or the home bar, both ways round in landscape.
+10. **P10 Notch.** The strip (bottom left, or top right where the corner is taken) and the labels are not under the notch or the home bar, both ways round in landscape.
 11. **P11 Lock and unlock, or switch apps and come back.** The controller still works without pressing reconnect.
 12. **P12 Controller off mid-fight.** The menu opens with "Controller disconnected"; switching it back on resumes; touching the picture also lets me play by touch.
 13. **P13 Installed app (home-screen icon).** The same as in the browser.
@@ -169,9 +169,27 @@ Claude (Claude Code cloud session)
 - `packages/shared/src/zombies/carCorner.test.ts`
 - `tools/checks/padPhoneDomLayout.test.ts` (new)
 - `docs/controllers/phone-test-17-7.html` (new)
-- `docs/art/17-7/tap-to-type-iphone13.png` (new: a still of the "TAP TO TYPE" tag, B3, a look the designer has not picked)
+- `apps/client/src/ui/StartScreen.tsx` (review M1: one attribute, `data-pad-clear`, on the TV address line)
+- `docs/art/17-7/strip-top-right-settings-iphone13.png` (new: review M1, the strip at the top right in Settings)
+- `docs/art/17-7/tap-to-type-iphone13.png` (new; retaken after review M1: a still of the "TAP TO TYPE" tag, B3, a look the designer has not picked)
+
+## Senior Developer Review (AI)
+
+Reviewed by a fresh session on PR #120, head 6e9472d (2026-12-30). Outcome: approve after M1; no high.
+
+| # | Finding | Fix |
+|---|---------|-----|
+| M1 (B6) | At the top left the strip sat on Settings' Back arrow and title (iPhone 13 landscape: Back 47,8–91,52, strip 57,8–320,39), for every low-left control. | The other place is the top RIGHT (`.pad-hints--top`), and the rule (`PadMenu.coveredByHints`) now asks about every control of the screen on top, not only the ringed one, plus lines marked `data-pad-clear` (the start screen's TV address line, which the strip overlapped at the bottom left on an iPhone 13). Browser sweep: with the ring on every control of Settings, the start screen and the in-run menu, on both phones, nothing pressable is under the strip's box (`elementsFromPoint`), both places seen. Stills retaken. |
+| L1 (B5) | A d-pad direction held under the rotate screen moved the ring after turning back. | `poll`: when `blocked` goes true → false the same three lines as a dialog opening (the held direction is swallowed until let go). Browser case in the B5 check (red without the fix: the ring went from Retry to Open). A unit case was asked; the unit project has no DOM layer to put a ring on, so the case is in the browser check. |
+| L2 (B3) | With a hardware keyboard on a touch device the tag stayed while typing worked. | `PadMenu.keyIn`: a trusted key in the ringed text field answers the tag (called from `onKey`). Browser case "review L2". |
+| L3–L5 | Logged by the reviewer, no change: a controller whose motor refuses gives no buzz; the strip's place is worked out only when the ringed control changes; turning the phone with the keyboard open. | none |
+
+Checks after the fixes: `gate:fast` green (804 files / 8273 tests, release check); browser checks padPhone (21 cases), padMenus, gamepad, safeArea, installHint: 112/112.
+
+CI note (E8-A1, not this story's code): the PR's first run on 6e9472d and master's run on 1f136b5 were red on two cases of Story 17.2's `tools/checks/padBuildDomLayout.test.ts` ("…B puts it away; Y undoes the last one" and "X with empty hands picks up…"); both went green on a re-run. Cause: the case presses Y to undo the building placed at the end of the previous case, and undo lasts 10 s of real time (`controls.build.undoWindowMs`); on CI's slow browser the presses before Y take about 9 s plus the gap between cases, so Y does nothing (timeout at line 238) and the next case fails at line 250 because that building still stands where it wants to place. Deterministic repro: a 10.5 s wait before `tap(BTN.y)` fails exactly these two cases, the other 15 pass. Owner: the CI helper session (its own PR); this branch does not touch that file.
 
 ## Change Log
 
 - 2026-12-30: Story written from the code and built (B1–B8).
 - 2026-12-30: Merged master with Story 17.3 (c7a108b). One conflict, the carCorner golden digest's note and value: both notes kept, re-pinned to 1412423319 (17.3 alone 1869452903, 17.7 alone 3374639452). `GameScene.ts`, `overlay.css`, `controls.json` and `balanceSchema.ts` merged by themselves. gate:fast green on the merged tree (8273 unit tests).
+- 2026-12-30: Review fixes M1 (strip to the top right, covers no control), L1 (held direction under the rotate screen), L2 (hardware keyboard answers the tag); B6 reworded.

@@ -213,6 +213,16 @@ describe.skipIf(!pw)("Story 17.7: a controller paired to a phone (Chromium, phon
         expect(kb.back).toEqual(["start-name", "start-name"]);
       }, 20_000);
 
+      it("review L2: keys typed in the ringed field without a tap (a hardware keyboard) take the tag away", async (ctx) => {
+        const p = phones.get(device.name);
+        if (!p) return ctx.skip();
+        const before = (await js(p, `poll(); return [name(ring()), tag()];`)) as string[];
+        expect(before).toEqual(["start-name", "start-name"]);
+        await p.page.keyboard.type("Zed");
+        const typed = (await js(p, `poll(); await wait(40); const f = document.querySelector("#start-name"); const out = { active: pm.isActive, ring: name(ring()), tag: tag(), value: f.value }; f.value = ""; f.dispatchEvent(new Event("input", { bubbles: true })); return out;`)) as object;
+        expect(typed).toEqual({ active: true, ring: "start-name", tag: "none", value: "Zed" });
+      }, 20_000);
+
       it("B2: a finger on a menu button presses it; the ring and the strip stay", async (ctx) => {
         const p = phones.get(device.name);
         if (!p) return ctx.skip();
@@ -226,12 +236,13 @@ describe.skipIf(!pw)("Story 17.7: a controller paired to a phone (Chromium, phon
         expect(got.n).toBeGreaterThan(3);
       }, 20_000);
 
-      it("B6: with the ring on every control of Settings and of the start screen, the strip stays in the safe area and never covers the ringed control", async (ctx) => {
+      it("B6 (review M1): with the ring on every control of Settings, the start screen and the in-run menu, the strip stays in the safe area and covers no control at all, at the bottom left and at the top right", async (ctx) => {
         const p = phones.get(device.name);
         if (!p) return ctx.skip();
         const SWEEP = `
           const sweep = async () => {
             const bad = []; let top = 0; let n = 0;
+            const SEL = "button,input,select,textarea,a,[role=button],[role=slider],[role=tab],[role=switch],[role=checkbox],[data-pad-clear]";
             for (const el of controls()) {
               pm.scope.focus(el); poll(); await wait(25);
               const s = strip(); const r = ring();
@@ -240,21 +251,31 @@ describe.skipIf(!pw)("Story 17.7: a controller paired to a phone (Chromium, phon
               const a = box(s); const b = box(el);
               if (s.className.includes("--top")) top++;
               if (a.l < b.r + 3 && a.r > b.l - 3 && a.t < b.b + 3 && a.b > b.t - 3) bad.push(name(el) + ": covered by the strip");
+              // review M1: nothing that can be pressed (and no marked line of words) is under the strip's box
+              const under = new Set();
+              for (let x = a.l + 1; x < a.r; x += 5) for (let y = a.t + 1; y < a.b; y += 5) for (const e of document.elementsFromPoint(x, y)) { const c = e.closest(SEL); if (c) under.add(name(c)); }
+              if (under.size) bad.push(name(el) + ": the strip (" + (s.className.includes("--top") ? "top right" : "bottom left") + ") is over " + [...under].join(", "));
               if (a.l < ${p.insets.left} || a.r > innerWidth - ${p.insets.right} || a.t < ${p.insets.top} || a.b > innerHeight - ${p.insets.bottom}) bad.push(name(el) + ": the strip leaves the safe area");
             }
             return { bad, top, n };
           };`;
         const settings = (await js(p, `${SWEEP} return await sweep();`)) as { bad: string[]; top: number; n: number };
         const start = (await js(p, `${SWEEP} (await import("/src/ui/uiState.ts")).uiStore.set({ kind: "start" }); await wait(60); poll(); return await sweep();`)) as { bad: string[]; top: number; n: number };
+        const menu = (await js(p, `${SWEEP} const ui = await import("/src/ui/uiState.ts"); ui.uiStore.set({ kind: "playing", menu: "open", online: false }); await wait(80); poll(); const out = await sweep(); ui.uiStore.set({ kind: "start" }); await wait(60); poll(); return out;`)) as { bad: string[]; top: number; n: number };
         expect(settings.bad, settings.bad.join("\n")).toEqual([]);
         expect(start.bad, start.bad.join("\n")).toEqual([]);
+        expect(menu.bad, menu.bad.join("\n")).toEqual([]);
+        expect(menu.n).toBeGreaterThan(1);
+        expect(settings.top).toBeGreaterThan(0); // both places were seen
+        expect(settings.n + start.n + menu.n - settings.top - start.top - menu.top).toBeGreaterThan(0);
         expect(settings.n).toBeGreaterThan(3);
         expect(start.n).toBeGreaterThan(5);
-        console.info(`${device.name}: strip at the top for ${settings.top} of ${settings.n} Settings controls, ${start.top} of ${start.n} start-screen controls`);
-        // the rule did something: a control down in the left corner sent the strip to the top
+        console.info(`${device.name}: strip at the top right for ${settings.top} of ${settings.n} Settings controls, ${start.top} of ${start.n} start-screen controls, ${menu.top} of ${menu.n} in-run menu controls`);
+        // the rule did something: a control down in the left corner sent the strip to the top right
         const forced = (await js(
           p,
-          `const els = controls(); let low = els[0];
+          `const ui = await import("/src/ui/uiState.ts"); ui.uiStore.set({ kind: "playing", menu: "open", online: false }); await wait(80); poll(); // the in-run menu: nothing in the bottom left corner
+          const els = controls(); let low = els[0];
           for (const el of els) { const b = box(el); const c = box(low); if (b.b - b.l > c.b - c.l) low = el; }
           const was = low.style.cssText;
           low.style.cssText += ";position:fixed;left:60px;bottom:24px;z-index:99";
@@ -263,6 +284,7 @@ describe.skipIf(!pw)("Story 17.7: a controller paired to a phone (Chromium, phon
           const out = { top: s.className.includes("--top"), covered: a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t, y: a.t };
           low.style.cssText = was; pm.scope.focus(els.find((e) => e !== low)); poll(); await wait(40);
           out.backDown = !strip().className.includes("--top");
+          ui.uiStore.set({ kind: "start" }); await wait(60); poll();
           return out;`,
         )) as { top: boolean; covered: boolean; y: number; backDown: boolean };
         expect(forced).toMatchObject({ top: true, covered: false, backDown: true });
@@ -276,6 +298,7 @@ describe.skipIf(!pw)("Story 17.7: a controller paired to a phone (Chromium, phon
         const up = (await js(
           p,
           `await wait(60); poll();
+          pm.scope.focus(controls()[0]); poll(); // the first control: ▼ has somewhere to go
           const before = name(ring());
           let clicks = 0; const count = () => clicks++; document.addEventListener("click", count, true);
           await press(B.down); await press(B.right); await press(B.a); await press(B.b);
@@ -288,8 +311,21 @@ describe.skipIf(!pw)("Story 17.7: a controller paired to a phone (Chromium, phon
         expect(up.clicks).toBe(0);
         expect(up.kind).toBe("start");
         await p.page.setViewportSize({ width: p.w, height: p.h });
-        const back = (await js(p, `await wait(60); poll(); const before = name(ring()); await press(B.down); return { blocked: pm.blocked, before, after: name(ring()) };`)) as { blocked: boolean; before: string; after: string };
+        // review L1: ▼ held under the rotate screen moves nothing after turning back, until it was let go
+        await js(p, `window.__btn(0, B.down, true); poll(); poll();`);
+        await p.page.setViewportSize({ width: p.w, height: p.h });
+        const back = (await js(
+          p,
+          `await wait(60);
+          const before = name(ring());
+          poll(); poll(); poll(); poll(); // 2 s of the test's clock with ▼ still held
+          const held = name(ring());
+          window.__btn(0, B.down, false); poll();
+          await press(B.down);
+          return { blocked: pm.blocked, before, held, after: name(ring()) };`,
+        )) as { blocked: boolean; before: string; held: string; after: string };
         expect(back.blocked).toBe(false);
+        expect(back.held).toBe(back.before);
         expect(back.after).not.toBe(back.before);
         expect(errors).toEqual([]);
       }, 20_000);

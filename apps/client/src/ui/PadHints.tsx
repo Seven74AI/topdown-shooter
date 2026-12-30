@@ -32,7 +32,7 @@ export function padHintItems(s: PadMenuState): readonly (readonly [string, strin
  * Story 17.2: the prompt strip, shown while the controller is the menus' input and a screen is up: A / ✕ Select,
  * B / ○ Back in the controller family's names (17.1's `padPrompts`); on a slider or a switch ◀ ▶ Change; on a text
  * field "Type on the keyboard". Story 17.7: on a phone "Tap the field to type" while its keyboard is not up, and the
- * strip moves to the top left when it would cover the control the ring is on.
+ * strip moves to the top right when it would cover a control (review M1).
  */
 export function PadHints() {
   const [s, setS] = useState<PadMenuState>(padMenu().get());
