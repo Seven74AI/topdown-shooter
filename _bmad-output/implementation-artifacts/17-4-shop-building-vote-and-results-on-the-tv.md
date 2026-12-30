@@ -160,6 +160,8 @@ Found while fixing: the auto-opened shop's guard also swallowed A on a menu the 
 
 Not changed: B13 (the room's 30 s).
 
+CI on a3dae7b: `browser (shard 2/2)` red once in `tvSeatsDomLayout.test.ts` (seat 3's ring on `card:1` after ▼ then ▲; the four cases after it failed as a consequence). The same file was green on a7a7c9f. Cause by reading: that shard drew about 5 frames a second, the test holds each press 3 frames, and a press held past `repeatFirstMs` (400 ms) repeats: ▼ twice, ▲ once. **Not reproduced**: with `PAD_TEST_SLOW` (added to this check) at 170, 200, 250 and 450 ms a frame both presses repeat alike and the case passes. Test fix: ▼ must move seat 3's ring only, then ▲ until it is back (the list does not wrap). No game change. Also seen with `PAD_TEST_SLOW=250` and 450: three 17.3 cases of that file (walk distance, first kills, rumble) do not hold at that frame rate; not touched here.
+
 ## Change Log
 
 - 2026-12-30: Story 17.4 built: each seat's shop, building, building panel, menu and line in its own column on the TV; vote guard; Results seat cards with a spare line; host choices by the first seat's controller; keyboard seat keys. Status: review.

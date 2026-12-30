@@ -92,6 +92,9 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
       return;
     }
     page = await browser.newPage({ viewport: VIEW });
+    // E8-A1: `PAD_TEST_SLOW=250` makes every frame wait 250 ms, as a loaded CI shard does (docs/ci.md)
+    const slowMs = Number(process.env.PAD_TEST_SLOW ?? 0);
+    if (slowMs > 0) await page.addInitScript({ content: `(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => setTimeout(() => raf(cb), ${slowMs}); })();` });
     page.on("pageerror", (e: Error) => errors.push(String(e?.message ?? e)));
     page.on("crash", () => errors.push("the page crashed"));
     page.on("console", (m: any) => m.type() === "error" && consoleErrors.push(String(m.text()).slice(0, 300)));
@@ -187,10 +190,15 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
     expect(await run(`return document.querySelectorAll('[data-testid="pad-hints"]').length;`)).toBe(0); // 17.2's single-player strip stays off
     // (the open guard, A mashed from the first moment, is timed on the real server: tools/tv/tvSeatShop.test.ts)
     // seat 3 buys its first card: ▼ ▲ move its ring only, A picks, A again buys from its own wallet
+    // (a press held over slow frames repeats after `repeatFirstMs`: CI's browser shard, 5 frames a second, once moved
+    // ▼ twice and ▲ once. So: ▼ moves seat 3's ring only, then ▲ until it is back; the list does not wrap)
+    const ringsNow = async (): Promise<string[]> => (await page.evaluate(`[0, 1, 2, 3].map((s) => document.querySelector('.tv-seat-col[data-slot="' + s + '"] [data-pad-ring]').dataset.key)`)) as string[];
     await tap(2, 13);
-    await tap(2, 12);
-    const rings = (await page.evaluate(`[0, 1, 2, 3].map((s) => document.querySelector('.tv-seat-col[data-slot="' + s + '"] [data-pad-ring]').dataset.key)`)) as string[];
-    expect(rings).toEqual(["card:0", "card:0", "card:0", "card:0"]);
+    const moved = await ringsNow();
+    expect([moved[0], moved[1], moved[3]]).toEqual(["card:0", "card:0", "card:0"]);
+    expect(moved[2]).toMatch(/^card:[1-9]$/);
+    for (let i = 0; i < 6 && (await ringsNow())[2] !== "card:0"; i++) await tap(2, 12);
+    expect(await ringsNow()).toEqual(["card:0", "card:0", "card:0", "card:0"]);
     await tap(2, 0);
     await page.waitForFunction(`document.querySelectorAll('.tv-seat-col[data-slot="2"] .tv-seat-row--sel').length === 1`, undefined, WAIT);
     expect(truth(2).wallet).toBe(502);
