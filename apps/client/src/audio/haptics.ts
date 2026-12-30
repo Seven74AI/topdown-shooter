@@ -13,7 +13,9 @@ export interface VibrateTarget {
  */
 export function vibrate(pattern: number | readonly number[], target: VibrateTarget | undefined = globalThis.navigator as VibrateTarget | undefined): boolean {
   if (!getSettings().haptics) return false;
-  if (rumbleSource !== null) rumble(patternMs(pattern)); // Story 17.1 (B8): the same buzz in the controller's hands
+  // Story 17.1 (B8): the same buzz in the controller's hands. Story 17.7 (B4): then not in the phone too (a phone with
+  // a controller paired sits in a clip or on a table); the phone buzzes only when the controller could not be asked.
+  if (rumbleSource !== null && rumble(patternMs(pattern))) return false;
   const fn = target?.vibrate;
   if (typeof fn !== "function") return false;
   try {

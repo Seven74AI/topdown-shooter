@@ -71,7 +71,7 @@ function Row({ row, s, idPrefix }: { row: SettingsRow; s: PlayerSettings; idPref
     return (
       <div class="st-row">
         <div class="st-choice" role="group" aria-labelledby={`${id}-label`}>
-          <span id={`${id}-label`} class="st-label">
+          <span id={`${id}-label`} class="st-label" data-pad-clear="">
             {row.label}
           </span>
           <span class="st-seg">
@@ -90,7 +90,7 @@ function Row({ row, s, idPrefix }: { row: SettingsRow; s: PlayerSettings; idPref
   return (
     <div class="st-row">
       <label class="st-volume" for={id}>
-        <span class="st-label">{row.label}</span>
+        <span class="st-label" data-pad-clear="">{row.label}</span>
         <input
           id={id}
           class="st-range"
