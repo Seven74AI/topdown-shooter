@@ -26,11 +26,16 @@ describe("Story 7.4 T5: starter-only bots", () => {
     info(`starter bots: ${formatRunLine(r)}`);
   });
 
-  it("Training 5 vs 0 on the same seed (log only, brief 15)", { timeout: 240_000 }, () => {
+  // E8-A8 (docs/ci.md): one test per run (the two runs in one test took 23 s on a CI shard).
+  it("Training 0 on seed 77 (log only, brief 15)", { timeout: 240_000 }, () => {
     const t0 = runHeadless({ balance, seed: 77, players: 4 });
-    const t5 = runHeadless({ balance, seed: 77, players: 4, inits: Array.from({ length: 4 }, () => ({ training: T5 })) });
     expect(t0.wallet.length).toBe(4);
     info(`training 0: ${formatRunLine(t0)}`);
+  });
+
+  it("Training 5 on the same seed (log only, brief 15)", { timeout: 240_000 }, () => {
+    const t5 = runHeadless({ balance, seed: 77, players: 4, inits: Array.from({ length: 4 }, () => ({ training: T5 })) });
+    expect(t5.wallet.length).toBe(4);
     info(`training 5: ${formatRunLine(t5)}`);
   });
 });
