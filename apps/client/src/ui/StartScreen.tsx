@@ -292,7 +292,7 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
       </div>
       {/* Story 16.8 (AC 1): last, so it never moves Create or Join. The link is opened on the computer at the TV. */}
       <div class="start-tv" data-testid="start-tv">
-        <p class="start-tv__text">
+        <p class="start-tv__text" data-pad-clear="">
           Play on a TV: open <b>{tvLink().replace(/^https?:\/\//, "")}</b> on the computer at the TV
         </p>
         <a class="btn btn--small btn--secondary" href={tvLink()} aria-label="Open the TV page here">

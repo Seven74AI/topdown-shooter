@@ -43,6 +43,23 @@ describe("Story 17.1: rumble (AC 4, B8)", () => {
     expect(rumble(80)).toBe(true);
     expect(pad.effects).toEqual([{ type: "dual-rumble", duration: 80, strongMagnitude: 0.6, weakMagnitude: 0.4 }]);
   });
+  it("Story 17.7 (B4): with a controller as my input the buzz goes to the controller, not the phone too", () => {
+    const pad = new FakeGamepad();
+    const phone: (number | readonly number[])[] = [];
+    const nav = { vibrate: (p: number | readonly number[]) => (phone.push(p), true) };
+    setRumblePad(() => pad, 0.6, 0.4);
+    expect(vibrate([30, 40, 30], nav)).toBe(false); // the phone was not asked
+    expect(phone).toEqual([]);
+    expect(pad.effects.map((e) => e.duration)).toEqual([100]);
+    // a controller the browser cannot buzz (no motor support): the phone buzzes, as with touch
+    pad.vibrationActuator = null;
+    expect(vibrate(12, nav)).toBe(true);
+    expect(phone).toEqual([12]);
+    // the controller is not my input (touch took over): the phone
+    setRumblePad(() => null, 0.6, 0.4);
+    expect(vibrate(20, nav)).toBe(true);
+    expect(phone).toEqual([12, 20]);
+  });
   it("follows the Vibration setting", () => {
     const pad = new FakeGamepad();
     setRumblePad(() => pad, 0.6, 0.4);
@@ -84,6 +101,6 @@ describe("Story 17.1: rumble (AC 4, B8)", () => {
     vibrate([30, 40, 30], nav);
     vibrate(12, {}); // a desktop: no navigator.vibrate, the controller still rumbles
     expect(pad.effects.map((e) => e.duration)).toEqual([100, 12]);
-    expect(calls).toEqual([[30, 40, 30], [30, 40, 30]]);
+    expect(calls).toEqual([[30, 40, 30]]); // Story 17.7 (B4): the second buzz went to the controller only
   });
 });

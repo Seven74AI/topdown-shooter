@@ -30,4 +30,10 @@ describe("Story 17.2: the prompts follow the controller's family", () => {
     expect(padHintItems({ active: true, family: "xbox", layer: true, kind: "button", backHeld: true })).toEqual([["A", PAD_HINT_TEXT.select]]);
     expect(padHintItems({ active: true, family: "xbox", layer: true, kind: "button", backHeld: false })).toHaveLength(2);
   });
+
+  it("Story 17.7 (B3): on a phone whose keyboard is not up a text field says 'Tap the field to type'", () => {
+    expect(padHintItems({ active: true, family: "xbox", layer: true, kind: "text", tapToType: true })).toEqual([["", PAD_HINT_TEXT.tap], ["B", PAD_HINT_TEXT.back]]);
+    expect(padHintItems({ active: true, family: "xbox", layer: true, kind: "text", tapToType: false })[0]).toEqual(["", PAD_HINT_TEXT.type]);
+    expect(padHintItems({ active: true, family: "xbox", layer: true, kind: "button", tapToType: true })[0]).toEqual(["A", PAD_HINT_TEXT.select]); // only a text field says it
+  });
 });
