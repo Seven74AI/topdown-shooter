@@ -51,10 +51,9 @@ import { NET_PROTOCOL_VERSION, RECONNECT, shouldRescueReload } from "@topdown/sh
 import { signalBootLoader } from "./ui/bootLoaderSignal";
 import { installHintStore } from "./install/installHint";
 import { browserGamepads } from "./input/gamepads";
-import { letterAction } from "./input/keyMap";
 import { seatIdentity } from "./net/tvSeatIdentity";
 import { tvChairStore } from "./net/tvChairStore";
-import { SEAT_BTN, tvSeats, type SeatBtn } from "./net/tvSeats";
+import { SEAT_BTN, seatKeyOf, tvSeats } from "./net/tvSeats";
 import { resumeRefusedText } from "./net/lobbyStore";
 import { padMenu } from "./ui/padMenu";
 import "./ui/overlay.css";
@@ -424,14 +423,12 @@ if (!tvPage) padMenu().start();
 if (tvPage) startSoundUntouched(soundWaits.set); // Story 16.6
 if (tvPage) {
   // Story 17.3: the TV's controller seats, once per frame in every phase, before the scenes' update (a seat's input
-  // moves its survivor in the same frame). The keyboard is one more "controller": Enter = A, Backspace = B, X, Z = Y, Space = Start, the arrows = the d-pad (17.4).
+  // moves its survivor in the same frame). The keyboard is one more "controller": Enter = A, Backspace = B, X, Y (or Z), Space = Start, the arrows = the d-pad (17.4).
   game.events.on(Phaser.Core.Events.PRE_STEP, (_time: number, deltaMs: number) => tvSeats.frame(performance.now(), deltaMs / 1000, browserGamepads()));
-  const SEAT_KEYS: Readonly<Record<string, SeatBtn>> = { Enter: SEAT_BTN.a, NumpadEnter: SEAT_BTN.a, Backspace: SEAT_BTN.b, KeyX: SEAT_BTN.x, Space: SEAT_BTN.start, ArrowUp: SEAT_BTN.up, ArrowDown: SEAT_BTN.down, ArrowLeft: SEAT_BTN.left, ArrowRight: SEAT_BTN.right };
   // Story 17.4 (B12): the keyboard seat's pings: 1 Help, 2 Here, 3 Big one, 4 Ready (the chips' order)
   const PING_KEYS: Readonly<Record<string, number>> = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 };
   window.addEventListener("keydown", (e) => {
-    // review L3: Y is the layout's letter Z, as the desktop game's undo (`letterAction`: AZERTY's Z key walks up)
-    const btn = SEAT_KEYS[e.code] ?? (letterAction(e.code, e.key) === "undo" ? SEAT_BTN.y : undefined);
+    const btn = seatKeyOf(e.code, e.key); // X and Y by the letter on the key (re-review RL3)
     const ping = PING_KEYS[e.code];
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target instanceof HTMLElement && e.target.closest("button, input, select, textarea, a")) return; // a focused button keeps its own Enter / Space (review L4: and a field its digits)

@@ -162,8 +162,21 @@ Not changed: B13 (the room's 30 s).
 
 CI on a3dae7b: `browser (shard 2/2)` red once in `tvSeatsDomLayout.test.ts` (seat 3's ring on `card:1` after ▼ then ▲; the four cases after it failed as a consequence). The same file was green on a7a7c9f. Cause by reading: that shard drew about 5 frames a second, the test holds each press 3 frames, and a press held past `repeatFirstMs` (400 ms) repeats: ▼ twice, ▲ once. **Not reproduced**: with `PAD_TEST_SLOW` (added to this check) at 170, 200 and 250 ms a frame the case passes (a 450 ms run did not include it). Test fix: ▼ must move seat 3's ring only, then ▲ until it is back (the list does not wrap). No game change. Also seen with `PAD_TEST_SLOW=250` and 450: three 17.3 cases of that file (walk distance, first kills, rumble) do not hold at that frame rate; not touched here.
 
+### Narrow re-review, round 1 (6b044f6..15ca04a, 2026-12-30)
+
+H1, M1, M3, M4, the Start guard, the lobby fixes and L2 hold. 1 new medium, 4 lows; fixed on 1c1899c:
+
+| # | Finding | Fix | Test |
+| --- | --- | --- | --- |
+| RM1 | (made by M2's fix) Two hurt buildings in reach: ▼ ▼ ▼ came back on the first with the ring on Sell; A sold | a building's panel always opens on its own first row (`FocusScope.restart()` on every change to an `act:*` layer: no memory of the place); the d-pad's ▼ that goes to another building is not given to the ring (`SeatBuild.otherInReach()`). One building in reach: ▼ moves the ring down the list as in any list | rig `tvSeatShop.test.ts` › "re-review RM1 …" (▼ ×3: ring on Repair each time; 3 s of ▼ / A: the ring never on Sell, two buildings left). Fails without the fix (checked) |
+| RL1 | L6's guard did nothing for shop rows at flat prices | the guard also starts when the shop's answer comes (`pending` back to none) and when the ringed row's label changes | rig "re-review RL1 …": 3 s of A on an upgrade row = one level, shop open; 2 s of A on Reroll = one reroll. Fails without the fix (checked: 23 rerolls). Side effect, meant: after a buy, Close (by A or by the mouse) is taken only after `openGuardMs`; three tests wait for it now |
+| RL2 | A frame without a state between Results and the lobby skipped `endRun` | a frame without a state is not a phase; `endRun` on the lobby, and on Results left for anything | unit `tvSeats.test.ts` › "re-review RL2 …" |
+| RL3 | Keyboard seat's Y: nothing on AZERTY (its Z key is the walk-up key) | **B17**: the reviewer's fix (read the letter z first) would make AZERTY's walk-up key also undo a building, so: X and Y are the keys MARKED X and Y on every layout (`seatKeyOf` in `tvSeats.ts`); Z is Y too where Z does not walk (QWERTY, QWERTZ). The prompt word is "Y" | unit `tvSeats.test.ts` › "re-review RL3 …" (QWERTY, AZERTY, QWERTZ) |
+| RL4 | Pick page wording | "mock-up, not built yet" under COVER B and C; PANEL: "the ring starts on Repair when the building is damaged, else on Close" | none |
+
 ## Change Log
 
 - 2026-12-30: Story 17.4 built: each seat's shop, building, building panel, menu and line in its own column on the TV; vote guard; Results seat cards with a spare line; host choices by the first seat's controller; keyboard seat keys. Status: review.
 - 2026-12-30: Review fixes (H1, M1–M4, L1–L9), master merged, pick page `docs/controllers/tv-shop-picks.html` and cover stills added.
 - 2026-12-30: Master 1754871 (Story 17.7) merged; TV tests re-run on the merged tree.
+- 2026-12-30: Re-review round 1 fixes (RM1, RL1–RL4).

@@ -16,6 +16,7 @@
  */
 import { C2S, CLOSE_REMOVED, CLOSE_RUN_SAVED, CLOSE_TAKEN_OVER, DIFFICULTIES, MAX_PLAYERS, S2C, type Balance, type RunJoined, type RunStateView } from "@topdown/shared";
 import { GamepadReader, MAX_PADS, PAD, type GamepadLike, type PadButton, type PadConfig, type PadFamily, type PadState } from "../input/gamepads";
+import { letterAction } from "../input/keyMap";
 import { KB_CHAIR, type SeatIdentity, type TvChairStore } from "./tvChairStore";
 import type { SeatPanelView } from "./tvSeatPanel";
 import { SeatRequests } from "./tvSeatRequests";
@@ -56,6 +57,19 @@ export interface TvSeatsDeps {
  */
 export const SEAT_BTN = { a: 0, b: 1, x: 2, start: 3, up: 4, down: 5, left: 6, right: 7, y: 8 } as const;
 export type SeatBtn = (typeof SEAT_BTN)[keyof typeof SEAT_BTN];
+const SEAT_CODES: Readonly<Record<string, SeatBtn>> = Object.freeze({ Enter: SEAT_BTN.a, NumpadEnter: SEAT_BTN.a, Backspace: SEAT_BTN.b, Space: SEAT_BTN.start, ArrowUp: SEAT_BTN.up, ArrowDown: SEAT_BTN.down, ArrowLeft: SEAT_BTN.left, ArrowRight: SEAT_BTN.right });
+/**
+ * The keyboard seat's button of a key press (`code` = the physical key, `key` = the layout's letter), or undefined.
+ * X and Y are the keys MARKED X and Y on every layout (re-review RL3, B17: on AZERTY the key marked Z is the walk-up
+ * key, so Z cannot be Y there); Z is Y too where it does not walk (`letterAction`, the desktop game's undo).
+ */
+export function seatKeyOf(code: string, key: string | undefined): SeatBtn | undefined {
+  const k = key !== undefined && key.length === 1 ? key.toLowerCase() : "";
+  if (k === "x") return SEAT_BTN.x;
+  if (k === "y") return SEAT_BTN.y;
+  if (Object.prototype.hasOwnProperty.call(SEAT_CODES, code)) return SEAT_CODES[code];
+  return letterAction(code, key) === "undo" ? SEAT_BTN.y : undefined;
+}
 const PAD_OF: readonly PadButton[] = [PAD.a, PAD.b, PAD.x, PAD.start, PAD.up, PAD.down, PAD.left, PAD.right, PAD.y];
 
 export type SeatState = "joining" | "in" | "lost";
@@ -399,9 +413,10 @@ export class TvSeats {
       this.pads.clearPressed(i); // nothing else pressed before it has a seat acts later
       if (press) this.sit(i);
     }
-    if (phase !== this.lastPhase) {
-      // review H1: back in the lobby: no seat keeps the shop offer (or an untaken answer) of the run that ended
-      if (phase === "lobby" && this.lastPhase !== undefined) for (const seat of this.seats) seat.req?.endRun();
+    if (phase !== undefined && phase !== this.lastPhase) {
+      // review H1: the run is over (back in the lobby, or Results left for anything else): no seat keeps its shop
+      // offer or an untaken answer. Re-review RL2: a frame without a state is not a phase (results → none → lobby)
+      if (this.lastPhase !== undefined && (phase === "lobby" || this.lastPhase === "results")) for (const seat of this.seats) seat.req?.endRun();
       this.lastPhase = phase;
     }
     if (phase !== "results") this.skippedAtMs = this.resultsAtMs = -1;

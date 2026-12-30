@@ -21,7 +21,7 @@ const LEVELS = loadBalance().waves.difficulty;
 
 /** A seat's buttons in its controller's words (the keyboard: Enter, Backspace, Space). */
 export function seatWords(family: PadFamily | "kb"): { a: string; b: string; start: string; y: string } {
-  if (family === "kb") return { a: "Enter", b: "Backspace", start: "Space", y: "Z" };
+  if (family === "kb") return { a: "Enter", b: "Backspace", start: "Space", y: "Y" };
   return { a: padPrompt(family, PAD.a), b: padPrompt(family, PAD.b), start: padPrompt(family, PAD.start), y: padPrompt(family, PAD.y) };
 }
 

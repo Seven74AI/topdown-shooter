@@ -2,7 +2,7 @@ import { C2S, CLOSE_REMOVED, S2C, loadBalance, type RunStateView } from "@topdow
 import { describe, expect, it } from "vitest";
 import { DUALSENSE_ID, FakeGamepad, PAD } from "../input/fakeGamepad";
 import { KB_CHAIR, makeTvChairStore, seatName } from "./tvChairStore";
-import { KB_PAD, SEAT_BTN, TV_SEAT_TEXT, TvSeats, type SeatJoinResult, type SeatRoom } from "./tvSeats";
+import { KB_PAD, SEAT_BTN, TV_SEAT_TEXT, TvSeats, seatKeyOf, type SeatJoinResult, type SeatRoom } from "./tvSeats";
 
 const balance = loadBalance();
 
@@ -487,5 +487,56 @@ describe("Story 17.3: the TV's controller seats", () => {
     expect(e.store.loadSeats()).toBeNull();
     await e.press(0, PAD.a); // no room: no seat
     expect(e.joins).toHaveLength(1);
+  });
+
+  it("re-review RL2: the run's end reaches every seat (its shop offer is forgotten) through a frame without a state, and from Results to anything", async () => {
+    const e = setup();
+    for (const i of [0, 1]) {
+      e.pads[i] = new FakeGamepad(i);
+      await e.press(i, PAD.a);
+    }
+    const req = e.seats.seats[0]!.req!;
+    let ends = 0;
+    const real = req.endRun.bind(req);
+    req.endRun = () => {
+      ends++;
+      real();
+    };
+    const to = async (phase: string | undefined): Promise<void> => {
+      Object.assign(e.state, { phase });
+      await e.frame();
+    };
+    await to("build");
+    await to("wave");
+    expect(ends).toBe(0);
+    await to("results");
+    await to(undefined); // the screen has no state for a frame
+    await to("lobby");
+    expect(ends).toBe(1);
+    await to("build");
+    await to("results");
+    await to("build"); // Results left for a run at once
+    expect(ends).toBe(2);
+    await to(undefined);
+    await to("build");
+    expect(ends).toBe(2); // a frame without a state inside a run ends nothing
+  });
+
+  it("re-review RL3: the keyboard seat's X and Y are the keys marked X and Y on every layout; Z is Y only where it does not walk", () => {
+    // QWERTY
+    expect(seatKeyOf("KeyX", "x")).toBe(SEAT_BTN.x);
+    expect(seatKeyOf("KeyY", "y")).toBe(SEAT_BTN.y);
+    expect(seatKeyOf("KeyZ", "Z")).toBe(SEAT_BTN.y);
+    // AZERTY: the key marked Z is KeyW (walk up): not a button; Y and X are where they are marked
+    expect(seatKeyOf("KeyW", "z")).toBeUndefined();
+    expect(seatKeyOf("KeyY", "y")).toBe(SEAT_BTN.y);
+    expect(seatKeyOf("KeyX", "x")).toBe(SEAT_BTN.x);
+    // QWERTZ: the key marked Y is KeyZ, the key marked Z is KeyY: both are Y
+    expect(seatKeyOf("KeyZ", "y")).toBe(SEAT_BTN.y);
+    expect(seatKeyOf("KeyY", "z")).toBe(SEAT_BTN.y);
+    // the rest by position
+    expect([seatKeyOf("Enter", "Enter"), seatKeyOf("Backspace", "Backspace"), seatKeyOf("Space", " "), seatKeyOf("ArrowDown", "ArrowDown")]).toEqual([SEAT_BTN.a, SEAT_BTN.b, SEAT_BTN.start, SEAT_BTN.down]);
+    expect(seatKeyOf("KeyW", "w")).toBeUndefined();
+    expect(seatKeyOf("KeyQ", "a")).toBeUndefined();
   });
 });

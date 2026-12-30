@@ -9,7 +9,7 @@ describe("the TV lobby's words", () => {
   it("a seat's buttons by controller family, and the keyboard's keys", () => {
     expect(seatWords("xbox")).toEqual({ a: "A", b: "B", start: "MENU", y: "Y" });
     expect(seatWords("playstation")).toEqual({ a: "✕", b: "○", start: "OPTIONS", y: "△" });
-    expect(seatWords("kb")).toEqual({ a: "Enter", b: "Backspace", start: "Space", y: "Z" });
+    expect(seatWords("kb")).toEqual({ a: "Enter", b: "Backspace", start: "Space", y: "Y" });
   });
   it("a player's row", () => {
     expect(rowStatus(false, seat({}))).toBe("A: ready");
