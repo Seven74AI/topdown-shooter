@@ -149,6 +149,24 @@ export async function rejoinTv(roomId: string): Promise<RecoveryJoin<RunConnecti
   }
 }
 
+/** Story 17.3: how a TV seat's join ended. `message`: the server's reason (`run_full`, `already_joined`, …) or "". */
+export type SeatJoin = { ok: true; room: RunConnection } | { ok: false; reason: ReturnType<typeof recoveryFailure>; message: string };
+
+/**
+ * Story 17.3 (ADR-09): one more connection of the TV page, for a seat at the TV's own computer (a controller or the
+ * keyboard). A plain join, exactly a phone controller's, with the SEAT's guest token and ticket (`tvSeatIdentity.ts`), so
+ * the server's rules are the phone's: a new seat in the lobby, a late join in a run, and the same token again takes
+ * its seat back. Not counted by the byte meter (that follows the screen's connection).
+ */
+export async function joinSeat(roomId: string, who: { guestToken: string; ticket?: string; name: string }): Promise<SeatJoin> {
+  try {
+    const o: JoinOptions = { ...options("join", who.name, who.ticket === undefined ? {} : { ticket: who.ticket }), guestToken: who.guestToken };
+    return { ok: true, room: (await sdk().joinById<RunStateView>(roomId, o)) as RunConnection };
+  } catch (e) {
+    return { ok: false, reason: recoveryFailure(e), message: String((e as { message?: unknown } | null)?.message ?? "") };
+  }
+}
+
 /** Story 8.1 (AC 6): a reload's first try: the SDK's reconnection token from sessionStorage (`roomId:token`). */
 export async function reconnectSeat(token: string): Promise<RunConnection | null> {
   try {

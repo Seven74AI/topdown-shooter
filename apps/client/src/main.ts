@@ -50,6 +50,11 @@ import { linkStore } from "./net/linkMonitor";
 import { NET_PROTOCOL_VERSION, RECONNECT, shouldRescueReload } from "@topdown/shared";
 import { signalBootLoader } from "./ui/bootLoaderSignal";
 import { installHintStore } from "./install/installHint";
+import { browserGamepads } from "./input/gamepads";
+import { seatIdentity } from "./net/tvSeatIdentity";
+import { tvChairStore } from "./net/tvChairStore";
+import { SEAT_BTN, tvSeats, type SeatBtn } from "./net/tvSeats";
+import { resumeRefusedText } from "./net/lobbyStore";
 import { padMenu } from "./ui/padMenu";
 import "./ui/overlay.css";
 
@@ -191,8 +196,10 @@ function enterRoom(room: RunConnection, c: Connection, tv: TvRoomCard | null = n
       onLost: (reason, serverText) => {
         if (tv) {
           // Story 16.2: the TV page never goes to the start screen: it opens its next room, or says who has the seat
-          if (reason === "taken_over") uiStore.set({ kind: "tv", room: null, note: TV_TEXT.takenOver, button: "here" });
-          else openTv(tvLostNote(reason, serverText));
+          if (reason === "taken_over") {
+            tvSeats.close(); // Story 17.3 (re-review M-a): another tab is the TV now: this tab's seats go, so that tab's can sit
+            uiStore.set({ kind: "tv", room: null, note: TV_TEXT.takenOver, button: "here" });
+          } else openTv(tvLostNote(reason, serverText)); // (review L2) the seats stay: the same room back keeps chairs and survivors; another room drops them (`tvSeats.watch` → `open`)
           uiStore.request("leaveRun"); // mid-run: stop the Game scene (the Boot scene keeps the TV's screen)
           return;
         }
@@ -246,6 +253,7 @@ function enterRoom(room: RunConnection, c: Connection, tv: TvRoomCard | null = n
         ui: tv ? tvOnlineUi(uiStore, tv) : controllerUi(uiStore, () => lobbyStore.joinedInfo()?.controller === true), // Story 16.3: a phone in a TV room is a controller
       }),
     });
+    if (tv) tvSeats.watch(room.roomId, () => room.state); // Story 17.3: this room's controller seats (a reload brings them back)
     uiStore.set(tv ? { kind: "tv", room: tv, note: "", button: "" } : { kind: "lobby", code: room.roomId });
   }
 }
@@ -264,6 +272,19 @@ function openTv(note = tvNote): void {
   uiStore.set({ kind: "tv", room: null, note: note || TV_TEXT.opening, button: "" });
   void Promise.all([import("./net/connection"), import("./net/qr")])
     .then(async ([c, { qrPath }]) => {
+      // Story 17.3 (ADR-09): each controller seat is one more connection of this page (the SDK came with `c`)
+      tvSeats.configure({
+        join: c.joinSeat,
+        identity: seatIdentity,
+        store: tvChairStore,
+        cfg: clientBalance().controls.tvSeats,
+        pad: clientBalance().controls.pad,
+        dawnEndsAtMs: () => {
+          const s = uiStore.get();
+          return s.kind === "results" ? s.dawnEndsAtMs : 0;
+        },
+        resumeRefusedText: (m) => resumeRefusedText(m as Parameters<typeof resumeRefusedText>[0]),
+      });
       const r = await openTvRoom(tvSeatStore, c);
       if (!r.ok) return r.error;
       tvReloadStore.clear();
@@ -400,6 +421,19 @@ if (ui) render(h(App, { joinCode: joinCode !== null && isRoomCode(joinCode) ? jo
 // Story 17.2: the controller in the menus (one focus over the overlay). Not on the TV page: its seats are Stories 17.3 / 17.4.
 if (!tvPage) padMenu().start();
 if (tvPage) startSoundUntouched(soundWaits.set); // Story 16.6
+if (tvPage) {
+  // Story 17.3: the TV's controller seats, once per frame in every phase, before the scenes' update (a seat's input
+  // moves its survivor in the same frame). The keyboard is one more "controller": Enter = A, Backspace = B, X, Space = Start.
+  game.events.on(Phaser.Core.Events.PRE_STEP, (_time: number, deltaMs: number) => tvSeats.frame(performance.now(), deltaMs / 1000, browserGamepads()));
+  const SEAT_KEYS: Readonly<Record<string, SeatBtn>> = { Enter: SEAT_BTN.a, NumpadEnter: SEAT_BTN.a, Backspace: SEAT_BTN.b, KeyX: SEAT_BTN.x, Space: SEAT_BTN.start, ArrowUp: SEAT_BTN.up, ArrowDown: SEAT_BTN.down };
+  window.addEventListener("keydown", (e) => {
+    const btn = SEAT_KEYS[e.code];
+    if (btn === undefined || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target instanceof HTMLElement && e.target.closest("button, input, select, textarea, a")) return; // a focused button keeps its own Enter / Space
+    if (btn === SEAT_BTN.a && tvSeats.sitKeyboard()) return; // no seat yet: Enter joins (a seat's Enter is its A)
+    tvSeats.key(btn);
+  });
+}
 if (tvPage) openTv(tvReloadStore.note()); // Story 16.2: a TV room, or this tab's one after a reload
 else resumeSavedSeat(); // Story 8.1: a reload mid-run takes its seat back
 

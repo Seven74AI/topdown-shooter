@@ -15,6 +15,8 @@ import { openAccount } from "./uiState";
 import { INSTALL_TEXT, installHintStore, showInstallHint, type InstallPlatform } from "../install/installHint";
 import { WEAR_TEXT, canWear, isWorn, wearButton } from "./wearItModel";
 import { wearItStore, type WearSnapshot } from "../net/wearItStore";
+import { tvSeats } from "../net/tvSeats";
+import { TvResultsHint } from "./TvSeatMenus";
 
 /**
  * Results after a team wipe (Story 2.8, FR11): the wave reached, then color dot, name and kills per
@@ -60,6 +62,12 @@ export function ResultsScreen() {
     setNow(performance.now());
     if (screen.kind === "results") wearItStore.reset(); // Story 7.13: a new Results reads my look again
   }, [screen]);
+  // Story 17.3 (B11): A on a TV seat's controller skips the dawn (nobody taps a TV).
+  const [seatSkips, setSeatSkips] = useState(tvSeats.get().dawnSkips);
+  useEffect(() => tvSeats.subscribe((s) => setSeatSkips(s.dawnSkips)), []);
+  useEffect(() => {
+    if (seatSkips > 0 && uiStore.get().kind === "results") setSkipped(true);
+  }, [seatSkips]);
   const endsAt = screen.kind === "results" ? screen.dawnEndsAtMs : 0;
   const progress = screen.kind === "results" ? dawnProgress(now, endsAt, clientBalance().waves.evac.dawnS, skipped) : 1;
   useEffect(() => {
@@ -163,7 +171,9 @@ export function ResultsScreen() {
     </p>
   );
   // Story 16.6: on a TV nobody presses anything, and it earns nothing itself: outcome and team
-  const foot = screen.tv ? null : (
+  const foot = screen.tv ? (
+    <TvResultsHint /> // Story 17.3: the seats' one button
+  ) : (
     <div class="rw-card__foot" data-order="report">
       <button ref={reportBtn} type="button" class="rw-report" aria-label={REPORT_TEXT.open} onClick={() => setReporting(true)} data-testid="results-report">
         <span class="rw-report__flag" aria-hidden="true" />

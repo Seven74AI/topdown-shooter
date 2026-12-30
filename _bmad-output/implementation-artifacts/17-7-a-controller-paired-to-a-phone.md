@@ -174,3 +174,4 @@ Claude (Claude Code cloud session)
 ## Change Log
 
 - 2026-12-30: Story written from the code and built (B1–B8).
+- 2026-12-30: Merged master with Story 17.3 (c7a108b). One conflict, the carCorner golden digest's note and value: both notes kept, re-pinned to 1412423319 (17.3 alone 1869452903, 17.7 alone 3374639452). `GameScene.ts`, `overlay.css`, `controls.json` and `balanceSchema.ts` merged by themselves. gate:fast green on the merged tree (8273 unit tests).

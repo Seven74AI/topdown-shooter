@@ -90,4 +90,22 @@ describe("Story 16.4: world places on the TV's split screen", () => {
     }
     expect(arrows).toBe(12);
   });
+
+  it("Story 17.3: a screen point read back through a survivor's own view is the place that was drawn there (the keyboard seat's mouse)", () => {
+    const m = at([[4, 5], [44, 27]]);
+    const s = { x: 0, y: 0 };
+    const w = { x: 0, y: 0 };
+    for (const [slot, x, y] of [[0, 4, 5], [1, 44, 27]] as const) {
+      // a place 3 m right of and 2 m under the survivor, in its view
+      expect(m.project(x + 3, y + 2, s, slot)).toBe(true);
+      expect(m.unproject(s.x, s.y, x, y, slot, w)).toBe(true);
+      expect(w.x).toBeCloseTo(x + 3, 5);
+      expect(w.y).toBeCloseTo(y + 2, 5);
+    }
+    // the same screen point means another place for the other seat
+    m.project(7, 7, s, 0);
+    m.unproject(s.x, s.y, 44, 27, 1, w);
+    expect(Math.hypot(w.x - 7, w.y - 7)).toBeGreaterThan(10);
+    expect(new SplitMap(new ScreenLayout(loadBalance().controls.tv)).unproject(1, 1, 0, 0, 0, w)).toBe(false);
+  });
 });
