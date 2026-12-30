@@ -4,7 +4,7 @@ baseline_commit: c7a108b
 
 # Story 17.4: Shop, building, vote and Results on the TV
 
-Status: review
+Status: done
 
 ## Story
 
@@ -208,3 +208,13 @@ Looked at in Chromium at 1280 × 720 (and 1920 × 1080 for shops and Results): t
 - 2026-12-30: Re-review round 1 fixes (RM1, RL1–RL4).
 - 2026-12-30: Master 03c0e5a (Story 17.5b) merged; Results seat cards give way to the claim cells.
 - 2026-12-30: Re-review round 2 fixes (R2-L1, R2-L2).
+
+## Main session close-out (2026-12-30)
+
+- Full review at 0ed8ab8: 1 high (empty shops in a second run), 6 medium, lows. Fixes a3dae7b, a7a7c9f, 15ca04a.
+- Narrow re-review round 1: 1 medium (three down presses then A sold a building), 4 lows. Fix 42e2d0c.
+- Narrow re-review round 2: no high, no medium; two one-line lows (R2-L1, R2-L2). Fix 5be7b76.
+- Main-session check of 5be7b76 (re-review cap): read the `tvSeatRun.ts` diff (A on Sell held for openGuardMs after the ring comes onto it; the answer wait is its own A-only field, B and Close go through); its test is in `tools/tv/tvSeatShop.test.ts`; CI green on the head (gate + 10 jobs).
+- Merge of master with 17.5b (e20fc62): keep-both conflicts; `lastPhase` existed in both stories, 17.4's was renamed `runPhase`; Results with four claim codes did not fit at 1280x720, so the name-only seat cards are not drawn while a claim cell shows. Not re-reviewed by a fresh agent: covered by both stories' real-server and browser tests on the merged tree.
+- Open for the designer: the pick page `docs/controllers/tv-shop-picks.html` (new looks keep / change, the covered screen COVER A/B/C, SEAT A/B). As built: four open shops cover 65 % of the screen.
+- Not verified: real controllers, a real TV at 3 m, the keyboard seat building and pinging in a real browser, Safari / Firefox.
