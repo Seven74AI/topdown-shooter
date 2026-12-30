@@ -124,11 +124,15 @@ Designer 2026-12-29: "I think we can remove the tv with mobile connected. Becaus
 - **AC 5:** done, see the inventory.
 - **AC 6:** done. In `tvSeatsRun.test.ts` each of the four seats aims at its zombie **where the TV draws it** and kills it (each seat's own kill count +1; the TV's picture of a zombie was never 1 m from the server's), every seat's shots are drawn, `predictor.stats.snaps` is 0 for all four up to the helicopter, and the TV's connection never got message 4.
 - **AC 7:** done (B6), `RunRoom.tvPhones.test.ts` (three cases on old saves).
-- **AC 8:** done.
+- **AC 8:** done. The plan (`docs/playtests/tv-game-night.md`) lists what to bring, how to pair by Bluetooth or cable, `/tv`, A / ✕ to sit, scan to sign in or B / ○ for guest; its answer page (`docs/playtests/tv-game-night/index.html`) keeps the tap buttons per line and "Copy answer" (32 lines; opened in Chromium, tapped, the copied text read).
+- **Checks run (2026-12-30, 4-core cloud container, load 2 to 4):** `npm run gate:fast` green on the merged tree (803 files, 8248 tests; build + cheat scan). Slow, touched: all of `tools/tv` (6 test files), the six TV server suites, `tools/ci` (shard check), and the browser checks `tvSeatsDomLayout`, `tvSeatPanelsDomLayout`, `tvSignInDomLayout`, `savedGamesDomLayout`, `tvPhoneRefusedDomLayout`, `reconnectWiring`: all green. `tools/tv/tvSeatsRun.test.ts` ran 4 times in a row green after its last change. `tools/tv/tvBrowser.ts` (an adapted picture tool) was run once: four scripted seats, 1 to 4 views, no page error.
+- **A red test on the way, with its cause (E8-A1):** the first version of the whole-run test failed "seat 0's own kill" 2 runs of 3. Cause found, not a flake: each seat aimed at the TV's NEAREST zombie, and the four survivors stand close, so a seat sometimes shot a neighbour's zombie. Fixed in the test (each seat aims at its own zombie, at the place the TV draws it).
+- **Not verified:** real controllers, a real TV, a real phone (Safari); the other adapted picture tools (`tvEffects`, `tvDisplay`, `tvSound`, `tvSurvivors`) were typechecked but not run; a scripted seat's flame cone is not drawn in those tools (the TV draws a cone only for a seat it plays itself). No postgres test was run locally: no database code changed (CI's `postgres` job covers it).
 
 ### Notes for the merge
 
-- **On top of 17.4 (PR #121) and 17.5b (PR #123):** see the Change Log for the merge state at hand-back.
+- **On top of 17.5b (PR #123, on master) and 17.4 (PR #121, still open at hand-back):** the branch merged `story-17-4` at `e20fc62`, which already holds master with 17.5b. Until #121 is merged, PR #124's diff also shows 17.4's commits; once #121 is on master the diff is 17.6 alone. Conflicts resolved in the merge: `main.ts` (imports), `connection.ts › joinSeat` (`seat` + 17.5b's `look`), `tools/tv/tvSeatsRig.ts` (the same), the golden digest.
+- **One 17.5b test changed:** `tools/tv/tvSignIn.test.ts › the same account already sits in the room` joined that account's own phone into the TV room. A phone is refused now, so the first holder is another seat of that TV (the join carries `seat`). The rule under test (one account, one seat) is unchanged.
 - **Protocol 21:** `docs/native/protocol-log.md` has the row. Clients and server must deploy together (as for every bump).
 - **`balance.version` changes** (9 numbers removed from `controls.tv` and `controls.build`): `GOLDEN_DIGEST` in `packages/shared/src/zombies/carCorner.test.ts` is re-pinned. Another story that re-pins it (17.5b does) conflicts on that line: after the merge, run the test and pin what it prints.
 - **`joinSeat` in `net/connection.ts`** now sends `seat`. Any story that changes a seat's join options must keep it, or its seats are refused with `tv_controllers`.
@@ -141,4 +145,4 @@ See the PR's file list (about 85 files; 34 deleted). New files: `apps/server/src
 
 ## Change Log
 
-- 2026-12-30: story written and built (builder session).
+- 2026-12-30: story written and built (builder session). Merged `story-17-4` (with master: 17.5b); PR #124.
