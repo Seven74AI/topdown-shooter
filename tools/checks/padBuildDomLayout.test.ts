@@ -110,6 +110,12 @@ const frames = (n: number): Promise<unknown> => page!.evaluate(`(async () => { $
 const tap = (b: number): Promise<unknown> => page!.evaluate(`(async () => { ${FRAMES} window.__btn(0, ${b}, true); await frames(2); window.__btn(0, ${b}, false); await frames(2); })()`);
 /** The build phase's 30 s countdown is pushed back (the steps here take longer than that in a slow CI browser). */
 const holdBuild = (): Promise<unknown> => page!.evaluate(`(() => { ${SCOPE} if (w.run.phase === "build") w.run.buildTicksLeft = 36000; })()`);
+/**
+ * The undo chip's 10 s start again. They are real seconds: at one frame a second (a starved CI runner, 2026-12-30) the
+ * presses between a Place and Y took longer, Y then undid nothing, and the building left standing failed the next
+ * case too. The 10 s rule itself is `undoChip.test.ts`'s.
+ */
+const holdUndo = (): Promise<unknown> => page!.evaluate(`(() => { ${SCOPE} if (s.undo.order !== 0) s.undo.startMs = s.time.now; })()`);
 /** The build bar takes presses again (it is quiet for a moment after a hand empties). */
 const settled = async (): Promise<void> => {
   await until(`m.buildBar && !s.barQuiet(h)`);
@@ -223,6 +229,7 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
   it("with a building in hand ◀ ▶ changes the tile, B puts it away; Y undoes the last one", async (ctx) => {
     if (!page) return ctx.skip();
     await holdBuild();
+    await holdUndo();
     const held = await seen();
     expect(held.holding).toBe(true);
     await tap(BTN.right);
@@ -230,10 +237,12 @@ describe.skipIf(!pw)("Story 17.2: building with a controller (Chromium, stubbed 
     expect((await seen()).count).toBe(held.count); // changing the tile placed nothing
     await tap(BTN.left);
     await until(`s.placement.active && s.placement.type === ${JSON.stringify(held.type)}`);
+    await holdUndo();
     await tap(BTN.b);
     await until(`!s.placement.active`);
     expect((await seen()).count).toBe(held.count);
     await settled();
+    await holdUndo();
     await tap(BTN.y);
     await until(`w.buildings.list.length === ${held.count - 1}`);
     const undone = await seen();

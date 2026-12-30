@@ -96,17 +96,22 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
     page.on("crash", () => errors.push("the page crashed"));
     page.on("console", (m: any) => m.type() === "error" && consoleErrors.push(String(m.text()).slice(0, 300)));
     await page.addInitScript({ content: GAMEPAD_STUB });
-    await page.goto(`http://127.0.0.1:${(web!.httpServer!.address() as { port: number }).port}/tv?fx=low`);
-    await page.locator('[data-testid="tv-code"]').waitFor({ timeout: 60_000 });
-    await run(`window.__seats = (await import("/src/net/tvSeats.ts")).tvSeats;`);
-    const code = (await text("tv-code")).trim();
-    room = game.colyseus.getRoomById(code) as unknown as RunRoom;
   }, 90_000);
   afterAll(async () => {
     await page?.close();
     await browser?.close();
     await web?.close();
     await game?.colyseus.shutdown();
+  });
+
+  // The page's load is a case of its own, not `beforeAll` work: CI counts a file's time outside its tests (docs/ci.md).
+  it("the TV page loads (the dev client's first build) and opens its room", async (ctx) => {
+    if (!page || !game) return ctx.skip();
+    await page.goto(`http://127.0.0.1:${(web!.httpServer!.address() as { port: number }).port}/tv?fx=low`, { waitUntil: "commit" });
+    await page.locator('[data-testid="tv-code"]').waitFor({ timeout: 28_000 });
+    await run(`window.__seats = (await import("/src/net/tvSeats.ts")).tvSeats;`);
+    const code = (await text("tv-code")).trim();
+    room = game.colyseus.getRoomById(code) as unknown as RunRoom;
   });
 
   it("the lobby asks for a press and shows no QR code; four presses open four seats in colour order; a fifth is told the game is full", async (ctx) => {
