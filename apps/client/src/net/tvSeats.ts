@@ -7,15 +7,20 @@
  * This module owns the seats in every phase: who sits where, the lobby's buttons (A ready, B leave, Start), a lost
  * controller (lobby: the seat is freed after a wait; run: the connection is cut so the server holds the survivor, and
  * the controller coming back rejoins by the seat's guest token), the Results' buttons, and a reload. In a run it hands
- * each seat's frame to `tvSeatRun.ts` (inputs, Ready, vote, ping, menu, rumble).
+ * each seat's frame to `tvSeatRun.ts` (inputs, shop, building, Ready, vote, ping, menu, rumble). Story 17.4: the host's
+ * seat picks the difficulty (◀ ▶) and a saved game (Y, then ▲ ▼ and A) in the lobby by controller.
  *
  * Phaser-free and SDK-free: the join, the identity and the store are injected (tests use fakes). One caller per frame:
- * `frame(nowMs, dtS, pads)`, before the Game scene's update. Nothing is allocated per frame.
+ * `frame(nowMs, dtS, pads)`, before the Game scene's update. The seats' own code makes no object per frame (a carried
+ * building's placement step is the game's shared one: see `tvSeatBuild.ts`).
  */
-import { C2S, CLOSE_REMOVED, CLOSE_RUN_SAVED, CLOSE_TAKEN_OVER, MAX_PLAYERS, S2C, type Balance, type RunJoined, type RunStateView } from "@topdown/shared";
+import { C2S, CLOSE_REMOVED, CLOSE_RUN_SAVED, CLOSE_TAKEN_OVER, DIFFICULTIES, MAX_PLAYERS, S2C, type Balance, type RunJoined, type RunStateView } from "@topdown/shared";
 import { GamepadReader, MAX_PADS, PAD, type GamepadLike, type PadButton, type PadConfig, type PadFamily, type PadState } from "../input/gamepads";
+import { letterAction } from "../input/keyMap";
 import { KB_CHAIR, seatName, type SeatAccount, type SeatIdentity, type TvChairStore } from "./tvChairStore";
 import { CARD_BTN, SeatCard, SeatClaim, type CardBtn, type CardResult, type CardView, type ClaimView, type SignInDeps } from "./tvSeatCard";
+import type { SeatPanelView } from "./tvSeatPanel";
+import { SeatRequests } from "./tvSeatRequests";
 import { TvSeatRun, type TvRunView } from "./tvSeatRun";
 
 /** The keyboard and mouse as a seat's "controller". */
@@ -53,17 +58,33 @@ export interface TvSeatsDeps {
   wait?(ms: number): Promise<void>;
   store: TvChairStore;
   cfg: Balance["controls"]["tvSeats"];
-  pad: PadConfig;
+  pad: PadConfig & { readonly menu?: { readonly openGuardMs: number } };
   /** When the Results' dawn ends (`performance.now()` clock; 0 = no Results on screen). */
   dawnEndsAtMs(): number;
   /** Why the host's saved game can't be opened here (`lobbyStore.resumeRefusedText`). */
   resumeRefusedText?(m: unknown): string;
 }
 
-/** The seat's buttons, whatever drives it (a controller's A B X Start; the keyboard's Enter, Backspace, X, Space). */
-export const SEAT_BTN = { a: 0, b: 1, x: 2, start: 3, up: 4, down: 5 } as const;
+/**
+ * The seat's buttons, whatever drives it: a controller's A B X Y, Start and d-pad; the keyboard's Enter, Backspace, X,
+ * Z, Space and arrows (17.4-B12).
+ */
+export const SEAT_BTN = { a: 0, b: 1, x: 2, start: 3, up: 4, down: 5, left: 6, right: 7, y: 8 } as const;
 export type SeatBtn = (typeof SEAT_BTN)[keyof typeof SEAT_BTN];
-const PAD_OF: readonly PadButton[] = [PAD.a, PAD.b, PAD.x, PAD.start, PAD.up, PAD.down];
+const SEAT_CODES: Readonly<Record<string, SeatBtn>> = Object.freeze({ Enter: SEAT_BTN.a, NumpadEnter: SEAT_BTN.a, Backspace: SEAT_BTN.b, Space: SEAT_BTN.start, ArrowUp: SEAT_BTN.up, ArrowDown: SEAT_BTN.down, ArrowLeft: SEAT_BTN.left, ArrowRight: SEAT_BTN.right });
+/**
+ * The keyboard seat's button of a key press (`code` = the physical key, `key` = the layout's letter), or undefined.
+ * X and Y are the keys MARKED X and Y on every layout (re-review RL3, B17: on AZERTY the key marked Z is the walk-up
+ * key, so Z cannot be Y there); Z is Y too where it does not walk (`letterAction`, the desktop game's undo).
+ */
+export function seatKeyOf(code: string, key: string | undefined): SeatBtn | undefined {
+  const k = key !== undefined && key.length === 1 ? key.toLowerCase() : "";
+  if (k === "x") return SEAT_BTN.x;
+  if (k === "y") return SEAT_BTN.y;
+  if (Object.prototype.hasOwnProperty.call(SEAT_CODES, code)) return SEAT_CODES[code];
+  return letterAction(code, key) === "undo" ? SEAT_BTN.y : undefined;
+}
+const PAD_OF: readonly PadButton[] = [PAD.a, PAD.b, PAD.x, PAD.start, PAD.up, PAD.down, PAD.left, PAD.right, PAD.y];
 
 /** "card": the seat is open and its card asks who it is; it has not joined the room yet (Story 17.5b, B1). */
 export type SeatState = "card" | "joining" | "in" | "lost";
@@ -85,6 +106,15 @@ export class Seat {
   confirm = false;
   /** The plate's prompt in a run ("" none). */
   prompt = "";
+  /** Story 17.4: what the seat asks the server for in a run, on its own connection (made with the connection). */
+  req: SeatRequests | null = null;
+  /** Story 17.4: the seat's panel in a run (its shop, a building, its menu), the ringed row's key, and its line. */
+  panel: SeatPanelView | null = null;
+  ring = "";
+  line = "";
+  hint = "";
+  /** My money on the seat's line (−1: not shown). */
+  money = -1;
   /** Story 17.5b: the seat's card in the lobby (who are you?), until it has joined. */
   card: SeatCard | null = null;
   /** Story 17.5b: the account this seat plays as; null = a guest. */
@@ -122,8 +152,13 @@ export interface TvSeatView {
   readonly state: SeatState;
   /** The prompts' family; the keyboard has its own words. */
   readonly family: PadFamily | "kb";
-  readonly menu: number;
-  readonly menuItems: readonly string[];
+  /** The seat's panel in a run (null none) and the ringed row's key. */
+  readonly panel: SeatPanelView | null;
+  readonly ring: string;
+  /** The seat's line between waves: what it carries or why not, what its buttons do, its money (−1 hidden). */
+  readonly line: string;
+  readonly hint: string;
+  readonly money: number;
   /** Story 17.5b: the seat's name ("Player 2", or its account's), and whether it is signed in. */
   readonly name: string;
   readonly signedIn: boolean;
@@ -142,13 +177,17 @@ export interface TvSeatsSnapshot {
   readonly dawnSkips: number;
   /** Why the last seat could not be opened ("" none). */
   readonly note: string;
+  /** The host seat's saved-games list is open by controller, and its ringed line (0 = Close, then the saves). */
+  readonly savesOpen: boolean;
+  readonly savesRing: number;
 }
 
-const EMPTY: TvSeatsSnapshot = { seats: [], full: false, kbFree: true, dawnSkips: 0, note: "" };
+const EMPTY: TvSeatsSnapshot = { seats: [], full: false, kbFree: true, dawnSkips: 0, note: "", savesOpen: false, savesRing: 0 };
 const RETRY_MS = 2000;
 /** Schema default of `controls.tvSeats.resultsBackS` (used before `configure`). */
 const RESULTS_BACK_S = 3;
-const NO_ITEMS: readonly string[] = Object.freeze([]);
+const NO_SAVES: readonly string[] = Object.freeze([]);
+const LEVEL_MSG = DIFFICULTIES.map((_, level) => Object.freeze({ level }));
 /** The left stick counts as ▲ / ▼ on a card from this tilt (as in the seat's menu). */
 const CARD_STICK = 0.5;
 /** Story 17.5b (B9): how long a guest's old slot is waited for before its new guest joins anyway, and how often it is looked at. */
@@ -178,6 +217,16 @@ export class TvSeats {
   readonly seats: Seat[] = [];
   /** The keyboard seat's pending presses (bit = `SEAT_BTN`). */
   private keys = 0;
+  /** The keyboard seat's pending ping (1–4 → 0–3; −1 none). */
+  private kbPing = -1;
+  /** The host's saved games as the lobby lists them (their ids), and the controller's place in the list. */
+  private saves: readonly string[] = NO_SAVES;
+  private savesOpen = false;
+  /** Review L5: until then the host seat's B does not leave (its saved games just closed under a mashed B). */
+  private lobbyBackFromMs = Number.NEGATIVE_INFINITY;
+  /** Review H1: the room's last known phase (the edge into the lobby, or out of Results, ends every seat's run). */
+  private runPhase: string | undefined = undefined;
+  private savesRing = 0;
   private roomId = "";
   private screen: (() => RunStateView | undefined) | null = null;
   private queue: Promise<void> = Promise.resolve();
@@ -257,18 +306,19 @@ export class TvSeats {
   private drop(leave = false, keepSignIns = false): void {
     for (const seat of this.seats) {
       const room = seat.room;
-      seat.room = null;
+      this.unplug(seat);
       this.quiet(seat);
       if (!keepSignIns) this.endSignIn(seat);
-      this.run?.release(seat);
       if (room) void room.leave(leave);
     }
     this.seats.length = 0;
     this.keys = 0;
+    this.kbPing = -1;
+    this.savesOpen = false;
     this.fullUntilMs = this.noteUntilMs = 0;
     this.note = "";
     this.skippedAtMs = this.resultsAtMs = -1;
-    this.lastPhase = undefined;
+    this.lastPhase = this.runPhase = undefined;
   }
 
   /** Story 17.5b: the seat stops asking the server (its card's code, its claim). */
@@ -320,6 +370,36 @@ export class TvSeats {
   /** A key of the keyboard seat went down (`SEAT_BTN`). */
   key(btn: SeatBtn): void {
     this.keys |= 1 << btn;
+  }
+
+  /** The keyboard seat's ping keys (1–4): `kind` 0–3 as the ping chips (17.4-B12). */
+  keyPing(kind: number): void {
+    this.kbPing = kind;
+  }
+  takeKbPing(): number {
+    const k = this.kbPing;
+    this.kbPing = -1;
+    return k;
+  }
+
+  /** A click on a row of the keyboard seat's panel (the mouse is that seat's; no other seat's panel takes clicks). */
+  act(chair: number, key: string): void {
+    for (const seat of this.seats) if (seat.chair === chair && seat.pad === KB_PAD && seat.room) this.run?.click(this, seat, key);
+  }
+
+  /**
+   * The lobby shows these saved games of the host's seat (their ids, in order; "" for one that cannot be opened: its
+   * Resume is off, review L5). A changed list puts the ring on Close.
+   */
+  setSaves(ids: readonly string[]): void {
+    const was = this.saves;
+    let same = was.length === ids.length;
+    for (let i = 0; same && i < ids.length; i++) same = was[i] === ids[i];
+    if (same) return;
+    this.saves = ids;
+    this.savesRing = 0; // a list that changed under the ring: the safe line
+    if (ids.length === 0) this.savesOpen = false;
+    this.dirty = true;
   }
 
   /** True once per press of `btn` on the seat's controller (or the keyboard). */
@@ -421,6 +501,12 @@ export class TvSeats {
       this.pads.clearPressed(i); // nothing else pressed before it has a seat acts later
       if (press) this.sit(i);
     }
+    if (phase !== undefined && phase !== this.runPhase) {
+      // review H1: the run is over (back in the lobby, or Results left for anything else): no seat keeps its shop
+      // offer or an untaken answer. Re-review RL2: a frame without a state is not a phase (results → none → lobby)
+      if (this.runPhase !== undefined && (phase === "lobby" || this.runPhase === "results")) for (const seat of this.seats) seat.req?.endRun();
+      this.runPhase = phase;
+    }
     if (phase !== "results") this.skippedAtMs = this.resultsAtMs = -1;
     else if (this.resultsAtMs < 0) this.resultsAtMs = nowMs;
     if (phase !== this.lastPhase) {
@@ -461,6 +547,10 @@ export class TvSeats {
       else if (phase === "results") this.resultsFrame(seat, nowMs);
       else if (this.run && seat.slot >= 0) this.run.seatFrame(this, seat, nowMs, dtS);
       else this.clear(seat);
+    }
+    if (this.savesOpen && (phase !== "lobby" || !this.hostSeat() || (state?.resumeWave ?? 0) > 0)) {
+      this.savesOpen = false; // the list is the host seat's, in the lobby only
+      this.dirty = true;
     }
     if (this.fullUntilMs > 0 && nowMs >= this.fullUntilMs) {
       this.fullUntilMs = 0;
@@ -641,14 +731,64 @@ export class TvSeats {
 
   private lobbyFrame(seat: Seat, state: RunStateView): void {
     const room = seat.room as SeatRoom;
+    const host = state.hostSlot === seat.slot;
     if (this.nowMs < seat.guardUntilMs) return this.clear(seat);
-    if (this.take(seat, SEAT_BTN.b)) return this.remove(seat, true);
+    if (host && this.savesOpen) {
+      // 17.4-B11: the host's saved games have its buttons: ▲ ▼ the line, A opens it (or Close), B and Y close
+      const n = this.saves.length + 1;
+      let ring = this.savesRing;
+      if (this.take(seat, SEAT_BTN.up)) ring = Math.max(0, ring - 1);
+      if (this.take(seat, SEAT_BTN.down)) ring = Math.min(n - 1, ring + 1);
+      let close = this.take(seat, SEAT_BTN.b) || this.take(seat, SEAT_BTN.y);
+      if (this.take(seat, SEAT_BTN.a)) {
+        const id = ring > 0 ? this.saves[ring - 1] : undefined;
+        if (id === "") {
+          // review L5: a game whose Resume is off: nothing is sent, the list stays
+        } else {
+          if (id !== undefined) room.send(C2S.LOBBY_RESUME, { savedRunId: id });
+          close = true;
+        }
+      }
+      if (close) {
+        this.savesOpen = false;
+        this.lobbyBackFromMs = this.nowMs + (this.deps?.pad.menu?.openGuardMs ?? 0); // a second B of the same mash does not leave the seat
+      }
+      if (close || ring !== this.savesRing) this.dirty = true;
+      this.savesRing = ring;
+      this.clear(seat);
+      return;
+    }
+    if (this.take(seat, SEAT_BTN.b)) {
+      if (!host || this.nowMs >= this.lobbyBackFromMs) return this.remove(seat, true);
+      this.lobbyBackFromMs = this.nowMs + (this.deps?.pad.menu?.openGuardMs ?? 0);
+    }
     if (this.take(seat, SEAT_BTN.a)) room.send(C2S.LOBBY_SET_READY, { ready: state.players?.get(seat.playerId)?.ready !== true });
-    if (this.take(seat, SEAT_BTN.start) && state.hostSlot === seat.slot) {
+    if (this.take(seat, SEAT_BTN.start) && host) {
       // re-review RM1: not while a seat is on its way in (a new seat, the guest swap after Results): the run would
       // start without it. The press is answered with a note.
       if (this.seats.some((s) => s.busy || s.state === "joining")) this.say(TV_SEAT_TEXT.seatsBusy);
       else room.send(C2S.RUN_START, {});
+    }
+    if (host) {
+      const resumed = (state.resumeWave ?? 0) > 0;
+      // 17.4-B11: ◀ ▶ the difficulty (the next one that is open), Y the saved games ("Start a new game instead" while one is picked)
+      const dir = (this.take(seat, SEAT_BTN.right) ? 1 : 0) - (this.take(seat, SEAT_BTN.left) ? 1 : 0);
+      if (dir !== 0 && !resumed) {
+        const mask = state.difficultyOpen ?? 1;
+        for (let level = (state.difficulty ?? 0) + dir; level >= 0 && level < LEVEL_MSG.length; level += dir) {
+          if (!(mask & (1 << level))) continue;
+          room.send(C2S.LOBBY_DIFFICULTY, LEVEL_MSG[level]);
+          break;
+        }
+      }
+      if (this.take(seat, SEAT_BTN.y)) {
+        if (resumed) room.send(C2S.LOBBY_RESUME, { savedRunId: "" });
+        else if (this.saves.length > 0) {
+          this.savesOpen = true;
+          this.savesRing = 0;
+          this.dirty = true;
+        }
+      }
     }
     this.clear(seat); // 17.1 review L2: nothing else pressed in the lobby (RB, LB, X …) acts on the next screen
   }
@@ -671,8 +811,10 @@ export class TvSeats {
 
   /** Drops every pending press of the seat. */
   clear(seat: Seat): void {
-    if (seat.pad === KB_PAD) this.keys = 0;
-    else this.pads.clearPressed(seat.pad);
+    if (seat.pad === KB_PAD) {
+      this.keys = 0;
+      this.kbPing = -1;
+    } else this.pads.clearPressed(seat.pad);
   }
 
   private seatOfPad(pad: number): Seat | null {
@@ -793,6 +935,8 @@ export class TvSeats {
     }
     seat.runId = "";
     seat.room = room;
+    seat.req?.close();
+    seat.req = new SeatRequests(room); // from the first message on: the shop's offer comes with the join (17.4)
     seat.state = "in";
     seat.goneS = 0;
     seat.menu = -1;
@@ -833,9 +977,7 @@ export class TvSeats {
     room.onMessage("*", () => undefined); // everything else is the screen connection's to read
     room.onLeave((code) => {
       if (seat.room !== room) return; // left on purpose
-      seat.room = null;
-      this.run?.release(seat);
-      this.dirty = true;
+      this.unplug(seat);
       // taken over elsewhere, removed by the host, the run saved: the seat is over. Else the line broke: take it back.
       if (code === CLOSE_TAKEN_OVER || code === CLOSE_REMOVED || code === CLOSE_RUN_SAVED || !runPhase(this.screen?.()?.phase)) return this.forget(seat);
       seat.state = "lost";
@@ -848,20 +990,26 @@ export class TvSeats {
   /** A controller lost in a run: the connection is closed without consent, so the server holds the survivor (8.1). */
   private cut(seat: Seat): void {
     const room = seat.room;
-    seat.room = null;
     seat.state = "lost";
     seat.menu = -1;
     seat.confirm = false;
     seat.prompt = "";
-    this.run?.release(seat);
-    this.dirty = true;
+    this.unplug(seat);
     if (room) void room.leave(false);
+  }
+
+  /** The seat's connection is over (or about to be): its run state and its requests go with it. */
+  private unplug(seat: Seat): void {
+    seat.room = null;
+    this.run?.release(seat);
+    seat.req?.close();
+    seat.req = null;
+    this.dirty = true;
   }
 
   private remove(seat: Seat, consented: boolean): void {
     const room = seat.room;
-    seat.room = null;
-    this.run?.release(seat);
+    this.unplug(seat);
     this.forget(seat);
     if (room) void room.leave(consented);
   }
@@ -913,8 +1061,11 @@ export class TvSeats {
         slot: s.slot,
         state: s.state === "in" && cfg && s.goneS >= cfg.lostGraceS ? "lost" : s.state,
         family: s.pad === KB_PAD ? "kb" : (this.pads.states[s.pad] as PadState).family,
-        menu: s.menu,
-        menuItems: s.menu >= 0 && this.run ? this.run.menuItems(this, s) : NO_ITEMS,
+        panel: s.panel,
+        ring: s.ring,
+        line: s.line,
+        hint: s.hint,
+        money: s.money,
         name: s.account?.name ?? s.name,
         signedIn: s.account !== null && s.state !== "card",
         card: s.card ? s.card.view() : null,
@@ -924,6 +1075,8 @@ export class TvSeats {
       kbFree: !this.seats.some((s) => s.pad === KB_PAD),
       dawnSkips: this.dawnSkips,
       note: this.note,
+      savesOpen: this.savesOpen,
+      savesRing: this.savesRing,
     };
     for (const l of this.listeners) l(this.snapshot);
   }

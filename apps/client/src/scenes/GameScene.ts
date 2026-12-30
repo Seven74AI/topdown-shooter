@@ -2355,6 +2355,7 @@ export class GameScene extends Phaser.Scene {
   private tvRunView: TvRunView | null = null;
   private readonly kbWorld = { x: 0, y: 0 };
   private makeTvRunView(host: NetSimHost, router: InputRouter): TvRunView {
+    router.kbm.arrowsWalk = false; // 17.4 review L3: the arrows are the keyboard seat's d-pad on the TV (WASD / ZQSD walks)
     return {
       host,
       // the keyboard seat: today's keys and mouse; the cursor is read through the view its survivor is drawn in (B18)

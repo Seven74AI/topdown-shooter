@@ -209,6 +209,9 @@ async function play(r: SeatsRig, pads: number[], host = pads[0] as number): Prom
   await until("the run", () => r.server.controller?.world.run.phase === "build", 12_000);
   await r.enterRun();
   await until("every survivor played on the TV", () => r.seats.seats.every((s) => r.host!.tvSurvivors[s.slot]!.ready && r.host!.tvSurvivors[s.slot]!.local));
+  // Story 17.4: every seat's shop opens by itself when a build phase starts, and Ready takes A only after a quiet moment
+  await r.closeShops();
+  await sleep(r.world().balance.controls.pad.build.readyQuietMs + 80);
 }
 /** One cleared wave (the run pays), then the run ends: Results. */
 async function toResults(r: SeatsRig, pads: number[]): Promise<void> {
@@ -535,6 +538,7 @@ describe("Story 17.5b: sign in on the TV with your phone (the TV seat's side, a 
     const id = r.server.bank!.runId;
     let closed = 0;
     r.tv.onLeave((code) => (closed = code));
+    await sleep(60); // (Story 17.4: a press in the frame the phase changes is dropped)
     await r.press(0, PAD.start); // the host's menu: Back to game / Leave the game / Save and quit
     await r.press(0, PAD.down);
     await r.press(0, PAD.down);
@@ -653,6 +657,7 @@ describe("Story 17.5b: sign in on the TV with your phone (the TV seat's side, a 
     const id = r.server.bank!.runId;
     let closed = 0;
     r.tv.onLeave((code) => (closed = code));
+    await sleep(60); // (Story 17.4: a press in the frame the phase changes is dropped)
     await r.press(0, PAD.start);
     await r.press(0, PAD.down);
     await r.press(0, PAD.down);

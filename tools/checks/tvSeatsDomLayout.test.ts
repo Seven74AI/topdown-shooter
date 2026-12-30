@@ -94,6 +94,9 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
       return;
     }
     page = await browser.newPage({ viewport: VIEW });
+    // E8-A1: `PAD_TEST_SLOW=250` makes every frame wait 250 ms, as a loaded CI shard does (docs/ci.md)
+    const slowMs = Number(process.env.PAD_TEST_SLOW ?? 0);
+    if (slowMs > 0) await page.addInitScript({ content: `(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => setTimeout(() => raf(cb), ${slowMs}); })();` });
     page.on("pageerror", (e: Error) => errors.push(String(e?.message ?? e)));
     page.on("crash", () => errors.push("the page crashed"));
     page.on("console", (m: any) => m.type() === "error" && consoleErrors.push(String(m.text()).slice(0, 300)));
@@ -179,6 +182,43 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
     expect(up).toBe(true);
   }, 30_000);
 
+  it("Story 17.4: every seat's shop opened by itself, each in its own column in the seats' order; a seat buys with its own controller from its own wallet; B closes each seat's own", async (ctx) => {
+    if (!page) return ctx.skip();
+    await page.waitForFunction(`document.querySelectorAll('[data-testid="tv-seat-panel"][data-kind="shop"]').length === 4`, undefined, WAIT);
+    for (let i = 0; i < 4; i++) truth(i).wallet = 500 + i;
+    await page.waitForFunction(`[...document.querySelectorAll('[data-testid="tv-seat-money"]')].map((e) => e.innerText).join() === "$500,$501,$502,$503"`, undefined, WAIT);
+    const cols = (await page.evaluate(`[...document.querySelectorAll(".tv-seat-col")].map((c) => { const r = c.firstElementChild.getBoundingClientRect(); return { slot: Number(c.dataset.slot), l: r.left, r: r.right, t: r.top, b: r.bottom, rings: c.querySelectorAll("[data-pad-ring]").length }; })`)) as { slot: number; l: number; r: number; t: number; b: number; rings: number }[];
+    expect(cols.map((c) => c.slot)).toEqual([0, 1, 2, 3]);
+    for (let i = 0; i < 4; i++) {
+      expect(cols[i]!.rings).toBe(1); // each seat has its own ring
+      expect(cols[i]!.l).toBeGreaterThanOrEqual(i === 0 ? 0 : cols[i - 1]!.r);
+      expect(cols[i]!.r).toBeLessThanOrEqual(VIEW.width);
+      expect(cols[i]!.t).toBeGreaterThanOrEqual(0);
+      expect(cols[i]!.b).toBeLessThanOrEqual(VIEW.height);
+    }
+    expect(await run(`return document.querySelectorAll('[data-testid="pad-hints"]').length;`)).toBe(0); // 17.2's single-player strip stays off
+    // (the open guard, A mashed from the first moment, is timed on the real server: tools/tv/tvSeatShop.test.ts)
+    // seat 3 buys its first card: ▼ ▲ move its ring only, A picks, A again buys from its own wallet
+    // (a press held over slow frames repeats after `repeatFirstMs`: CI's browser shard, 5 frames a second, once moved
+    // ▼ twice and ▲ once. So: ▼ moves seat 3's ring only, then ▲ until it is back; the list does not wrap)
+    const ringsNow = async (): Promise<string[]> => (await page.evaluate(`[0, 1, 2, 3].map((s) => document.querySelector('.tv-seat-col[data-slot="' + s + '"] [data-pad-ring]').dataset.key)`)) as string[];
+    await tap(2, 13);
+    const moved = await ringsNow();
+    expect([moved[0], moved[1], moved[3]]).toEqual(["card:0", "card:0", "card:0"]);
+    expect(moved[2]).toMatch(/^card:[1-9]$/);
+    for (let i = 0; i < 6 && (await ringsNow())[2] !== "card:0"; i++) await tap(2, 12);
+    expect(await ringsNow()).toEqual(["card:0", "card:0", "card:0", "card:0"]);
+    await tap(2, 0);
+    await page.waitForFunction(`document.querySelectorAll('.tv-seat-col[data-slot="2"] .tv-seat-row--sel').length === 1`, undefined, WAIT);
+    expect(truth(2).wallet).toBe(502);
+    await tap(2, 0);
+    await waitFor("seat 3 paid", () => truth(2).wallet < 502);
+    expect([0, 1, 3].map((i) => truth(i).wallet)).toEqual([500, 501, 503]);
+    await page.waitForFunction(`document.querySelector('.tv-seat-col[data-slot="2"] [data-testid="tv-seat-status"]').innerText.startsWith("Bought")`, undefined, WAIT);
+    for (let i = 0; i < 4; i++) await tap(i, 1);
+    await page.waitForFunction(`document.querySelectorAll('[data-testid="tv-seat-panel"]').length === 0 && document.querySelectorAll('[data-testid="tv-seat-line"]').length === 4`, undefined, WAIT);
+  }, 30_000);
+
   it("each survivor follows only its own controller and is drawn where the server has it; each plate prompts in its controller's words", async (ctx) => {
     if (!page) return ctx.skip();
     await until(`[0, 1, 2, 3].every((i) => s.hudModel.tv.seats[i].prompt !== "")`);
@@ -201,6 +241,7 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
 
   it("a wave: each seat's right stick fires its own survivor's weapon and kills", async (ctx) => {
     if (!page) return ctx.skip();
+    await new Promise((r) => setTimeout(r, world().balance.controls.pad.build.readyQuietMs + 100)); // 17.4: Ready after the seat's buttons were quiet
     for (let i = 0; i < 4; i++) await tap(i, 0);
     await waitFor("the wave", () => room!.state.phase === "wave");
     const w = world();
@@ -234,17 +275,19 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
   it("Start opens that seat's own menu on the TV and the others play on", async (ctx) => {
     if (!page) return ctx.skip();
     await tap(3, 9);
-    await page.locator('[data-testid="tv-seat-menu"][data-slot="3"]').waitFor({ timeout: 10_000 });
-    expect(await page.locator('[data-testid="tv-seat-menu"]').count()).toBe(1);
-    expect(await text("tv-seat-menu")).toMatch(/Back to game[\s\S]*Leave the game/);
-    expect(await run(`return document.querySelectorAll('[data-testid="pad-hints"], [data-pad-ring]').length;`)).toBe(0); // in the run too (17.2)
+    await page.locator('[data-testid="tv-seat-panel"][data-kind="menu"][data-slot="3"]').waitFor({ timeout: 10_000 });
+    expect(await page.locator('[data-testid="tv-seat-panel"]').count()).toBe(1);
+    expect(await text("tv-seat-panel")).toMatch(/Back to game[\s\S]*Leave the game/);
+    // 17.2's single-player strip stays off in the run too; the one ring is this seat's, on its menu's first line (17.4)
+    expect(await run(`return document.querySelectorAll('[data-testid="pad-hints"]').length;`)).toBe(0);
+    expect(await run(`return [...document.querySelectorAll("[data-pad-ring]")].map((e) => e.dataset.key);`)).toEqual(["Back to game"]);
     const x = [truth(0).x, truth(3).x];
     await run(`window.__axes(0, 1, 0, 0, 0); window.__axes(3, 1, 0, 0, 0);`);
     await waitFor("seat 1 walks on", () => truth(0).x - x[0]! > 1);
     expect(Math.abs(truth(3).x - x[1]!)).toBeLessThan(0.01); // the menu's seat stands still
     await run(`window.__axes(0, 0, 0, 0, 0); window.__axes(3, 0, 0, 0, 0);`);
     await tap(3, 1); // B closes
-    await page.waitForFunction(`document.querySelectorAll('[data-testid="tv-seat-menu"]').length === 0`, undefined, WAIT);
+    await page.waitForFunction(`document.querySelectorAll('[data-testid="tv-seat-panel"]').length === 0`, undefined, WAIT);
   }, 30_000);
 
   it("an unplugged controller's plate says so and the controller takes its seat back", async (ctx) => {
@@ -303,7 +346,29 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
 
     it("the TV's scene comes up with the keyboard's survivor played here", async (ctx) => {
       if (!kb) return ctx.skip();
-      await kb.waitForFunction(`(() => { const g = window.__game; const s = g.scene.isActive("Game") && g.scene.getScene("Game"); return s && s.host.tvSurvivors[0].ready && s.host.tvSurvivors[0].local && s.playerViews.get("p0") && s.hudModel.tv.seats[0].prompt === "Enter: Ready"; })()`, undefined, { ...WAIT, timeout: 28_000 });
+      await kb.waitForFunction(`(() => { const g = window.__game; const s = g.scene.isActive("Game") && g.scene.getScene("Game"); return s && s.host.tvSurvivors[0].ready && s.host.tvSurvivors[0].local && s.playerViews.get("p0") && document.querySelectorAll('[data-testid="tv-seat-panel"][data-kind="shop"]').length === 1; })()`, undefined, { ...WAIT, timeout: 28_000 });
+    }, 30_000);
+
+    it("Story 17.4: the keyboard seat's shop: the arrows move its ring, the mouse presses its rows", async (ctx) => {
+      if (!kb) return ctx.skip();
+      const me = r!.controller!.world.players.get("p0")!;
+      me.wallet = 700;
+      await kb.waitForFunction(`document.querySelector('[data-testid="tv-seat-money"]')?.innerText === "$700"`, undefined, WAIT);
+      await new Promise((res) => setTimeout(res, r!.controller!.world.balance.controls.pad.menu.openGuardMs + 100));
+      await kb.keyboard.press("ArrowDown");
+      await kb.waitForFunction(`document.querySelector("[data-pad-ring]")?.dataset.key === "card:1"`, undefined, WAIT);
+      await kb.keyboard.press("ArrowUp");
+      await kb.waitForFunction(`document.querySelector("[data-pad-ring]")?.dataset.key === "card:0"`, undefined, WAIT);
+      // the mouse is this seat's: a click picks a card, a second one buys it
+      await kb.locator('.tv-seat-row[data-key="card:0"]').click();
+      await kb.waitForFunction(`document.querySelectorAll(".tv-seat-row--sel").length === 1`, undefined, WAIT);
+      expect(me.wallet).toBe(700);
+      await kb.locator('.tv-seat-row[data-key="card:0"]').click();
+      await waitFor("the keyboard seat paid", () => me.wallet < 700);
+      // (re-review R2-L2: the answer's wait holds a buy, not Close: the click goes through at once)
+      await kb.locator('.tv-seat-row[data-key="close"]').click();
+      await kb.waitForFunction(`document.querySelectorAll('[data-testid="tv-seat-panel"]').length === 0`, undefined, WAIT);
+      await kb.waitForFunction(`window.__game.scene.getScene("Game").hudModel.tv.seats[0].prompt === "Enter: Ready"`, undefined, WAIT);
     }, 30_000);
 
     it("the keys walk, the mouse aims and fires through its own view, Esc opens its menu, Enter readies", async (ctx) => {
@@ -325,10 +390,11 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
       expect(me.lastAimY).toBeLessThan(-0.5);
       // Esc is its menu; Enter readies between waves
       await kb.keyboard.press("Escape");
-      await kb.locator('[data-testid="tv-seat-menu"][data-slot="0"]').waitFor({ timeout: 10_000 });
+      await kb.locator('[data-testid="tv-seat-panel"][data-kind="menu"][data-slot="0"]').waitFor({ timeout: 10_000 });
       expect(await kb.locator(".in-run-menu").count()).toBe(0); // the seat's menu, not the page's
       await kb.keyboard.press("Escape");
-      await kb.waitForFunction(`document.querySelectorAll('[data-testid="tv-seat-menu"]').length === 0`, undefined, WAIT);
+      await kb.waitForFunction(`document.querySelectorAll('[data-testid="tv-seat-panel"]').length === 0`, undefined, WAIT);
+      await new Promise((res) => setTimeout(res, r!.controller!.world.balance.controls.pad.build.readyQuietMs + 100)); // 17.4: Ready after a quiet moment
       await kb.keyboard.press("Enter");
       await waitFor("the wave", () => r!.state.phase === "wave");
       expect(kbErrors).toEqual([]);

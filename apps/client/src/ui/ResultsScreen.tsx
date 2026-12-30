@@ -16,7 +16,7 @@ import { INSTALL_TEXT, installHintStore, showInstallHint, type InstallPlatform }
 import { WEAR_TEXT, canWear, isWorn, wearButton } from "./wearItModel";
 import { wearItStore, type WearSnapshot } from "../net/wearItStore";
 import { tvSeats } from "../net/tvSeats";
-import { TvResultsHint } from "./TvSeatMenus";
+import { TvResultsSeats } from "./TvSeatPanels";
 import { TvClaims } from "./TvSeatCard";
 
 /**
@@ -175,7 +175,7 @@ export function ResultsScreen() {
   const foot = screen.tv ? (
     <>
       <TvClaims /> {/* Story 17.5b (GU A): a guest seat's code to keep this run's rewards */}
-      <TvResultsHint /> {/* Story 17.3: the seats' one button */}
+      <TvResultsSeats /> {/* Story 17.3: the seats' one button; 17.4: a card per seat */}
     </>
   ) : (
     <div class="rw-card__foot" data-order="report">

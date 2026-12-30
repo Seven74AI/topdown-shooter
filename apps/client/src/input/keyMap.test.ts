@@ -43,6 +43,20 @@ describe("Story 5.23: the key map", () => {
 });
 
 describe("Story 5.23: KeyboardMouse latches (AC 10–12)", () => {
+  it("Story 17.4 (review L3): the TV's keyboard seat: the arrows do not walk (they are its d-pad), WASD still does", () => {
+    const k = new KeyboardMouse();
+    k.keyDown("ArrowRight", false, "ArrowRight");
+    expect(k.moveVector().x).toBeGreaterThan(0); // everywhere else the arrows walk
+    k.keyUp("ArrowRight");
+    k.arrowsWalk = false;
+    expect(k.keyDown("ArrowRight", false, "ArrowRight")).toBe(false);
+    expect(k.keyDown("ArrowUp", false, "ArrowUp")).toBe(false);
+    expect([k.moveVector().x, k.moveVector().y]).toEqual([0, 0]);
+    k.keyUp("ArrowRight");
+    k.keyDown("KeyD", false, "d");
+    expect(k.moveVector().x).toBeGreaterThan(0);
+  });
+
   it("each building key latches once per press; auto-repeat and a held key add nothing; keyUp by code", () => {
     const k = new KeyboardMouse();
     expect(k.keyDown("KeyR", false, "r")).toBe(true);

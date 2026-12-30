@@ -5,6 +5,7 @@ import { PAD, type PadFamily } from "../input/gamepads";
 import { padPrompt } from "../input/padPrompts";
 import { TV_TEXT } from "../net/tvPage";
 import { lobbyStore, lobbyView, type LobbySnapshot } from "../net/lobbyStore";
+import { isOldCity } from "../net/savedRuns";
 import { seatSavedRuns } from "../net/tvLinkStore";
 import { TV_SEAT_TEXT, tvSeats, type TvSeatView, type TvSeatsSnapshot } from "../net/tvSeats";
 import { tvSettingsStore } from "../net/tvSettingsStore";
@@ -20,9 +21,9 @@ const BUTTON_TEXT = { retry: "Try again", refresh: "Refresh", here: "Use this sc
 const LEVELS = loadBalance().waves.difficulty;
 
 /** A seat's buttons in its controller's words (the keyboard: Enter, Backspace, Space). */
-export function seatWords(family: PadFamily | "kb"): { a: string; b: string; start: string } {
-  if (family === "kb") return { a: "Enter", b: "Backspace", start: "Space" };
-  return { a: padPrompt(family, PAD.a), b: padPrompt(family, PAD.b), start: padPrompt(family, PAD.start) };
+export function seatWords(family: PadFamily | "kb"): { a: string; b: string; start: string; y: string } {
+  if (family === "kb") return { a: "Enter", b: "Backspace", start: "Space", y: "Y" };
+  return { a: padPrompt(family, PAD.a), b: padPrompt(family, PAD.b), start: padPrompt(family, PAD.start), y: padPrompt(family, PAD.y) };
 }
 
 /** What a player's row says on the right (Story 17.3: a seat at this computer reads its own button). */
@@ -40,12 +41,14 @@ export function startLine(canStart: boolean, players: number, host: TvSeatView |
 }
 
 /**
- * Story 17.3 (B15): the host's saved games on the TV, picked with the computer's mouse (17.4 brings them to the
- * controller). Asked with the HOST SEAT's own identity (Story 17.5b, B17: its account's play-only token, or its guest's;
+ * Story 17.3 (B15): the host's saved games on the TV, picked with the computer's mouse. Story 17.4 (B11): and with the
+ * host seat's controller: Y opens the list, ▲ ▼ and A pick (the ring starts on Close), B closes (`TvSeats.lobbyFrame`).
+ * Asked with the HOST SEAT's own identity (Story 17.5b, B17: its account's play-only token, or its guest's;
  * `who` changes when another player or another guest takes the host's chair); the pick goes through that seat's connection.
  */
-function TvSavedGames({ lobby, chair, who }: { lobby: LobbySnapshot; chair: number; who: string }) {
-  const [open, setOpen] = useState(false);
+function TvSavedGames({ lobby, chair, who, seats, y }: { lobby: LobbySnapshot; chair: number; who: string; seats: TvSeatsSnapshot; y: string }) {
+  const [mouseOpen, setOpen] = useState(false);
+  const open = mouseOpen || seats.savesOpen;
   const [list, setList] = useState<readonly SavedRunSummary[] | null | undefined>(undefined);
   const [busy, setBusy] = useState("");
   useEffect(() => {
@@ -64,6 +67,11 @@ function TvSavedGames({ lobby, chair, who }: { lobby: LobbySnapshot; chair: numb
     setBusy("");
     if (lobby.resumeWave > 0) setOpen(false);
   }, [lobby.resumeWave]);
+  // the controller's list is this one (the same order); gone with the host row
+  useEffect(() => {
+    tvSeats.setSaves(list ? list.map((r) => (isOldCity(r) ? "" : r.id)) : []); // (an old city's Resume is off: "" is never sent)
+  }, [list]);
+  useEffect(() => () => tvSeats.setSaves([]), []);
   useEffect(() => {
     if (busy === "") return;
     const id = setTimeout(() => setBusy(""), 5000); // the answer (or the refusal's line) normally comes at once
@@ -72,7 +80,7 @@ function TvSavedGames({ lobby, chair, who }: { lobby: LobbySnapshot; chair: numb
   if (lobby.resumeWave > 0) {
     return (
       <button type="button" class="btn btn--secondary btn--small" data-testid="tv-saves-cancel" onClick={() => tvSeats.resumeSaved("")}>
-        Start a new game instead
+        Start a new game instead{y !== "" ? ` (${y})` : ""}
       </button>
     );
   }
@@ -80,14 +88,20 @@ function TvSavedGames({ lobby, chair, who }: { lobby: LobbySnapshot; chair: numb
   return (
     <div class="tv__saves">
       <button type="button" class="btn btn--secondary btn--small" aria-expanded={open} data-testid="tv-saves-open" onClick={() => setOpen(!open)}>
-        Saved games ({list.length})
+        Saved games ({list.length}){y !== "" ? ` · ${y}` : ""}
       </button>
       {open && (
         <ul class="saved-games__list tv-saves tv__saves-list" data-testid="tv-saves">
-          {list.map((r) => (
+          {seats.savesOpen && (
+            <li class="saved-games__row tv__saves-close" data-pad-ring={seats.savesRing === 0 ? "" : undefined} data-testid="tv-saves-close">
+              Close
+            </li>
+          )}
+          {list.map((r, i) => (
             <SavedRunRow
               key={r.id}
               run={r}
+              ring={seats.savesOpen && seats.savesRing === i + 1}
               disabled={busy !== ""}
               busy={busy === r.id}
               onResume={() => {
@@ -105,8 +119,8 @@ function TvSavedGames({ lobby, chair, who }: { lobby: LobbySnapshot; chair: numb
 /**
  * Story 16.2 (AC 1): the TV page's lobby (`/tv`). Story 17.3: every controller that presses A / ✕ gets a seat (and the
  * keyboard, with Enter); a seat readies with A, leaves with B, and the host's seat starts with Start / Options. No QR
- * code any more: the small game code stays for a phone joining by code (until 17.6). The host's other choices
- * (difficulty, a saved game) are picked with the computer's mouse until Story 17.4.
+ * code any more: the small game code stays for a phone joining by code (until 17.6). Story 17.4: the host's other
+ * choices are its seat's too: ◀ ▶ the difficulty, Y the saved games (the computer's mouse still works).
  */
 export function TvScreen() {
   const [screen, setScreen] = useState<UiScreen>(uiStore.get());
@@ -198,7 +212,10 @@ export function TvScreen() {
             {host && lobby.phase === "lobby" && (
               <div class="tv__host-row" data-testid="tv-host">
                 {lobby.resumeWave === 0 && (
-                  <div class="tv__levels" role="group" aria-label="Difficulty">
+                  <div class="tv__levels" role="group" aria-label="Difficulty" data-testid="tv-levels">
+                    <span class="tv__levels-keys" aria-hidden="true">
+                      ◀ ▶
+                    </span>
                     {levels.map((d) => (
                       <button key={d.level} type="button" class={`btn btn--small ${d.state === "selected" ? "" : "btn--secondary"}`} disabled={!d.pickable && d.state !== "selected"} aria-pressed={d.state === "selected"} title={d.line} onClick={() => tvSeats.pickDifficulty(d.level)}>
                         {d.name}
@@ -206,7 +223,7 @@ export function TvScreen() {
                     ))}
                   </div>
                 )}
-                <TvSavedGames lobby={lobby} chair={host.chair} who={`${host.name}:${host.signedIn}:${host.state}`} />
+                <TvSavedGames lobby={lobby} chair={host.chair} who={`${host.name}:${host.signedIn}:${host.state}`} seats={seats} y={seatWords(host.family).y} />
               </div>
             )}
           </div>

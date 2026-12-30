@@ -2,7 +2,7 @@ import { C2S, CLOSE_REMOVED, S2C, loadBalance, type RunStateView } from "@topdow
 import { describe, expect, it } from "vitest";
 import { DUALSENSE_ID, FakeGamepad, PAD } from "../input/fakeGamepad";
 import { KB_CHAIR, makeTvChairStore, seatName } from "./tvChairStore";
-import { KB_PAD, SEAT_BTN, TV_SEAT_TEXT, TvSeats, type SeatJoinResult, type SeatRoom } from "./tvSeats";
+import { KB_PAD, SEAT_BTN, TV_SEAT_TEXT, TvSeats, seatKeyOf, type SeatJoinResult, type SeatRoom } from "./tvSeats";
 
 const balance = loadBalance();
 
@@ -90,6 +90,130 @@ function setup(roomId = "ABCD") {
   };
   return env;
 }
+
+describe("Story 17.4: the host's choices by its seat's controller", () => {
+  const two = async () => {
+    const e = setup();
+    for (const i of [0, 1]) {
+      e.pads[i] = new FakeGamepad(i);
+      await e.press(i, PAD.a);
+    }
+    return e;
+  };
+  it("◀ ▶ pick the next open difficulty from the host's seat only; nothing while a saved game is picked", async () => {
+    const e = await two();
+    Object.assign(e.state, { difficulty: 0, difficultyOpen: 0b101 });
+    await e.press(1, PAD.right);
+    expect(e.rooms[1]!.sent).toEqual([]);
+    await e.press(0, PAD.right);
+    expect(e.rooms[0]!.sent).toEqual([[C2S.LOBBY_DIFFICULTY, { level: 2 }]]); // Hard is locked: stepped over
+    Object.assign(e.state, { difficulty: 2 });
+    await e.press(0, PAD.right); // nothing further
+    await e.press(0, PAD.left);
+    expect(e.rooms[0]!.sent.slice(1)).toEqual([[C2S.LOBBY_DIFFICULTY, { level: 0 }]]);
+    Object.assign(e.state, { difficulty: 0, difficultyOpen: 0b001 });
+    await e.press(0, PAD.right);
+    expect(e.rooms[0]!.sent).toHaveLength(2); // nothing else is open
+    Object.assign(e.state, { difficultyOpen: 0b111, resumeWave: 3 });
+    await e.press(0, PAD.right);
+    expect(e.rooms[0]!.sent).toHaveLength(2); // a saved game has its own
+  });
+
+  it("Y opens the host's saved games on Close; ▲ ▼ move, A opens the ringed game, B and Y close; the list's buttons act on nothing else", async () => {
+    const e = await two();
+    await e.press(0, PAD.y);
+    expect(e.seats.get().savesOpen).toBe(false); // no saved game: nothing to open
+    e.seats.setSaves(["s1", "s2"]);
+    await e.press(1, PAD.y);
+    expect(e.seats.get().savesOpen).toBe(false); // not the host's seat
+    await e.press(0, PAD.y);
+    expect(e.seats.get()).toMatchObject({ savesOpen: true, savesRing: 0 });
+    await e.press(0, PAD.a); // A on Close: closes, and readies nobody
+    expect(e.seats.get().savesOpen).toBe(false);
+    expect(e.rooms[0]!.sent).toEqual([]);
+    await e.press(0, PAD.y);
+    await e.press(0, PAD.up);
+    expect(e.seats.get().savesRing).toBe(0);
+    for (let k = 0; k < 4; k++) await e.press(0, PAD.down);
+    expect(e.seats.get().savesRing).toBe(2); // stops at the last line
+    await e.press(0, PAD.b);
+    expect(e.seats.get().savesOpen).toBe(false);
+    expect(e.seats.seats).toHaveLength(2); // B closed the list: the host did not leave its seat
+    await e.press(0, PAD.y);
+    expect(e.seats.get().savesRing).toBe(0); // every opening starts on Close
+    await e.press(0, PAD.down);
+    // the other seat still has its own buttons meanwhile
+    await e.press(1, PAD.a);
+    expect(e.rooms[1]!.sent).toEqual([[C2S.LOBBY_SET_READY, { ready: true }]]);
+    // the list changes under the ring: back on Close, so an A meant for a game opens nothing
+    e.seats.setSaves(["s2"]);
+    await e.frame();
+    expect(e.seats.get().savesRing).toBe(0);
+    await e.press(0, PAD.down);
+    await e.press(0, PAD.a);
+    expect(e.rooms[0]!.sent).toEqual([[C2S.LOBBY_RESUME, { savedRunId: "s2" }]]);
+    expect(e.seats.get().savesOpen).toBe(false);
+    // a saved game is picked: Y is "Start a new game instead"
+    Object.assign(e.state, { resumeWave: 2 });
+    await e.press(0, PAD.y);
+    expect(e.rooms[0]!.sent[1]).toEqual([C2S.LOBBY_RESUME, { savedRunId: "" }]);
+    expect(e.seats.get().savesOpen).toBe(false);
+  });
+
+  it("the list closes when the host's seat is gone or the lobby is over", async () => {
+    const e = await two();
+    e.seats.setSaves(["s1"]);
+    await e.press(0, PAD.y);
+    expect(e.seats.get().savesOpen).toBe(true);
+    Object.assign(e.state, { hostSlot: 3 });
+    await e.frame();
+    expect(e.seats.get().savesOpen).toBe(false);
+  });
+
+  it("review L5: a game whose Resume is off opens nothing; the list closes once a game is picked; a second B of the mash that closed it does not leave the seat", async () => {
+    const e = await two();
+    e.seats.setSaves(["", "s2"]); // the first is an old city: its Resume is off
+    await e.press(0, PAD.y);
+    await e.press(0, PAD.down);
+    expect(e.seats.get().savesRing).toBe(1);
+    await e.press(0, PAD.a);
+    expect(e.rooms[0]!.sent).toEqual([]);
+    expect(e.seats.get().savesOpen).toBe(true); // nothing sent, the list stays
+    // B closes the list; B again at once (the same mash) keeps the seat; after a moment B leaves as before
+    await e.press(0, PAD.b);
+    expect(e.seats.get().savesOpen).toBe(false);
+    for (let k = 0; k < 5; k++) await e.press(0, PAD.b);
+    expect(e.seats.seats).toHaveLength(2);
+    // the picked game closes an open list (the mouse picked it, or another answer came)
+    await e.frame(balance.controls.pad.menu.openGuardMs / 1000 + 0.05);
+    await e.press(0, PAD.y);
+    expect(e.seats.get().savesOpen).toBe(true);
+    Object.assign(e.state, { resumeWave: 4 });
+    await e.frame();
+    expect(e.seats.get().savesOpen).toBe(false);
+    Object.assign(e.state, { resumeWave: 0 });
+    await e.frame(balance.controls.pad.menu.openGuardMs / 1000 + 0.05);
+    await e.press(0, PAD.b);
+    expect(e.seats.seats).toHaveLength(1); // B is Leave again
+  });
+
+  it("the keyboard seat has the same buttons: arrows, Z; and its ping keys are taken once", async () => {
+    const e = setup();
+    e.seats.sitKeyboard();
+    await e.frame();
+    Object.assign(e.state, { difficulty: 0, difficultyOpen: 0b011 });
+    e.seats.key(SEAT_BTN.right);
+    await e.frame();
+    expect(e.rooms[0]!.sent).toEqual([[C2S.LOBBY_DIFFICULTY, { level: 1 }]]);
+    e.seats.setSaves(["s1"]);
+    e.seats.key(SEAT_BTN.y);
+    await e.frame();
+    expect(e.seats.get().savesOpen).toBe(true);
+    e.seats.keyPing(2);
+    expect(e.seats.takeKbPing()).toBe(2);
+    expect(e.seats.takeKbPing()).toBe(-1);
+  });
+});
 
 describe("Story 17.3: the TV's controller seats", () => {
   it("A opens a seat in the next free chair, one join at a time; a controller first seen with A held sits down too", async () => {
@@ -363,5 +487,56 @@ describe("Story 17.3: the TV's controller seats", () => {
     expect(e.store.loadSeats()).toBeNull();
     await e.press(0, PAD.a); // no room: no seat
     expect(e.joins).toHaveLength(1);
+  });
+
+  it("re-review RL2: the run's end reaches every seat (its shop offer is forgotten) through a frame without a state, and from Results to anything", async () => {
+    const e = setup();
+    for (const i of [0, 1]) {
+      e.pads[i] = new FakeGamepad(i);
+      await e.press(i, PAD.a);
+    }
+    const req = e.seats.seats[0]!.req!;
+    let ends = 0;
+    const real = req.endRun.bind(req);
+    req.endRun = () => {
+      ends++;
+      real();
+    };
+    const to = async (phase: string | undefined): Promise<void> => {
+      Object.assign(e.state, { phase });
+      await e.frame();
+    };
+    await to("build");
+    await to("wave");
+    expect(ends).toBe(0);
+    await to("results");
+    await to(undefined); // the screen has no state for a frame
+    await to("lobby");
+    expect(ends).toBe(1);
+    await to("build");
+    await to("results");
+    await to("build"); // Results left for a run at once
+    expect(ends).toBe(2);
+    await to(undefined);
+    await to("build");
+    expect(ends).toBe(2); // a frame without a state inside a run ends nothing
+  });
+
+  it("re-review RL3: the keyboard seat's X and Y are the keys marked X and Y on every layout; Z is Y only where it does not walk", () => {
+    // QWERTY
+    expect(seatKeyOf("KeyX", "x")).toBe(SEAT_BTN.x);
+    expect(seatKeyOf("KeyY", "y")).toBe(SEAT_BTN.y);
+    expect(seatKeyOf("KeyZ", "Z")).toBe(SEAT_BTN.y);
+    // AZERTY: the key marked Z is KeyW (walk up): not a button; Y and X are where they are marked
+    expect(seatKeyOf("KeyW", "z")).toBeUndefined();
+    expect(seatKeyOf("KeyY", "y")).toBe(SEAT_BTN.y);
+    expect(seatKeyOf("KeyX", "x")).toBe(SEAT_BTN.x);
+    // QWERTZ: the key marked Y is KeyZ, the key marked Z is KeyY: both are Y
+    expect(seatKeyOf("KeyZ", "y")).toBe(SEAT_BTN.y);
+    expect(seatKeyOf("KeyY", "z")).toBe(SEAT_BTN.y);
+    // the rest by position
+    expect([seatKeyOf("Enter", "Enter"), seatKeyOf("Backspace", "Backspace"), seatKeyOf("Space", " "), seatKeyOf("ArrowDown", "ArrowDown")]).toEqual([SEAT_BTN.a, SEAT_BTN.b, SEAT_BTN.start, SEAT_BTN.down]);
+    expect(seatKeyOf("KeyW", "w")).toBeUndefined();
+    expect(seatKeyOf("KeyQ", "a")).toBeUndefined();
   });
 });
