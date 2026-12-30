@@ -3,7 +3,7 @@
 
 # Story 17.6: Remove the phone controllers
 
-Status: review
+Status: done
 
 ## Story
 
@@ -166,3 +166,11 @@ See the PR's file list (about 85 files; 33 deleted). New files: `apps/server/src
 - 2026-12-30: story written and built (builder session). Merged `story-17-4` (with master: 17.5b); PR #124.
 - 2026-12-30: review fixes M1, L2, L3, L4 (part), L5, L6, L7.
 - 2026-12-30: re-review L-a (test only).
+
+## Main session close-out (2026-12-30)
+
+- Full review at 4169de4: no high, 1 medium (no lagged test left for a TV room), 8 lows; proven on a real server: 4 seats at 150 +/- 20 ms, 12/12 kills on the TV's picture, 0 snaps, 0 drops; the door in every phase. Fix 756a5f5.
+- Narrow re-review round 1: clean except one test-only low (L-a). Fix a639ba8 (test only).
+- Main-session check of a639ba8: read the diff (the lagged case now asserts every seat input is stamped with a TV view tick behind the server's); CI green (gate + 10 jobs); merged as b4d3778b (PR #124).
+- Logged in deferred-work.md: L1 (two phones joining at the same instant as a seat can lock the room for a moment), L8 (the gear over the notice), B8 (the small game code still on the TV lobby: the designer's call).
+- Not verified: real controllers, a real TV, a real phone.
