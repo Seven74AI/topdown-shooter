@@ -53,7 +53,7 @@ export function InRunMenu() {
             {busy ? SAVE_TEXT.saving : SAVE_TEXT.save}
           </button>
           {/* Review M4: Cancel always works (it closes the confirm; the server's answer, if any, still lands). */}
-          <button type="button" class="btn btn--secondary" autofocus disabled={saving === "saved"} onClick={() => uiStore.request("menu", "cancel")}>
+          <button type="button" class="btn btn--secondary" autofocus data-pad-back disabled={saving === "saved"} onClick={() => uiStore.request("menu", "cancel")}>
             {MENU_TEXT.cancel}
           </button>
         </div>
@@ -70,7 +70,7 @@ export function InRunMenu() {
           <button type="button" class="btn btn--danger" onClick={() => uiStore.request("menu", "confirm")}>
             {MENU_TEXT.leave}
           </button>
-          <button type="button" class="btn btn--secondary" autofocus onClick={() => uiStore.request("menu", "cancel")}>
+          <button type="button" class="btn btn--secondary" autofocus data-pad-back onClick={() => uiStore.request("menu", "cancel")}>
             {MENU_TEXT.cancel}
           </button>
         </div>
@@ -97,7 +97,7 @@ export function InRunMenu() {
           >
             {MENU_TEXT.remove}
           </button>
-          <button type="button" class="btn btn--secondary" autofocus onClick={() => uiStore.request("menu", "cancel")}>
+          <button type="button" class="btn btn--secondary" autofocus data-pad-back onClick={() => uiStore.request("menu", "cancel")}>
             {MENU_TEXT.cancel}
           </button>
         </div>
@@ -128,7 +128,7 @@ export function InRunMenu() {
         </div>
         <p class="in-run-menu__note st-hint">{SETTINGS_TEXT.inRunDeleteNote}</p>
         <div class="in-run-menu__items">
-          <button type="button" class="btn btn--secondary in-run-menu__back" onClick={() => uiStore.request("menu", "back")}>
+          <button type="button" class="btn btn--secondary in-run-menu__back" data-pad-back onClick={() => uiStore.request("menu", "back")}>
             {MENU_TEXT.back}
           </button>
         </div>
@@ -171,7 +171,7 @@ export function InRunMenu() {
           ))}
         </ul>
         <div class="in-run-menu__items">
-          <button type="button" class="btn btn--secondary in-run-menu__back" autofocus onClick={() => uiStore.request("menu", "back")}>
+          <button type="button" class="btn btn--secondary in-run-menu__back" autofocus data-pad-back onClick={() => uiStore.request("menu", "back")}>
             {MENU_TEXT.back}
           </button>
         </div>
@@ -204,6 +204,7 @@ export function InRunMenu() {
                 autofocus={i === 0}
                 disabled={!enabled}
                 data-testid={`menu-${item.id}`}
+                data-pad-back={item.action === "resume" ? true : undefined}
                 onClick={() => enabled && uiStore.request("menu", item.action)}
               >
                 {item.label}

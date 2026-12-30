@@ -89,7 +89,7 @@ export function SettingsScreen() {
             <button type="submit" class="btn btn--danger" disabled={!ready} aria-busy={busy} data-testid="settings-delete-confirm">
               {busy ? SETTINGS_TEXT.deleting : SETTINGS_TEXT.confirm}
             </button>
-            <button type="button" class="btn btn--secondary" autofocus disabled={busy} onClick={back}>
+            <button type="button" class="btn btn--secondary" autofocus data-pad-back disabled={busy} onClick={back}>
               {SETTINGS_TEXT.cancel}
             </button>
           </div>
@@ -102,7 +102,7 @@ export function SettingsScreen() {
     <div class="menu ph st" role="dialog" aria-labelledby="st-title" data-testid="settings-screen">
       <div class="ph-frame">
         <header class="ph-head">
-          <button type="button" class="ph-back" aria-label={SETTINGS_TEXT.back} onClick={back}>
+          <button type="button" class="ph-back" data-pad-back aria-label={SETTINGS_TEXT.back} onClick={back}>
             <span aria-hidden="true">‹</span>
           </button>
           <h1 id="st-title" class="ph-title">

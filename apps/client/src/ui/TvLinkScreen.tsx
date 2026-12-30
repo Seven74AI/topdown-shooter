@@ -81,7 +81,7 @@ export function TvLinkView({ screen }: { screen: AccountScreenState }) {
                 {phase.text}
               </h1>
               <div class="ac-card__row">
-                <button type="button" class="ph-btn ph-btn--confirm ac-btn" onClick={() => goBack(screen)} data-testid="tvl-close">
+                <button type="button" data-pad-back class="ph-btn ph-btn--confirm ac-btn" onClick={() => goBack(screen)} data-testid="tvl-close">
                   {TV_TEXT.close}
                 </button>
               </div>
@@ -98,7 +98,7 @@ export function TvLinkView({ screen }: { screen: AccountScreenState }) {
                 </p>
               ) : null}
               <div class="ac-card__row">
-                <button type="button" class="ph-btn ac-btn" disabled={busy} onClick={() => goBack(screen)} data-testid="tvl-no">
+                <button type="button" data-pad-back class="ph-btn ac-btn" disabled={busy} onClick={() => goBack(screen)} data-testid="tvl-no">
                   {TV_TEXT.noThanks}
                 </button>
                 <button
@@ -143,7 +143,7 @@ export function TvLinkView({ screen }: { screen: AccountScreenState }) {
                 </p>
               ) : null}
               <div class="ac-card__row">
-                <button type="button" class="ph-btn ac-btn" disabled={busy} onClick={() => answer(refuseTicket(t.ticketId), () => goBack(screen))} data-testid="tvl-no">
+                <button type="button" data-pad-back class="ph-btn ac-btn" disabled={busy} onClick={() => answer(refuseTicket(t.ticketId), () => goBack(screen))} data-testid="tvl-no">
                   {TV_TEXT.no}
                 </button>
                 <button type="button" class="ph-btn ph-btn--confirm ac-btn" disabled={busy} aria-busy={busy} onClick={() => answer(approveTicket(t.ticketId, remember), () => setPhase({ k: "done", text: TV_TEXT.signedIn }))} data-testid="tvl-yes">
@@ -166,7 +166,7 @@ export function TvLinkView({ screen }: { screen: AccountScreenState }) {
     <div class="menu ph ac" role="dialog" aria-labelledby="ac-title" data-testid="tv-code">
       <div class="ph-frame">
         <header class="ph-head ac-head">
-          <button type="button" class="ph-back" aria-label={ACCOUNT_TEXT.back} onClick={() => goBack(screen)} data-testid="ac-back">
+          <button type="button" data-pad-back class="ph-back" aria-label={ACCOUNT_TEXT.back} onClick={() => goBack(screen)} data-testid="ac-back">
             <span aria-hidden="true">‹</span>
           </button>
           <h1 id="ac-title" class="ph-title ac-title">
@@ -268,7 +268,7 @@ export function TvListView({ screen }: { screen: AccountScreenState }) {
     <div class="menu ph ac" role="dialog" aria-labelledby="ac-title" data-testid="tv-list">
       <div class="ph-frame">
         <header class="ph-head ac-head">
-          <button type="button" class="ph-back" aria-label={ACCOUNT_TEXT.back} onClick={() => goBack(screen)} data-testid="ac-back">
+          <button type="button" data-pad-back class="ph-back" aria-label={ACCOUNT_TEXT.back} onClick={() => goBack(screen)} data-testid="ac-back">
             <span aria-hidden="true">‹</span>
           </button>
           <h1 id="ac-title" class="ph-title ac-title">

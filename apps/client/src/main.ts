@@ -50,6 +50,7 @@ import { linkStore } from "./net/linkMonitor";
 import { NET_PROTOCOL_VERSION, RECONNECT, shouldRescueReload } from "@topdown/shared";
 import { signalBootLoader } from "./ui/bootLoaderSignal";
 import { installHintStore } from "./install/installHint";
+import { padMenu } from "./ui/padMenu";
 import "./ui/overlay.css";
 
 // Story 9.7a (AC 5): start fetching the HUD's Oswald faces now (the start screen shows first), so a run's HUD text is
@@ -396,6 +397,8 @@ if (tvTicket !== null) {
   });
 }
 if (ui) render(h(App, { joinCode: joinCode !== null && isRoomCode(joinCode) ? joinCode : null }), ui);
+// Story 17.2: the controller in the menus (one focus over the overlay). Not on the TV page: its seats are Stories 17.3 / 17.4.
+if (!tvPage) padMenu().start();
 if (tvPage) startSoundUntouched(soundWaits.set); // Story 16.6
 if (tvPage) openTv(tvReloadStore.note()); // Story 16.2: a TV room, or this tab's one after a reload
 else resumeSavedSeat(); // Story 8.1: a reload mid-run takes its seat back

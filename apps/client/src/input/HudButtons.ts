@@ -47,6 +47,14 @@ export class HudButtons {
     return route;
   }
 
+  /** Story 17.2: presses a shown button without a pointer (the controller's A on the ringed button). False = not shown. */
+  press(id: string): boolean {
+    const r = this.get(id);
+    if (!r || !r.visible) return false;
+    this.handlers.get(id)?.();
+    return true;
+  }
+
   /** Story 5.21: the button a pointer at (x, y) would press (without pressing it), or null. */
   hit(x: number, y: number, screenWidth: number): string | null {
     const route = routePointer(x, y, this.rects, screenWidth);

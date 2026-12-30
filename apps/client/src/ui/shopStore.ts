@@ -171,6 +171,9 @@ export const SHOP_TEXT = {
   /** Story 16.7: on a controller the buildings are on the TV. */
   repairHintController: "Repair: stand by a building (50 % of its price)",
   barricadeHint: "Upgrade a barricade: tap one of yours",
+  /** Story 17.2: with a controller as the input (d-pad ▼ selects the building I stand by). */
+  repairHintPad: "Repair: stand by a building and press ▼ (50 % of its price)",
+  barricadeHintPad: "Upgrade a barricade: stand by one of yours and press ▼",
   barricadeHintController: "Upgrade a barricade: stand by one of yours",
   weapon: "Weapon",
   gearKind: "Gear",

@@ -172,7 +172,7 @@ export function LobbyScreen() {
         </div>
         )
       ) : (
-        <button type="button" class="lobby__panel lobby__district" style={place(L.district)} aria-label={`District ${pickedName}, difficulty ${difficultyName(lobby.difficulty)}. ${view.isHost ? "Change" : "See"} districts`} aria-expanded={sheet} onClick={() => {
+        <button type="button" class="lobby__panel lobby__district" style={place(L.district)} aria-label={`District ${pickedName}, difficulty ${difficultyName(lobby.difficulty)}. ${view.isHost ? "Change" : "See"} districts`} aria-expanded={sheet} data-pad-back={sheet ? true : undefined} onClick={() => {
             if (saves.sheet) saves.toggle();
             setSheet(!sheet);
           }}>
@@ -188,7 +188,7 @@ export function LobbyScreen() {
         Progress
       </button>
       {sheet && (
-        <section class="lobby__panel district-sheet" style={place(L.sheet.panel)} aria-label="Districts" data-testid="district-sheet">
+        <section class="lobby__panel district-sheet" style={place(L.sheet.panel)} aria-label="Districts" data-testid="district-sheet" data-pad-layer="districts">
           <ul class="district-sheet__cards">
             {cards.map((d, i) => {
               const at = L.sheet.cards[i];
@@ -401,7 +401,7 @@ export function LobbyScreen() {
             >
               {MENU_TEXT.remove}
             </button>
-            <button type="button" class="btn btn--secondary" autofocus onClick={() => setConfirmRemove(null)}>
+            <button type="button" class="btn btn--secondary" autofocus data-pad-back onClick={() => setConfirmRemove(null)}>
               {MENU_TEXT.cancel}
             </button>
           </div>
