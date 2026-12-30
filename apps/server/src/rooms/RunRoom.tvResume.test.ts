@@ -7,7 +7,7 @@ import { countRunRewards, savedRunStatus } from "../db/testQueries";
 import { setRoomSaves } from "../run/roomSaves";
 import { bootTestServer } from "../test/bootTestServer";
 import { SAVE_SECRET, joinOptions, lobby, newPlayer, start, supplies, type Lobby, type Player } from "../test/saveKit";
-import { listenPhone, startTv, tvLobby, worldOf, type TvRoom } from "../test/screenKit";
+import { listenPhone, seatOptions, startTv, tvLobby, worldOf, type TvRoom } from "../test/screenKit";
 import type { RunRoom } from "./RunRoom";
 
 /** Story 16.8 (AC 7–9): a saved run opened in a TV room's lobby from the host's phone, with the database's answer early, late or lost. */
@@ -120,9 +120,9 @@ describe("a saved run in the TV's lobby", () => {
       expect(playersOf(c.state)).toEqual({ p0: ["Ana", 0, false], p1: ["Bo", 1, false], p3: ["Di", 3, true] });
       expect(c.state.hostSlot).toBe(1);
     }
-    await vi.waitFor(() => expect(t.inbox.map((x) => x.joined.at(-1))).toEqual([1, 3, 0].map((slot) => ({ playerId: `p${slot}`, slot, tickRateHz: 20, controller: true }))));
+    await vi.waitFor(() => expect(t.inbox.map((x) => x.joined.at(-1))).toEqual([1, 3, 0].map((slot) => ({ playerId: `p${slot}`, slot, tickRateHz: 20 }))));
     // Cy scans the code after the tap
-    const c = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, joinOptions("join", cy));
+    const c = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, seatOptions(cy, t.tvToken));
     t.phones.push(c);
     t.inbox.push(listenPhone(c));
     expect(seats(t.room)).toEqual({ Bo: "p1", Di: "p3", Ana: "p0", Cy: "p2" });
@@ -142,11 +142,11 @@ describe("a saved run in the TV's lobby", () => {
     const t = await tvWith([ana, bo]);
     tap(t, id);
     await resumed(t);
-    await expect(colyseus.sdk.joinById(t.tv.roomId, joinOptions("join", cy))).rejects.toThrow("removed"); // that run's ban
+    await expect(colyseus.sdk.joinById(t.tv.roomId, seatOptions(cy, t.tvToken))).rejects.toThrow("removed"); // that run's ban
     tap(t, "");
     await vi.waitFor(() => expect(t.room.state.resumeWave).toBe(0));
     await free(id);
-    const phone = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, joinOptions("join", cy)); // not this room's
+    const phone = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, seatOptions(cy, t.tvToken)); // not this room's
     await phone.leave(true);
     const own = await lobby(colyseus, [bo], id); // Bo opens it as a phone game meanwhile
     expect(own.room.state.resumeWave).toBe(1);
@@ -222,11 +222,11 @@ describe("a saved run in the TV's lobby", () => {
     await vi.waitFor(() => expect(t.room.state.phase).toBe("lobby"));
     tap(t, b);
     await resumed(t);
-    await expect(colyseus.sdk.joinById(t.tv.roomId, joinOptions("join", di))).rejects.toThrow("removed");
+    await expect(colyseus.sdk.joinById(t.tv.roomId, seatOptions(di, t.tvToken))).rejects.toThrow("removed");
     tap(t, "");
     await vi.waitFor(() => expect(t.room.state.resumeWave).toBe(0));
-    await expect(colyseus.sdk.joinById(t.tv.roomId, joinOptions("join", cy))).rejects.toThrow("removed");
-    await colyseus.sdk.joinById(t.tv.roomId, joinOptions("join", di));
+    await expect(colyseus.sdk.joinById(t.tv.roomId, seatOptions(cy, t.tvToken))).rejects.toThrow("removed");
+    await colyseus.sdk.joinById(t.tv.roomId, seatOptions(di, t.tvToken));
     expect(seats(t.room)).toEqual({ Ana: "p0", Di: "p1" });
   });
 
@@ -496,7 +496,7 @@ describe("the claim's answer comes late", () => {
     const [cy] = (await people("Cy")) as [Player];
     const { t, id, bo, go, claims } = await waiting();
     tap(t, id);
-    for (const p of [cy, bo]) await colyseus.sdk.joinById(t.tv.roomId, joinOptions("join", p)); // Cy sits in Bo's place, Bo in the third
+    for (const p of [cy, bo]) await colyseus.sdk.joinById(t.tv.roomId, seatOptions(p, t.tvToken)); // Cy sits in Bo's place, Bo in the third
     expect(seats(t.room)).toEqual({ Ana: "p0", Cy: "p1", Bo: "p2" });
     go();
     await resumed(t);
@@ -629,7 +629,7 @@ it("everyone has left and the save is being written: nobody gets into the closin
   const tick = worldOf(t.room).tick;
   await new Promise((r) => setTimeout(r, 300));
   expect(worldOf(t.room).tick).toBe(tick); // review L2: nobody plays any more, the World stands still
-  await expect(colyseus.sdk.joinById<RunStateView>(t.tv.roomId, joinOptions("join", ana))).rejects.toThrow("run_started");
+  await expect(colyseus.sdk.joinById<RunStateView>(t.tv.roomId, seatOptions(ana, t.tvToken))).rejects.toThrow("run_started");
   go();
   await vi.waitFor(() => expect(t.tvIn.shutdown).toEqual(["Everyone left. The run is saved for 7 days."]));
   await free(id);

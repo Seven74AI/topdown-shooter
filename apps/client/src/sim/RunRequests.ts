@@ -7,7 +7,7 @@ const REFUSAL_RING = 8;
 
 /**
  * What a player asks the server for in a run (Ready, vote, ping, placing, repairing, shopping), and its answers until
- * someone takes them. Shared by the phone game (`NetSimHost`) and the TV mode controller (`ControllerHost`, Story 16.7).
+ * someone takes them. Used by the game's host (`NetSimHost`) and by each seat at a TV (`net/tvSeatRequests.ts`).
  */
 /** What the requests need of a connection (the phone game's `NetSession` has it all; Story 17.4: a TV seat's own connection too). */
 export type RequestSession = Pick<NetSession, "onBuildingRefused" | "onShopAnswer" | "onRepairRefused" | "onUpgradeRefused" | "onSellRefused" | "onMoveRefused" | "latestOffer"> & {

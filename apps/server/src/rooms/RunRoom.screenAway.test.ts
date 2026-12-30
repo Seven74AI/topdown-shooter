@@ -8,8 +8,8 @@ import { hashGuestToken } from "../run/lobby";
 import { savedRunsRepo, type SavedRunsRepo } from "../db/savedRunsRepo";
 import { setRoomSaves } from "../run/roomSaves";
 import { bootTestServer } from "../test/bootTestServer";
-import { SAVE_SECRET, hex, joinOptions, newPlayer, supplies } from "../test/saveKit";
-import { autoReconnect, cut, keepSending, listenTv, reportTick, sleep, startTv, tvLobby, tvOptions, worldOf, type TvRoom } from "../test/screenKit";
+import { SAVE_SECRET, hex, newPlayer, supplies } from "../test/saveKit";
+import { autoReconnect, cut, keepSending, listenTv, reportTick, seatOptions, sleep, startTv, tvLobby, tvOptions, worldOf, type TvRoom } from "../test/screenKit";
 import { sendInput } from "../test/sendInput";
 import { serverBalance } from "./RunRoom";
 import { PLAYERS_GONE_MESSAGE, PLAYERS_GONE_SAVED_MESSAGE, SCREEN_GONE_MESSAGE } from "./screenSeat";
@@ -138,9 +138,10 @@ describe("AC 8: the TV goes away and comes back", () => {
     const back = await tvBack(t);
     await vi.waitFor(() => expect(back.got.screens).toBe(1));
     await vi.waitFor(() => expect(t.room.state.frozen).toBe(false), { timeout: 5000 });
+    const queued = vi.spyOn(t.room.controller!, "queueInput");
     sendInput(t.phones[0]!, { ...NEUTRAL_INPUT, seq: 1 });
-    await vi.waitFor(() => expect(back.got.forwarded.length).toBeGreaterThan(0));
-    expect(back.got.forwarded.every((f) => f.input.viewTick === -1)).toBe(true);
+    await vi.waitFor(() => expect(queued).toHaveBeenCalled());
+    expect(queued.mock.calls[0]![2]).toBe(-1); // the view the TV reported before it left is forgotten
     expect(t.inbox.every((g) => g.closes.length === 0)).toBe(true);
   });
 
@@ -201,7 +202,7 @@ describe("AC 8: the TV goes away and comes back", () => {
     const shownS = (me().heldUntilTick - t.phones[0]!.state.tick) / TICK_RATE_HZ;
     expect(shownS).toBeGreaterThan(54);
     expect(shownS).toBeLessThan(58);
-    await colyseus.sdk.joinById(t.room.roomId, joinOptions("join", t.players[1]!));
+    await colyseus.sdk.joinById(t.room.roomId, seatOptions(t.players[1]!, t.tvToken));
     await vi.waitFor(() => expect(w.players.has("p1")).toBe(true));
     await vi.waitFor(() => expect(me().heldUntilTick).toBe(0));
   });
@@ -238,7 +239,7 @@ describe("AC 8: the TV goes away and comes back", () => {
       await drop(1);
       await sleep(4000);
       expect(t.room.state.players.get("p1")!.heldUntilTick).toBe(0);
-      await colyseus.sdk.joinById(t.room.roomId, joinOptions("join", t.players[1]!));
+      await colyseus.sdk.joinById(t.room.roomId, seatOptions(t.players[1]!, t.tvToken));
       await vi.waitFor(() => expect(t.room.holds.size).toBe(0));
       expect(w.tick).toBe(tick);
       expect(w.players.get("p1")).toMatchObject({ status: "downed", downedTicksLeft: left });
@@ -425,7 +426,7 @@ describe("AC 9: the phones are gone, the TV is still there", () => {
     await vi.waitFor(() => expect(t.room.members.size).toBe(0));
     await sleep(300);
     expect(t.tvIn.closes).toEqual([]);
-    const next = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, joinOptions("join", await newPlayer(database, "Eve")));
+    const next = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, seatOptions(await newPlayer(database, "Eve"), t.tvToken));
     await vi.waitFor(() => expect(t.room.state.players.get("p0")?.name).toBe("Eve"));
     expect(t.room.state.hostSlot).toBe(0);
     await next.leave(true);

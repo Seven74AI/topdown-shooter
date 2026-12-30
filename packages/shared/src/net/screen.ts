@@ -1,7 +1,8 @@
-import { INPUT_ACK_MASK, INPUT_BYTES, encodeInput, decodeInput, type PlayerInput } from "./input";
+import { INPUT_ACK_MASK } from "./input";
 
 /**
- * Story 16.2 (ADR-08): the two small binary messages of a TV room.
+ * Story 16.2 (ADR-08): the small binary message of a TV room (its second one, a controller's input forwarded to the TV,
+ * went with the phone controllers: Story 17.6).
  *
  * `BYTES.SCREEN_REPORT` (TV → server, once per 50 ms step): the tick the TV draws, and the same line measurement the
  * phones send with their inputs (Story 8.13). 10 bytes:
@@ -63,22 +64,4 @@ export function decodeScreenReport(b: Uint8Array, out: ScreenReport): boolean {
   out.ack = has === 1 ? low : -1;
   out.sendMs = has === 1 ? sent : -1;
   return true;
-}
-
-/**
- * `BYTES.INPUT_FORWARDED` (server → TV): one accepted controller input as the server queued it, with whose it is:
- * the slot (one byte), then the input in its own binary form (`encodeInput`, without an ack). 19 bytes.
- */
-export const FORWARDED_INPUT_BYTES = 1 + INPUT_BYTES;
-
-/** `out` ≥ FORWARDED_INPUT_BYTES; `body` = `out.subarray(1)`, made once by the caller so nothing is allocated per input. */
-export function encodeForwardedInput(slot: number, input: PlayerInput, out: Uint8Array, body: Uint8Array): void {
-  out[0] = slot;
-  encodeInput(input, body);
-}
-
-/** Fills `out` and returns the slot, or −1 when the bytes aren't a forwarded input. */
-export function decodeForwardedInput(b: Uint8Array, out: { -readonly [K in keyof PlayerInput]: PlayerInput[K] }): number {
-  if (b.length !== FORWARDED_INPUT_BYTES || !decodeInput(b.subarray(1), out)) return -1;
-  return b[0] as number;
 }

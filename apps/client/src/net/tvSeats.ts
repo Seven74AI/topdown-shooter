@@ -1,6 +1,6 @@
 /**
  * Story 17.3 (ADR-09): the seats at the TV's own computer. Each controller that presses A / ✕ on `/tv` (and the
- * keyboard, once) gets a seat: one more room connection opened by this page, joined exactly as a phone controller joins
+ * keyboard, once) gets a seat: one more room connection opened by this page, joined as a player of that TV
  * (`connection.ts › joinSeat`), so the server sees a normal player and all its rules (host, Ready, vote, rewards, saves,
  * the 8.1 hold, the takeover by guest token, the 8.2 late join) apply unchanged.
  *

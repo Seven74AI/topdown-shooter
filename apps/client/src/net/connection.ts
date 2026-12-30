@@ -111,7 +111,7 @@ export function recoveryFailure(e: unknown): "seat_kept" | "gone" | "removed" | 
   if (message === "seat_kept") return "seat_kept";
   if (message === "removed") return "removed"; // Story 8.3 review M3: gone for good, with its own message
   // Story 8.2: `run_full` (no slot for me) never changes by retrying.
-  if (message === "run_started" || message === "balance_mismatch" || message === "invalid_options" || message === "already_joined" || message === "run_full" || message === "screen_taken") return "gone";
+  if (message === "run_started" || message === "balance_mismatch" || message === "invalid_options" || message === "already_joined" || message === "run_full" || message === "screen_taken" || message === "tv_controllers") return "gone";
   if (code === 522 && /not found/i.test(message)) return "gone";
   return "network";
 }
@@ -129,10 +129,18 @@ export async function rejoinGame(roomId: string, name: string): Promise<Recovery
   }
 }
 
+/**
+ * Story 17.6 (review L6): the guest token this page's TV room was made with (or taken back with). The seats name their TV
+ * by it, so a device token that changes while the room lives does not lock new seats out. In memory only (NR-1).
+ */
+let tvToken: string | null = null;
+
 /** Story 16.2: a TV room, with this page as its screen (no account: a TV is no player). */
 export async function createTv(): Promise<Result<RunConnection, string>> {
   try {
-    const room = await sdk().create<RunStateView>(RUN_ROOM_NAME, { ...options("create", SCREEN_NAME), role: "screen" } satisfies JoinOptions);
+    const o = { ...options("create", SCREEN_NAME), role: "screen" } satisfies JoinOptions;
+    const room = await sdk().create<RunStateView>(RUN_ROOM_NAME, o);
+    tvToken = o.guestToken;
     return ok(counted(room as RunConnection));
   } catch (e) {
     return err(joinErrorText(e));
@@ -142,7 +150,9 @@ export async function createTv(): Promise<Result<RunConnection, string>> {
 /** Story 16.2 (AC 3, 8): takes this device's TV seat back with a fresh join (the server knows it by the guest token). */
 export async function rejoinTv(roomId: string): Promise<RecoveryJoin<RunConnection>> {
   try {
-    const room = await sdk().joinById<RunStateView>(roomId, { ...options("join", SCREEN_NAME), role: "screen" } satisfies JoinOptions);
+    const o = { ...options("join", SCREEN_NAME), role: "screen" } satisfies JoinOptions;
+    const room = await sdk().joinById<RunStateView>(roomId, o);
+    tvToken = o.guestToken;
     return { ok: true, room: counted(room as RunConnection) };
   } catch (e) {
     return { ok: false, reason: recoveryFailure(e) };
@@ -154,14 +164,16 @@ export type SeatJoin = { ok: true; room: RunConnection } | { ok: false; reason: 
 
 /**
  * Story 17.3 (ADR-09): one more connection of the TV page, for a seat at the TV's own computer (a controller or the
- * keyboard). A plain join, exactly a phone controller's, with the SEAT's guest token and ticket (`tvSeatIdentity.ts`), so
- * the server's rules are the phone's: a new seat in the lobby, a late join in a run, and the same token again takes
- * its seat back. Not counted by the byte meter (that follows the screen's connection).
+ * keyboard). A player's join with the SEAT's guest token and ticket (`tvSeatIdentity.ts`), so the server's rules are any
+ * player's: a new seat in the lobby, a late join in a run, and the same token again takes its seat back. Story 17.6:
+ * `seat` names this page's TV by its own guest token (the one `createTv` made the room with): a TV room takes nobody
+ * else (a phone is refused with `tv_controllers`). Not counted by the byte meter (that follows the screen's connection).
  */
 export async function joinSeat(roomId: string, who: { guestToken: string; ticket?: string; name: string; look?: string }): Promise<SeatJoin> {
   try {
     // Story 17.5b (B12): a signed-in seat wears its account's look (the server checks it against what the account owns)
-    const o: JoinOptions = { ...options("join", who.name, { ...(who.ticket === undefined ? {} : { ticket: who.ticket }), ...(who.look === undefined ? {} : { look: who.look }) }), guestToken: who.guestToken };
+    const base = options("join", who.name, { ...(who.ticket === undefined ? {} : { ticket: who.ticket }), ...(who.look === undefined ? {} : { look: who.look }) });
+    const o: JoinOptions = { ...base, seat: tvToken ?? base.guestToken, guestToken: who.guestToken };
     return { ok: true, room: (await sdk().joinById<RunStateView>(roomId, o)) as RunConnection };
   } catch (e) {
     return { ok: false, reason: recoveryFailure(e), message: String((e as { message?: unknown } | null)?.message ?? "") };

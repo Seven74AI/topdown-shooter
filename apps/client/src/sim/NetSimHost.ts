@@ -14,7 +14,6 @@ import {
   grabStatsOf,
   isGrabbed,
   readGrab,
-  decodeForwardedInput,
   MUZZLE_OFFSET_M,
   createLobTarget,
   lobFlightTicks,
@@ -172,7 +171,7 @@ export interface NetSimHostOptions {
  * 3. every other server event once the render tick reaches its tick. My own server
  * `weapon.fired` / `melee.swung` are dropped: the local ones already played.
  *
- * On the TV (Story 16.4) nobody is "me": each phone's survivor is played from its forwarded inputs (`TvSurvivor`) and
+ * On the TV (Story 16.4) nobody is "me": each seat's survivor is played from the inputs the page itself sends (`TvSurvivor`, Story 17.3) and
  * treated like the local one above; what the server says still decides every hit.
  */
 export class NetSimHost extends RunRequests implements SimHost {
@@ -230,7 +229,6 @@ export class NetSimHost extends RunRequests implements SimHost {
   private readonly own: Shooter;
   /** Story 16.4: the TV's survivors by slot (empty on a phone). */
   readonly tvSurvivors: readonly TvSurvivor[];
-  private readonly forwarded: MutableInput = { ...NEUTRAL_INPUT };
   private readonly eventRing: number;
   private readonly aimDir = { x: 1, y: 0 };
   /** Story 6.4 (F4): the aim-assist fog filter's shooter (my predicted position, my gear). */
@@ -341,7 +339,6 @@ export class NetSimHost extends RunRequests implements SimHost {
     // Batches that came while the scene was not built yet (hidden tab at Start) arrive first.
     this.offs.push(opts.session.onEvents((m) => this.receiveEvents(m)));
     this.offs.push(opts.session.onHorde(this.hordeStats)); // Story 8.10: decoded frames
-    if (this.screen) this.offs.push(room.onMessage(BYTES.INPUT_FORWARDED, (b: Uint8Array) => this.receiveForwarded(b))); // Story 16.4
     room.onStateChange(this.onState);
     // The start patch (phase "wave", spawn positions) may already have arrived.
     if (room.state?.players && room.state.phase !== "lobby") this.takeSnapshot(room.state);
@@ -673,7 +670,7 @@ export class NetSimHost extends RunRequests implements SimHost {
     if (this.screen) {
       if (this.linkUp()) this.reportDrawn(frameDtS);
       for (const s of this.tvSurvivors) {
-        s.frame(frameDtS, this.playForwarded);
+        s.frame(frameDtS);
         if (s.idle) this.flames.setLocal(false, "", 1, 0, s.id); // no input keeps the cone lit
       }
       return;
@@ -718,27 +715,18 @@ export class NetSimHost extends RunRequests implements SimHost {
     return this.heldBuf;
   }
 
-  /** Story 16.4: a phone's input reached the TV. While the World stands still, and as the helicopter takes them out, the server throws it away, and so does the TV. */
-  private receiveForwarded(bytes: Uint8Array): void {
-    if (this.disposed) return;
-    const slot = decodeForwardedInput(bytes, this.forwarded);
-    const state = this.session.room.state;
-    if (state?.frozen === true || state?.phase === "extract") return;
-    this.tvSurvivors[slot]?.push(this.forwarded);
-  }
-
-  /** Story 16.4: one input of a phone's survivor, played as `stepInputs` plays mine. */
-  private readonly playForwarded = (s: TvSurvivor, input: PlayerInput, quiet: boolean): void => {
+  /** Story 16.4 / 17.3: one input of a TV seat's survivor, played as `stepInputs` plays mine. */
+  private readonly playSeatInput = (s: TvSurvivor, input: PlayerInput): void => {
     s.predictor.applyLocal(input, s.fireClock.moveWeapon, s.fireClock.moveSwapping);
     const attacked = s.fireClock.step(this.heldStep(input, s.predictor), s.gate ?? undefined);
-    if (attacked && !quiet) this.localAttack(s, input.isMouse, input.seq);
+    if (attacked) this.localAttack(s, input.isMouse, input.seq);
     const a = s.fireClock.attack;
     this.flames.setLocal(attacked && a.flame, a.weapon, a.dirX, a.dirY, s.id);
   };
 
   /**
-   * Story 17.3: slot's survivor is driven by this computer (a TV seat's controller or the keyboard), or by a phone again.
-   * A local seat's inputs are played the moment `net/tvSeatRun.ts` sends them (`playSeat`); the server's forwarded copy is dropped.
+   * Story 17.3: slot's survivor is driven by a TV seat's controller or the keyboard now, or let go.
+   * A seat's inputs are played the moment `net/tvSeatRun.ts` sends them (`playSeat`).
    */
   setSeatLocal(slot: number, on: boolean): void {
     this.tvSurvivors[slot]?.setLocal(on);
@@ -758,7 +746,7 @@ export class NetSimHost extends RunRequests implements SimHost {
 
   /** Story 17.3: one input a local seat just sent: its survivor moves and fires now. */
   playSeat(slot: number, sent: PlayerInput): void {
-    if (!this.disposed) this.tvSurvivors[slot]?.playLocal(sent, this.playForwarded);
+    if (!this.disposed) this.tvSurvivors[slot]?.playLocal(sent, this.playSeatInput);
   }
 
   /** Story 17.3: how many of this seat's inputs wait on the server (Story 8.9's step pacing reads it). */
@@ -772,10 +760,10 @@ export class NetSimHost extends RunRequests implements SimHost {
     if (s?.local) s.alpha = alpha;
   }
 
-  /** Story 16.4: the survivor the TV plays in this slot, or null (a phone, an empty seat, nothing known yet). */
+  /** Story 16.4: the survivor the TV plays in this slot, or null (not a TV, no seat drives it now, nothing known yet). */
   private playedAt(slot: number | undefined): TvSurvivor | null {
     const s = slot === undefined ? undefined : this.tvSurvivors[slot];
-    return s?.ready ? s : null;
+    return s?.ready && s.local ? s : null; // Story 17.6: one no seat drives now is drawn from the server's states, like a teammate
   }
 
   /**

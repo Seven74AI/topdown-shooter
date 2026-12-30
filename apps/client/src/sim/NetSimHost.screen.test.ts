@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BYTES, FORWARDED_INPUT_BYTES, NET_NONE, NEUTRAL_INPUT, VIEW_TICK_SCALE, decodeScreenReport, encodeForwardedInput, loadBalance, spectateTarget, type PlayerInput } from "@topdown/shared";
+import { BYTES, NET_NONE, NEUTRAL_INPUT, VIEW_TICK_SCALE, decodeScreenReport, loadBalance, spectateTarget, type PlayerInput } from "@topdown/shared";
 import { FakeRoom, fakePlayer, fakeState } from "../net/fakeRoom";
 import { NetSession, SCREEN_PLAYER_ID } from "../net/session";
 import { NetSimHost } from "./NetSimHost";
@@ -72,19 +72,23 @@ describe("Story 16.2: NetSimHost on the TV", () => {
     expect(sent).toEqual([]);
   });
 
-  /** Story 16.4. */
-  describe("the phones' inputs", () => {
-    const forward = (room: FakeRoom, slot: number, input: Partial<PlayerInput>): void => {
-      const b = new Uint8Array(FORWARDED_INPUT_BYTES);
-      encodeForwardedInput(slot, { ...NEUTRAL_INPUT, ...input }, b, b.subarray(1));
-      room.deliver(BYTES.INPUT_FORWARDED, b);
+  /** Story 16.4 / 17.3 / 17.6: a seat's inputs are played by the TV page the moment it sends them; nothing comes back from the server. */
+  describe("the seats' inputs", () => {
+    const play = (host: NetSimHost, slot: number, input: Partial<PlayerInput>): void => {
+      host.playSeat(slot, { ...NEUTRAL_INPUT, ...input });
+      host.seatAlpha(slot, 1); // the seat's own step clock (`net/tvSeatRun.ts`): drawn at the end of the step
+    };
+    const seated = () => {
+      const t = setup();
+      t.host.setSeatLocal(1, true);
+      t.run(1, 6);
+      t.host.drainEvents();
+      return t;
     };
 
     it("move and fire the survivor on the TV before the server has said a word, and the server's own shot isn't drawn again", () => {
-      const { host, room, run } = setup();
-      run(1, 6);
-      host.drainEvents();
-      forward(room, 1, { seq: 1, moveX: 1, aimX: 0, aimY: 1, fire: true });
+      const { host, run } = seated();
+      play(host, 1, { seq: 1, moveX: 1, aimX: 0, aimY: 1, fire: true });
       run(7, 1);
       const p = host.world.players.get("p1")!;
       expect(p.x).toBeGreaterThan(20);
@@ -94,35 +98,35 @@ describe("Story 16.2: NetSimHost on the TV", () => {
       expect(mine).toMatchObject([{ playerId: "p1", weapon: "pistol", dirY: expect.closeTo(1, 1) }]);
     });
 
-    it("count for nothing while the World stands still", () => {
-      const { host, room, run } = setup();
-      run(1, 6);
+    it("a seat sends nothing while the World stands still or the helicopter takes them out; a slot nobody sits in is never played", () => {
+      const { host, room, run } = seated();
+      expect(host.seatSends(1)).toBe(true);
       (room.state as { frozen?: boolean }).frozen = true;
       room.patch();
-      forward(room, 1, { seq: 1, moveX: 1 });
-      run(6, 1);
-      expect(host.tvSurvivors[1]!.queued).toBe(0);
-      expect(host.world.players.get("p1")!.x).toBe(20);
+      expect(host.seatSends(1)).toBe(false);
+      (room.state as { frozen?: boolean }).frozen = false;
+      (room.state as { phase: string }).phase = "extract";
+      room.patch();
+      expect(host.seatSends(1)).toBe(false);
+      play(host, 0, { seq: 1, moveX: 1, aimX: 1, fire: true }); // slot 0 is not a seat here
+      run(7, 2);
+      expect(host.world.players.get("p0")!.x).toBe(10);
+      expect(host.drainEvents().filter((e) => e.type === "weapon.fired")).toEqual([]);
     });
 
-    it("count for nothing as the helicopter takes them out", () => {
-      const { host, room, run } = setup();
-      run(1, 6);
-      forward(room, 1, { seq: 1, aimX: 1, fire: true });
-      (room.state as { phase: string }).phase = "extract";
-      forward(room, 1, { seq: 2, aimX: 1, fire: true });
-      run(7, 3);
-      expect(host.tvSurvivors[1]!.queued).toBe(0);
-      expect(host.drainEvents().filter((e) => e.type === "weapon.fired")).toEqual([]);
+    it("the room's message 4 (the forwarded input of protocol 20) has no listener any more", () => {
+      const { room } = seated();
+      expect(room.handlers.has(4)).toBe(false);
     });
 
     it("light a flame cone, and it goes out when they stop coming", () => {
       const { host, room, run } = setup();
+      host.setSeatLocal(1, true);
       const p = room.state.players.get("p1")!;
       Object.assign(p, { weapon0: "flamethrower", ammo0: 80 });
       run(1, 6);
       for (let k = 0; k < 4; k++) {
-        forward(room, 1, { seq: k + 1, aimX: 1, fire: true });
+        play(host, 1, { seq: k + 1, aimX: 1, fire: true });
         run(7 + k, 1);
       }
       expect(host.flames.flaming("p1")).toBe("flamethrower");

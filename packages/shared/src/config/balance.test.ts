@@ -251,10 +251,10 @@ describe("loadBalance", () => {
   });
 
   it("Story 5.15: controls.build (carry gap, snap and auto-rotate hysteresis) loads, defaults and is bounded", () => {
-    expect(loadBalance().controls.build).toEqual({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, ...CHAIN, ...DRAG, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150, nearReachM: 1.2, nearKeepM: 0.3 });
+    expect(loadBalance().controls.build).toEqual({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, ...CHAIN, ...DRAG, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150 });
     const d = raw();
     delete (d.controls as { build?: unknown }).build;
-    expect(loadBalance(d).controls.build).toEqual({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, ...CHAIN, ...DRAG, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150, nearReachM: 1.2, nearKeepM: 0.3 });
+    expect(loadBalance(d).controls.build).toEqual({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, ...CHAIN, ...DRAG, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150 });
     const h = raw();
     (h.controls as { build: { snapHysteresisM: number } }).build.snapHysteresisM = 0.25; // half a cell: the index would never settle
     expect(() => loadBalance(h)).toThrow(/controls\.json: build\.snapHysteresisM: /);
@@ -263,8 +263,14 @@ describe("loadBalance", () => {
     expect(() => loadBalance(r)).toThrow(/controls\.json: build\.autoRotateHysteresisDeg: /);
   });
 
-  it("Story 16.7: the controller's reach and the TV's hand numbers are bounded", () => {
-    for (const [at, k, bad] of [["build", "nearReachM", -1], ["build", "nearKeepM", -1], ["tv", "handGlideS", -1], ["tv", "handShowMs", -1], ["tv", "handTvLagMaxMs", -1]] as const) {
+  it("Story 16.7: the TV's hand glide is bounded; Story 17.6: the phone controllers' numbers are gone", () => {
+    for (const [at, k] of [["tv", "playOutS"], ["tv", "playOutRate"], ["tv", "playOutMaxS"], ["tv", "playOutMarginInputs"], ["tv", "playOutMarginFullS"], ["tv", "handShowMs"], ["tv", "handTvLagMaxMs"], ["build", "nearReachM"], ["build", "nearKeepM"]] as const) {
+      expect(loadBalance().controls[at], k).not.toHaveProperty(k);
+      const d = raw();
+      (d.controls as Record<string, Record<string, number>>)[at]![k] = 0.1;
+      expect(() => loadBalance(d), k).toThrow(/Unrecognized key/);
+    }
+    for (const [at, k, bad] of [["tv", "handGlideS", -1]] as const) {
       const d = raw();
       (d.controls as Record<string, Record<string, number>>)[at]![k] = bad;
       expect(() => loadBalance(d), k).toThrow(new RegExp(`controls\\.json: ${at}\\.${k}: `));

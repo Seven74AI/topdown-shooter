@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>TV game night answers</title>
-<meta name="claude:search" content="Answer sheet for testing a zombie shooter's TV mode on a real TV with phones as controllers. Each line of the test gets a tap on Fine, Bothers me, Broken or Not tried and an optional note, then one button copies the whole answer as text. Dark page with large tap buttons, a playtest checklist or feedback form.">
+<meta name="claude:search" content="Answer sheet for testing a zombie shooter's TV mode on a real TV with PlayStation or Xbox controllers. Each line of the test gets a tap on Fine, Bothers me, Broken or Not tried and an optional note, then one button copies the whole answer as text. Dark page with large tap buttons, a playtest checklist or feedback form.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark;--bg:#15181b;--panel:#20252a;--ink:#f2f4f6;--dim:#a9b2bb;--line:#3b434b;--amber:#f0a640;--ok:#7fd08a;--mid:#f0c060;--bad:#ff8a7a}
@@ -27,26 +27,27 @@ label{display:block;margin-top:14px;font-weight:600}
 #count{position:sticky;top:0;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);z-index:2}
 </style></head><body><main>
 <h1>TV game night</h1>
-<p>One evening on the real TV: first 2 phones, then 4. Tap an answer per line as you go; notes are optional. Your taps are kept on this device if the page is closed.</p>
+<p>One evening on the real TV: first 2 controllers, then 4. Tap an answer per line as you go; notes are optional. Your taps are kept on this device if the page is closed.</p>
 <h2 style="border:0;padding:0;margin-top:18px">Before you start</h2>
 <ol>
 <li>TV: game mode on. Computer: Chrome in full screen, sound through the TV.</li>
 <li>Open hordes.sevend.io/tv on the computer and click once on the page for sound.</li>
-<li>Phones on the same Wi-Fi, battery above half. Phones stay silent in TV mode.</li>
+<li>Pair 2 to 4 PlayStation or Xbox controllers with the computer, by Bluetooth or cable.</li>
+<li>Each player presses A or ✕ to sit, then scans the seat's code with a phone to sign in, or presses B or ○ for guest.</li>
 </ol>
 <p id="count" class="dim" role="status"></p>
 <div id="qs"></div>
-<h2>Browsers tried</h2>
-<label for="br">Which worked, which didn't</label><textarea id="br" rows="2" placeholder="For example: Chrome on the computer fine, iPhone Safari fine"></textarea>
+<h2>Controllers and browsers tried</h2>
+<label for="br">Which worked, which didn't</label><textarea id="br" rows="2" placeholder="For example: DualSense by Bluetooth fine, Xbox by cable fine, Chrome fine"></textarea>
 <h2>Your answer</h2>
 <label for="notes">Anything else</label><textarea id="notes" rows="3"></textarea>
 <label for="out">Text to send</label><textarea id="out" rows="8" readonly></textarea>
 <button id="copy">Copy answer</button><p id="msg" class="dim" role="status"></p>
 </main>
 <script>
-const G=[["Joining", [["J1", "The phone's camera reads the QR code from the sofa."], ["J2", "Joining takes under half a minute per phone."]]], ["Control", [["C1", "Delay between thumb and survivor: can you forget it?"], ["C2", "Aiming and shooting without looking at the phone."], ["C3", "The phone's own stats (health, ammo, money): do you look down too often?"], ["C4", "Vibration on the phone when hurt."]]], ["The picture", [["P1", "Smoothness with 2 views, and with 4 in a fight. If the TV writes that this computer is slow, note it."], ["P2", "The slanted split: do you always know which part is yours?"], ["P3", "Views joining and splitting as you meet and part: pleasant or dizzying?"], ["P4", "Lines in the players' colours, the plates along the bottom, wave and news at the top: readable from the sofa?"], ["P5", "Darkness and fog in each view."], ["P6", "Zombies appearing close to a small view: fair or cheap?"], ["P7", "A sign (news, the vote) turns see-through while a survivor stands under it: can you still read the vote?"]]], ["Sound", [["S1", "Loudness of guns against the crowd with everyone firing."], ["S2", "Left and right: does a sound come from where you see it?"], ["S3", "Anything missing? (No sound today for: empty weapon, buying, being revived.)"]]], ["Shop and building", [["B1", "Shopping on the phone while the others shop too."], ["B2", "Placing a barricade or turret on the TV with the phone."]]], ["The whole evening", [["W1", "Vote, escape film and Results on the TV."], ["W2", "A second run in the same room."]]], ["The rough cases", [["R1", "Lock a phone for 10 seconds in a wave, unlock: back in the game?"], ["R2", "A phone takes a call or switches to another app and comes back."], ["R3", "Reload the TV page in a wave (F5): the run goes on, and the TV asks for a click for sound."], ["R4", "The host's phone leaves: another phone becomes host and says so."], ["R5", "Everybody leaves in a build phase; come back later and continue the saved game from the TV's lobby."], ["R6", "A fifth phone tries to join: it is told the room is full."]]]];
+const G=[["Sitting down", [["J1", "Pairing a controller with the computer (say which way: Bluetooth or cable)."], ["J2", "Press A / ✕ to sit: under 10 seconds per player, and the seat has your controller's button names."], ["J3", "Scan the seat's code with your phone: you play as yourself, with your name and look."], ["J4", "B / ○ for guest: you are in at once."], ["J5", "\"Remember me on this TV\": next time your name is picked with the controller, no phone."]]], ["Control", [["C1", "Delay between thumb and survivor: can you forget it?"], ["C2", "Aiming with the right stick and shooting."], ["C3", "The buttons: swap weapon, item, ping, the seat's menu. Any you looked for?"], ["C4", "Rumble when hurt, on your controller only."]]], ["The picture", [["P1", "Smoothness with 2 views, and with 4 in a fight. If the TV writes that this computer is slow, note it."], ["P2", "The slanted split: do you always know which part is yours?"], ["P3", "Views joining and splitting as you meet and part: pleasant or dizzying?"], ["P4", "Lines in the players' colours, the plates along the bottom, wave and news at the top: readable from the sofa?"], ["P5", "Darkness and fog in each view."], ["P6", "Zombies appearing close to a small view: fair or cheap?"], ["P7", "A sign (news, the vote) turns see-through while a survivor stands under it: can you still read the vote?"]]], ["Sound", [["S1", "Loudness of guns against the crowd with everyone firing."], ["S2", "Left and right: does a sound come from where you see it?"], ["S3", "Anything missing?"]]], ["Shop and building", [["B1", "Your shop opens in your part of the TV: readable, and easy to buy with the controller while the others shop too."], ["B2", "Placing a barricade or turret with the controller."], ["B3", "Repair, upgrade, move and sell a building."]]], ["The whole evening", [["W1", "Vote, escape film and Results on the TV, by controller."], ["W2", "A second run in the same room."], ["W3", "A guest's rewards: the code on Results puts them on the account that scans it."]]], ["The rough cases", [["R1", "Turn a controller off in a wave and on again: the plate says \"Reconnect controller\", and you are back in your seat."], ["R2", "A controller's battery dies: another controller presses A / ✕ and takes that seat."], ["R3", "Reload the TV page in a wave (F5): the run goes on with every seat, and the TV asks for a click for sound."], ["R4", "The first seat leaves from its menu: another seat becomes host."], ["R5", "Save and quit from the first seat's menu; continue the saved game from the TV's lobby."], ["R6", "A fifth controller presses A: it is told the game is full."], ["R7", "A phone types the TV's game code: it is told the TV is played with controllers, and gets back to its start screen."]]]];
 const V=[["fine","Fine"],["bothers","Bothers me"],["broken","Broken"],["skip","Not tried"]];
-const KEY="tv-game-night-v1";
+const KEY="tv-game-night-v2";
 let S={a:{},n:{},br:"",notes:""};
 const hot=window.claude&&window.claude.hot;
 const $=(s)=>document.querySelector(s);
@@ -89,7 +90,7 @@ function answer(){
     const v=S.a[id],lab=v?V.find((x)=>x[0]===v)[1]:"no answer";
     L.push(id+": "+lab+(S.n[id]?" ("+S.n[id].trim()+")":""));
   }
-  L.push("Browsers: "+(S.br.trim()||"none noted"));
+  L.push("Controllers and browsers: "+(S.br.trim()||"none noted"));
   L.push("Notes: "+(S.notes.trim()||"none"));
   return L.join("\n");
 }

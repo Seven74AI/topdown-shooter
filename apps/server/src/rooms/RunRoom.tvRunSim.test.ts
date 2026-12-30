@@ -4,8 +4,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { type Database, openPglite } from "../db/client";
 import { countRunRewards } from "../db/testQueries";
 import { bootTestServer } from "../test/bootTestServer";
-import { SAVE_SECRET, joinOptions, newPlayer, supplies } from "../test/saveKit";
-import { autoReconnect, cut, keepSending, listenPhone, startTv, tvLobby, worldOf, type TvRoom } from "../test/screenKit";
+import { SAVE_SECRET, newPlayer, supplies } from "../test/saveKit";
+import { autoReconnect, cut, keepSending, listenPhone, seatOptions, startTv, tvLobby, worldOf, type TvRoom } from "../test/screenKit";
 
 /** Story 16.8 (AC 2–5): whole runs in a TV room with 1 to 4 phones: waves, the vote, the film, Results, Back to lobby, and a second run to a wipe. */
 let colyseus: ColyseusTestServer;
@@ -106,7 +106,7 @@ describe("a whole run on the TV", () => {
     await vi.waitFor(() => expect(t.tv.state.players.get("p2")!.heldUntilTick).toBeGreaterThan(0)); // the TV can show it
     vote(t, "extract", t.phones.slice(0, 2));
     await vi.waitFor(() => expect(t.tv.state.phase).toBe("extract"), { timeout: 5000 });
-    const back = await colyseus.sdk.joinById<RunStateView>(t.room.roomId, joinOptions("join", t.players[2]!));
+    const back = await colyseus.sdk.joinById<RunStateView>(t.room.roomId, seatOptions(t.players[2]!, t.tvToken));
     listenPhone(back);
     await vi.waitFor(() => expect(t.tv.state.players.get("p2")!.heldUntilTick).toBe(0));
     const w = worldOf(t.room);

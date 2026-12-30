@@ -13,6 +13,7 @@ import {
   skipWave,
   spawnZombie,
   startWave,
+  type PlayerInput,
   type RunStateView,
   endRun as endWorldRun,
 } from "@topdown/shared";
@@ -22,7 +23,7 @@ import { deviceInRoom } from "../auth/devicesInRooms";
 import { hashGuestToken } from "../run/lobby";
 import { bootTestServer } from "../test/bootTestServer";
 import { hex, joinOptions, listen } from "../test/saveKit";
-import { keepSending, listenPhone, listenTv, phone, reportTick, sleep, startTv, tvLobby, tvOptions, worldOf, type RunSdkRoom } from "../test/screenKit";
+import { keepSending, listenPhone, listenTv, phone, reportTick, seatOptions, sleep, startTv, tvLobby, tvOptions, worldOf, type RunSdkRoom } from "../test/screenKit";
 import { sendInput } from "../test/sendInput";
 import type { RunRoom } from "./RunRoom";
 
@@ -43,6 +44,18 @@ afterAll(async () => {
 
 const four = () => ["Ana", "Bo", "Cy", "Di"].map(phone);
 const join = (roomId: string, options: Record<string, unknown>) => colyseus.sdk.joinById<RunStateView>(roomId, options);
+/** Every input as the room queued it (a copy: the ring's slot is reused), `null` for one of which nothing counts. Story 17.6: this is what the TV used to be sent. */
+function queuedBy(room: RunRoom): { id: string; input: PlayerInput | null }[] {
+  const controller = room.controller!;
+  const queue = controller.queueInput.bind(controller);
+  const got: { id: string; input: PlayerInput | null }[] = [];
+  vi.spyOn(controller, "queueInput").mockImplementation((id, input, view, ack) => {
+    const q = queue(id, input, view, ack);
+    got.push({ id, input: q ? { ...q } : null });
+    return q;
+  });
+  return got;
+}
 
 describe("AC 2: the TV is no player", () => {
   it("no slot, no name, no place; the first phone is host; four phones still join and a fifth is told the game is full", async () => {
@@ -51,7 +64,7 @@ describe("AC 2: the TV is no player", () => {
     expect(t.room.members.size).toBe(0);
     expect(t.room.state.players.size).toBe(0);
     for (const p of four()) {
-      const c = await join(t.tv.roomId, joinOptions("join", p));
+      const c = await join(t.tv.roomId, seatOptions(p, t.tvToken));
       t.inbox.push(listenPhone(c));
       t.phones.push(c);
     }
@@ -60,7 +73,7 @@ describe("AC 2: the TV is no player", () => {
     await vi.waitFor(() => expect(t.tv.state.players.size).toBe(MAX_PLAYERS));
     expect(["p0", "p1", "p2", "p3"].map((id) => t.tv.state.players.get(id)?.name)).toEqual(["Ana", "Bo", "Cy", "Di"]);
     expect(t.tvIn.joined).toBe(0);
-    await expect(join(t.tv.roomId, joinOptions("join", phone("Eve")))).rejects.toThrow("run_full");
+    await expect(join(t.tv.roomId, seatOptions(phone("Eve"), t.tvToken))).rejects.toThrow("run_full");
     expect(t.room.members.size).toBe(MAX_PLAYERS);
   });
 
@@ -144,7 +157,7 @@ describe("AC 3: one TV per room, set when it is made", () => {
     const t = await tvLobby(colyseus, [phone("Bo")]);
     await expect(join(t.tv.roomId, tvOptions("join", hex()))).rejects.toThrow("screen_taken");
     await expect(join(t.tv.roomId, tvOptions("join", t.players[0]!.token))).rejects.toThrow("screen_taken"); // a phone claiming to be the TV
-    await expect(join(t.tv.roomId, joinOptions("join", phone("Old"), { netProtocolVersion: NET_PROTOCOL_VERSION - 1 }))).rejects.toThrow("update_required");
+    await expect(join(t.tv.roomId, seatOptions(phone("Old"), t.tvToken, { netProtocolVersion: NET_PROTOCOL_VERSION - 1 }))).rejects.toThrow("update_required");
     await expect(colyseus.sdk.create(RUN_ROOM_NAME, tvOptions("resume", hex(), { savedRunId: "00000000-0000-4000-8000-000000000000" }))).rejects.toThrow("invalid_options");
     expect(t.tvIn.closes).toEqual([]);
   });
@@ -164,20 +177,20 @@ describe("AC 3: one TV per room, set when it is made", () => {
     expect(t.room.members.size).toBe(4);
   });
 
-  it("the TV's own browser can also join as a player (two tabs, one device): the TV seat stays", async () => {
+  it("a seat with the TV's own guest token (two tabs, one device) is a player: the TV seat stays", async () => {
     const t = await tvLobby(colyseus, []);
-    const same = await join(t.tv.roomId, joinOptions("join", { name: "Me", accountId: null, token: t.tvToken }));
+    const same = await join(t.tv.roomId, seatOptions({ name: "Me", accountId: null, token: t.tvToken }, t.tvToken));
     listenPhone(same);
     expect(t.room.members.size).toBe(1);
     expect(t.room.screen?.away).toBe(false);
   });
 });
 
-describe("AC 4, 5: what the TV and its phones get", () => {
-  it("the TV gets every zombie and every event wherever they are; the phones are told they are controllers and get no horde frame", async () => {
+describe("AC 4, 5: what the TV and its seats get", () => {
+  it("the TV gets every zombie and every event wherever they are; a seat's connection gets no horde frame, and `run.joined` as in any room (Story 17.6)", async () => {
     const t = await tvLobby(colyseus, four().slice(0, 2));
     await startTv(t);
-    for (const got of t.inbox) expect(got.joined[0]?.controller).toBe(true);
+    for (const got of t.inbox) expect(Object.keys(got.joined[0]!).sort()).toEqual(["playerId", "slot", "tickRateHz"]);
     const w = worldOf(t.room);
     startWave(w);
     for (const c of t.phones) keepSending(c);
@@ -201,47 +214,38 @@ describe("AC 4, 5: what the TV and its phones get", () => {
   });
 });
 
-describe("AC 6: input forwarding", () => {
-  it("each accepted input reaches the TV before the next tick, with the slot and the input as queued, in order", async () => {
+describe("Story 17.6: no input is handed on to the TV", () => {
+  it("accepted inputs are queued in order, with the slot's own flags; the TV's connection gets no binary message but its horde frames; a repeat, an old one and a malformed one count for nothing", async () => {
     const t = await tvLobby(colyseus, four().slice(0, 2));
     await startTv(t);
     const bo = t.phones[1]!;
-    const tickAt: number[] = [];
-    const controller = t.room.controller!;
-    const server = t.room.screen!.client!;
-    const send = vi.spyOn(server, "sendBytes");
-    const queue = controller.queueInput.bind(controller);
-    vi.spyOn(controller, "queueInput").mockImplementation((id, input, view) => {
-      const before = send.mock.calls.length;
-      const q = queue(id, input, view);
-      queueMicrotask(() => {
-        // the same turn of the event loop: no tick can come in between
-        if (send.mock.calls.slice(before).some((c) => c[0] === BYTES.INPUT_FORWARDED)) tickAt.push(controller.world.tick);
-      });
-      return q;
-    });
+    const got = queuedBy(t.room);
+    const send = vi.spyOn(t.room.screen!.client!, "sendBytes");
     for (let seq = 1; seq <= 10; seq++) sendInput(bo, { ...NEUTRAL_INPUT, seq, moveX: 1, fire: seq % 2 === 0, swap: seq === 4 });
-    await vi.waitFor(() => expect(t.tvIn.forwarded).toHaveLength(10));
-    expect(tickAt).toHaveLength(10);
-    expect(t.tvIn.forwarded.map((f) => f.input.seq)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(t.tvIn.forwarded.every((f) => f.slot === 1 && f.input.moveX === 1)).toBe(true);
-    expect(t.tvIn.forwarded.map((f) => f.input.swap)).toEqual([false, false, false, true, false, false, false, false, false, false]);
+    await vi.waitFor(() => expect(got).toHaveLength(10));
+    expect(got.map((q) => q.input?.seq)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(got.every((q) => q.id === "p1" && q.input?.moveX === 1)).toBe(true);
+    expect(got.map((q) => q.input?.swap)).toEqual([false, false, false, true, false, false, false, false, false, false]);
     sendInput(bo, { ...NEUTRAL_INPUT, seq: 10 }); // a repeat
     sendInput(bo, { ...NEUTRAL_INPUT, seq: 3 }); // an old one
     bo.sendBytes(BYTES.INPUT, new Uint8Array([1, 2, 3])); // malformed
     await sleep(150);
-    expect(t.tvIn.forwarded).toHaveLength(10);
+    expect(got.filter((q) => q.input !== null)).toHaveLength(10);
+    expect(send.mock.calls.length).toBeGreaterThan(0); // the horde stream goes on
+    expect(send.mock.calls.every((c) => c[0] === BYTES.HORDE_FRAME)).toBe(true);
+    expect(t.tvIn.closes).toEqual([]);
   });
 
-  it("a flooding phone's dropped inputs never reach the TV, and the other phone's still do", async () => {
+  it("a flooding seat's dropped inputs are never queued, and the other seat's still are", async () => {
     const t = await tvLobby(colyseus, four().slice(0, 2));
     await startTv(t);
     await sleep(1100); // full buckets
+    const got = queuedBy(t.room);
     for (let seq = 1; seq <= 300; seq++) sendInput(t.phones[1]!, { ...NEUTRAL_INPUT, seq });
     sendInput(t.phones[0]!, { ...NEUTRAL_INPUT, seq: 1 });
-    await vi.waitFor(() => expect(t.tvIn.forwarded.some((f) => f.slot === 0)).toBe(true));
+    await vi.waitFor(() => expect(got.some((q) => q.id === "p0")).toBe(true));
     await sleep(100);
-    const flood = t.tvIn.forwarded.filter((f) => f.slot === 1).length;
+    const flood = got.filter((q) => q.id === "p1").length;
     expect(flood).toBeGreaterThan(0);
     expect(flood).toBeLessThanOrEqual(MAX_INPUTS_PER_S * 2);
     expect(t.tvIn.closes).toEqual([]);
@@ -249,12 +253,12 @@ describe("AC 6: input forwarding", () => {
 });
 
 describe("AC 7: shots use the TV's picture", () => {
-  it("the TV's newest drawn tick replaces the phone's own; none reported: an input without a view tick", async () => {
+  it("the TV's newest drawn tick replaces the seat's own; none reported: an input without a view tick", async () => {
     const t = await tvLobby(colyseus, four().slice(0, 1));
     await startTv(t);
     const w = worldOf(t.room);
-    const queue = vi.spyOn(t.room.controller!, "queueInput");
-    const seen = () => t.tvIn.forwarded.map((f) => f.input.viewTick);
+    const got = queuedBy(t.room);
+    const seen = () => got.map((q) => q.input?.viewTick);
     let seq = 0;
     const shoot = async (own: number) => {
       sendInput(t.phones[0]!, { ...NEUTRAL_INPUT, seq: ++seq, fire: true, viewTick: own });
@@ -275,7 +279,7 @@ describe("AC 7: shots use the TV's picture", () => {
     await report(drawn - 3); // going back
     await report(w.tick + 1000); // from the future
     expect(await shoot((w.tick - 1) * VIEW_TICK_SCALE)).toBe(drawn * VIEW_TICK_SCALE);
-    expect(queue.mock.calls.length).toBe(3);
+    expect(got).toHaveLength(3);
   });
 
   it("a TV that stopped reporting never makes a phone's input stale", async () => {
@@ -287,9 +291,10 @@ describe("AC 7: shots use the TV's picture", () => {
     reportTick(t.tv, 1);
     await vi.waitFor(() => expect(noted).toHaveBeenCalled());
     await vi.waitFor(() => expect(w.tick).toBeGreaterThan(STALE_INPUT_TICKS + 20), { timeout: 5000 });
+    const got = queuedBy(t.room);
     sendInput(t.phones[0]!, { ...NEUTRAL_INPUT, seq: 1, moveX: 1 });
-    await vi.waitFor(() => expect(t.tvIn.forwarded).toHaveLength(1));
-    const view = t.tvIn.forwarded[0]!.input.viewTick / VIEW_TICK_SCALE;
+    await vi.waitFor(() => expect(got).toHaveLength(1));
+    const view = got[0]!.input!.viewTick / VIEW_TICK_SCALE;
     expect(view).toBeGreaterThan(1);
     expect(w.tick - view).toBeGreaterThanOrEqual(STALE_INPUT_TICKS);
   });
@@ -299,13 +304,11 @@ describe("AC 7: shots use the TV's picture", () => {
     await startTv(t);
     const w = worldOf(t.room);
     await vi.waitFor(() => expect(w.tick).toBeGreaterThan(STALE_INPUT_TICKS + 20), { timeout: 5000 });
-    const queue = vi.spyOn(t.room.controller!, "queueInput");
+    const got = queuedBy(t.room);
     sendInput(t.phones[0]!, { ...NEUTRAL_INPUT, seq: 1, swap: true }, w.tick - STALE_INPUT_TICKS - 5);
     sendInput(t.phones[0]!, { ...NEUTRAL_INPUT, seq: 2, swap: true }, w.tick - 5);
-    await vi.waitFor(() => expect(queue).toHaveBeenCalledTimes(2));
-    expect(queue.mock.results.map((r) => r.value !== null)).toEqual([false, true]);
-    await vi.waitFor(() => expect(t.tvIn.forwarded).toHaveLength(1));
-    expect(t.tvIn.forwarded[0]!.input.seq).toBe(2);
+    await vi.waitFor(() => expect(got).toHaveLength(2));
+    expect(got.map((q) => q.input?.seq ?? null)).toEqual([null, 2]);
   });
 
   it("a phone's report counts for nothing, and a TV that floods reports is rate limited, not disconnected", async () => {
@@ -313,11 +316,12 @@ describe("AC 7: shots use the TV's picture", () => {
     await startTv(t);
     const w = worldOf(t.room);
     await vi.waitFor(() => expect(w.tick).toBeGreaterThan(10));
+    const got = queuedBy(t.room);
     reportTick(t.phones[0]! as RunSdkRoom, 5);
     await sleep(100);
     sendInput(t.phones[0]!, { ...NEUTRAL_INPUT, seq: 1 });
-    await vi.waitFor(() => expect(t.tvIn.forwarded).toHaveLength(1));
-    expect(t.tvIn.forwarded[0]!.input.viewTick).toBe(-1);
+    await vi.waitFor(() => expect(got).toHaveLength(1));
+    expect(got[0]!.input!.viewTick).toBe(-1);
     const noted = vi.spyOn(t.room, "onScreenReport");
     for (let i = 0; i < 300; i++) reportTick(t.tv, 5);
     await sleep(200);
@@ -334,7 +338,7 @@ describe("AC 10: a normal room is as before", () => {
     const got = listenPhone(a);
     let tvOnly = 0;
     a.onMessage(S2C.SCREEN_JOINED, () => tvOnly++);
-    a.onMessage(BYTES.INPUT_FORWARDED, () => tvOnly++);
+    a.onMessage(4, () => tvOnly++); // the forwarded input's old number (Story 17.6: nobody gets it)
     const b = await join(a.roomId, joinOptions("join", bo));
     listenPhone(b);
     const room = colyseus.getRoomById<RunRoom>(a.roomId) as unknown as RunRoom;

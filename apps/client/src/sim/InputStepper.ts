@@ -21,7 +21,7 @@ export const copyInput = (to: MutableInput, from: PlayerInput): void => {
 /**
  * A device's inputs on the wire (Story 2.4; its own module since Story 16.3): one binary input (`BYTES.INPUT`) per
  * 50 ms step with seq + 1; swap and the consumable are latched until exactly one step takes them. Used by the phone
- * game's host (`NetSimHost`, which predicts each step in `onStep`) and by the TV mode controller (`ControllerHost`,
+ * game's host (`NetSimHost`, which predicts each step in `onStep`) and by each seat at a TV (`net/tvSeatRun.ts`,
  * which has no World): the same rules, one implementation.
  */
 export class InputStepper {

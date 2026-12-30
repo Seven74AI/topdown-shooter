@@ -978,10 +978,6 @@ export const buildControlsSchema = z
      */
     longPressMs: z.number().int().min(300).max(2000).default(450),
     longPressRingMs: z.number().int().min(0).max(1000).default(150),
-    /** Story 16.7: a controller offers Repair / Upgrade / Sell / Move for the nearest building whose edge is this near (m) … */
-    nearReachM: z.number().min(0).max(5).default(1.2),
-    /** … and stays with it until another is nearer, or it is out of reach, by this much (m). */
-    nearKeepM: z.number().min(0).max(2).default(0.3),
   })
   .strict();
 
@@ -1048,23 +1044,10 @@ export const tvSchema = z
     /** From `evenFps` on, frames whose times differ by less than `evenMs` on average, one from the next, are a slow display's, not a slow computer's. */
     evenFps: z.number().min(1).max(240).default(23),
     evenMs: z.number().min(0).max(50).default(3),
-    /** A phone's inputs wait this long on the TV before they move its survivor, so a late one leaves no gap. */
-    playOutS: z.number().min(0).max(0.2).default(0.025),
-    /** They play at most this much faster or slower to keep that wait. */
-    playOutRate: z.number().min(0).max(0.5).default(0.1),
-    /** More than this waiting (a stall): the surplus plays at once. */
-    playOutMaxS: z.number().min(0.05).max(2).default(0.2),
-    /** The wait is averaged over about this many inputs, and this much too long or short (s) asks for the full `playOutRate`. */
-    playOutMarginInputs: z.number().min(1).max(200).default(16),
-    playOutMarginFullS: z.number().min(0.001).max(1).default(0.03),
     /** A flame cone goes out when no input was played for this long (s). */
     flameOutS: z.number().min(0.05).max(2).default(0.15),
     /** Story 16.7: a carried building slides to its new cell: what is left of the way shrinks by e in this time (s). */
     handGlideS: z.number().min(0).max(0.5).default(0.03),
-    /** Story 16.7: from the TV's line to the TV's picture (its frame, the slide), on top of both lines (ms): the cell a Place means. */
-    handShowMs: z.number().min(0).max(500).default(40),
-    /** Story 16.7: the TV's half of its round trip counts for at most this (ms): on a very slow line Place would do nothing for seconds. */
-    handTvLagMaxMs: z.number().min(0).max(2000).default(250),
   })
   .strict()
   .refine((t) => t.viewMinM <= t.viewMaxM, { message: "viewMinM must not exceed viewMaxM" })
@@ -1169,7 +1152,7 @@ export const controlsSchema = z
     aimAssistDeg: z.number().min(0).max(45),
     /** Story 5.2: client effect caps (no new balance file: every test fixture lists the files). */
     fx: fxSchema,
-    build: buildControlsSchema.default({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, pendingTimeoutMs: 2000, chainSendGapMs: 250, chainMinStepM: 1, barQuietMs: 300, dragGain: 1, dragStartPx: 8, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150, nearReachM: 1.2, nearKeepM: 0.3 }),
+    build: buildControlsSchema.default({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, pendingTimeoutMs: 2000, chainSendGapMs: 250, chainMinStepM: 1, barQuietMs: 300, dragGain: 1, dragStartPx: 8, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150 }),
     /** Story 16.4: the TV's screen. */
     tv: tvSchema.prefault({}),
     /** Story 17.1: controllers. */

@@ -8,7 +8,6 @@ import { SLOT_COLOR_CSS } from "../render/playerColors";
 import { gearIconUrl } from "../render/city/gearIcons";
 import { weaponIconUrl } from "../render/city/weaponArt";
 import { shopItemFrame, shopWeaponFrame } from "../render/city/shopArtFrames";
-import { controllerRun } from "../controller/controllerRun";
 import { padMenu } from "./padMenu";
 import { loadShopArt, onShopArt, shopArtState, shopArtUrl } from "../render/city/shopItemArt";
 
@@ -188,8 +187,8 @@ export function ShopScreen() {
                 )}
                 <ConsumableSection s={s} busy={busy} />
                 {/* Story 17.2: with a controller the hints name its button (▼ selects the building I stand by) */}
-                <p class="shop__hint">{controllerRun.active ? SHOP_TEXT.repairHintController : pad ? SHOP_TEXT.repairHintPad : SHOP_TEXT.repairHint}</p>
-                <p class="shop__hint">{controllerRun.active ? SHOP_TEXT.barricadeHintController : pad ? SHOP_TEXT.barricadeHintPad : SHOP_TEXT.barricadeHint}</p>
+                <p class="shop__hint">{pad ? SHOP_TEXT.repairHintPad : SHOP_TEXT.repairHint}</p>
+                <p class="shop__hint">{pad ? SHOP_TEXT.barricadeHintPad : SHOP_TEXT.barricadeHint}</p>
               </div>
               {/* review N2: the cue is a strip under the column (not over it), so no row's price sits under it */}
               {more > 0 ? (

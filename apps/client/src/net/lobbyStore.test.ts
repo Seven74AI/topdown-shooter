@@ -21,8 +21,6 @@ function snap(over: Partial<LobbySnapshot> = {}): LobbySnapshot {
     cityCode: "",
     cityError: "",
     cityErrorSeq: 0,
-    resumeRefused: "", // Story 16.8
-    resumeRefusedSeq: 0,
     districtReset: "",
     districtResetSeq: 0,
     left: [], // Story 8.3
@@ -74,8 +72,6 @@ describe("snapshotLobby", () => {
       cityError: "",
       cityErrorSeq: 0,
       districtReset: "",
-      resumeRefused: "", // Story 16.8
-      resumeRefusedSeq: 0,
       districtResetSeq: 0,
       left: [], // Story 8.3
     });

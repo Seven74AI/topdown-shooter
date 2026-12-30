@@ -422,7 +422,7 @@ export class TvSeatRun {
       d.stepper.pacing.onPatch(host.seatQueued(seat.slot)); // Story 8.9: the server's count of this seat's waiting inputs
     }
     d.stepper.setInput(out);
-    // review H1: no view tick, as a phone controller: the server stamps the screen's reported view on every input of a
+    // review H1: no view tick: the server stamps the screen's reported view on every input of a
     // TV room (`RunController.queueInput`), and judges "made while the line was down" by the tick this seat acked
     d.stepper.run(dtS, -1, room.state?.tick ?? tick);
     host.seatAlpha(seat.slot, d.stepper.accumulatorS / TICK_DT_S);

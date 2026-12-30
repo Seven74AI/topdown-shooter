@@ -149,7 +149,7 @@ Numbers for each are in the sections below.
 **Cover:** cars, bus, barriers and sandbags block movement for players and zombies; bullets pass over barriers and sandbags but not cars or the bus; buildings, gas pumps, the parking wall and the dumpster also stop bullets; player barricades stop bullets.
 **Hazards:** fire zones (10 dmg/s to everything), acid puddles, gas leak, Bloater gas.
 ### Multiplayer Considerations
-- **Mode:** online co-op, 2–4 players, each on their own device; or **TV mode** (Epic 16): 1–4 phones as controllers for one shared screen, with a dynamic split.
+- **Mode:** online co-op, 2–4 players, each on their own device; or **TV mode** (Epics 16 and 17): 1–4 PlayStation or Xbox controllers on the computer that drives the TV, one shared screen with a dynamic split. Phones are not controllers (removed in Story 17.6: too much lag); a phone only signs a player in on the TV by scanning a code.
 - **Lobby:** the host picks a district (Downtown, or Random city from Epic 11) and gets a **share link** and a **4-letter code**; players join, tap Ready, the host starts.
 - **Accounts:** play immediately as a **guest** (name only); upgrade to an account later to keep progress.
 - **Join mid-run:** allowed during build phases only (endless too); the newcomer starts with a Pistol and max(their own start money, 100 + 60 % of the team's average earnings so far), where the average counts only seats in the fight (E8-J1, E8-J2), and the build timer gains +15 s once per phase; the next wave rescales (Epic 8 decisions, 2026-11-24: `docs/ideas/epic-8/decisions.md`).
@@ -314,7 +314,7 @@ Decay advances one stage every 2 waves and changes play, not only looks (pillar 
 - **Mobile browsers (primary):** Safari on iOS 16+, Chrome on Android 10+. Landscape only; respects notches and safe areas; can be added to the home screen.
 - **Desktop browsers (bonus):** current Chrome, Firefox, Safari, Edge with keyboard and mouse.
 - **No native app** and no app store in v1. **After v1: a native iOS app (Epic 13)** wraps the same web build; the browser game stays first-class (desktop players, and new players trying it before installing). Both play together in the same rooms (designer 2026-11-28; `sprint-change-proposal-2026-11-28-native-ios.md`).
-- **TV mode (Epic 16, planned):** a computer plugged into a TV runs the picture and the sound; phones are the controllers. A TV's own browser is tried but not promised.
+- **TV mode (Epics 16 and 17):** a computer plugged into a TV runs the picture and the sound; 1–4 PlayStation or Xbox controllers, paired to that computer by Bluetooth or cable, are the controllers (the computer's keyboard and mouse can hold one seat). A phone that opens a TV game's link or types its code is told that the TV is played with controllers. A TV's own browser is tried but not promised.
 ### Asset Requirements (v1)
 - **District:** Downtown in 5 decay states, plus decay props (cars in 3 conditions, barriers, sandbags, rubble, fires, vegetation).
 - **Characters:** survivor body drawn from each player's look (customization, Stories 7.8–7.9; slot colour only on the ring, name and edge arrows), holding poses per weapon family incl. the Gas torch; 6 zombie types + the Behemoth, each with walk, attack and death animations, plus dismemberment pieces (arms, heads, torso halves).

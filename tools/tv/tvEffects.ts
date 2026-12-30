@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the page's own globals */
 /**
- * Story 16.5: the TV's darkness, fog, rain and marks in every view: pictures from the real page with four scripted phones.
+ * Story 16.5: the TV's darkness, fog, rain and marks in every view: pictures from the real page with four scripted seats.
  *   npx tsx tools/tv/tvEffects.ts <out folder> views <stage 1–5> [diagonal|straight] [dark|fog]    1 to 4 views
  *   npx tsx tools/tv/tvEffects.ts <out folder> slide <stage> [diagonal|straight] [dark]        two part and meet again, frame by frame
  *   npx tsx tools/tv/tvEffects.ts <out folder> marks <stage> [diagonal|straight] [dark]        a boss, an event, loot, an objective, pings
@@ -11,7 +11,7 @@
 import { BOSS_ATTACK, BOSS_STATE, C2S, DROP_PHASE, EVENT_KINDS, EVENT_PHASE, LOOT_BAG, OBJECTIVE_STATE, TWIST_KINDS, changeDecayStage, gearBit, setForcedBlackout, spawnZombie } from "@topdown/shared";
 import { writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
-import { until } from "./tvRig";
+import { until } from "./tvSeatsRig";
 import { SCENES, openTvStage } from "./tvStage";
 
 const [out = "tv-effects", what = "views", stageArg = "5", style = "diagonal", darkArg = ""] = process.argv.slice(2);

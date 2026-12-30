@@ -424,12 +424,12 @@ describe("Story 17.5b: sign in on the TV with your phone (the TV seat's side, a 
     expect(member(r, 0)!.accountId).not.toBe(mia.id);
   }, 15_000);
 
-  it("the same account already sits in the room (its own phone joined): the server refuses the TV seat, the TV says so and the seat's token is forgotten", async () => {
+  it("the same account already sits in the room (Story 17.6: only another seat of this TV can; a phone is refused at the door): the server refuses the TV seat, the TV says so and the seat's token is forgotten", async () => {
     const t = await tv();
     const { r } = t;
     const mia = await phone();
     const mine = await post("/account/session", {}, mia.token);
-    const own = await server.colyseus.sdk.joinById(r.tv.roomId, { intent: "join", name: "mia", balanceVersion: serverBalance.version, mapVersion: DOWNTOWN_MAP.version, netProtocolVersion: NET_PROTOCOL_VERSION, guestToken: mia.token, ticket: mine.body.ticket });
+    const own = await server.colyseus.sdk.joinById(r.tv.roomId, { intent: "join", name: "mia", balanceVersion: serverBalance.version, mapVersion: DOWNTOWN_MAP.version, netProtocolVersion: NET_PROTOCOL_VERSION, seat: r.tvToken, guestToken: mia.token, ticket: mine.body.ticket });
     try {
       expect((await typeCode(mia, await codeOf(r, 0))).status).toBe(200);
       await until("the note", () => (cardOf(r, 0)?.note ?? "") !== "");

@@ -262,10 +262,8 @@ export class RunInbox {
   private moveSink: ((r: MoveRefusal) => void) | null = null;
   /** Story 5.24: teammates' held buildings (`building.ghosted`), kept from the join; cosmetic only (F7). */
   readonly ghosts = new TeammateGhosts();
-  /** Story 16.7: what the controllers hold (`building.hand_shown`, the TV only). */
+  /** Story 16.7: what the TV's seats hold, shown by the TV itself (`TvHands.show`, Story 17.4; nothing of it is on the wire since Story 17.6). */
   readonly hands = new TvHands();
-  /** Story 16.7: the TV's round trip (`net.pinged` to a controller; 0 = not known). */
-  tvRttMs = 0;
   /**
    * Story 8.7: everyone's pings (`ping.shown`), kept from the join (a late Game scene start still shows a fresh one);
    * never World state (P5). Stamped with `performance.now()` on arrival (the model's clock, decision 8.7 B4).
@@ -290,7 +288,6 @@ export class RunInbox {
     this.offs.push(room.onMessage(S2C.BUILDING_SELL_REFUSED, (m: unknown) => this.receiveSellRefused(m))); // Story 5.20
     this.offs.push(room.onMessage(S2C.BUILDING_MOVE_REFUSED, (m: unknown) => this.receiveMoveRefused(m))); // Story 5.22
     this.offs.push(room.onMessage(S2C.BUILDING_GHOSTED, (m: unknown) => this.receiveGhost(m))); // Story 5.24
-    this.offs.push(room.onMessage(S2C.BUILDING_HAND_SHOWN, (m: unknown) => !this.closed && this.hands.receive(m))); // Story 16.7
     this.offs.push(room.onMessage(S2C.RUN_STARTED, (m: unknown) => this.receiveRunStarted(m))); // Story 7.2 (RR-L1)
     this.offs.push(room.onMessage(S2C.RUN_REWARDS, (m: unknown) => this.receiveRewards(m))); // Story 7.2
     this.offs.push(room.onMessage(S2C.PING_SHOWN, (m: unknown) => this.receivePingShown(m))); // Story 8.7
@@ -439,7 +436,6 @@ export class RunInbox {
     this.offer = null; // Story 5.13: the next run draws from build 0 again
     this.ghosts.clearAll(); // Story 5.24
     this.hands.clearAll();
-    this.tvRttMs = 0;
     this.pings.clearAll(); // Story 8.7: no ping crosses into the next run
     this.early.length = 0;
     this.earlyDropped = 0;
@@ -505,7 +501,6 @@ export class RunInbox {
     if (this.closed || !m || typeof m.id !== "number") return;
     this.room.send(C2S.NET_PONG, { id: m.id });
     if (typeof m.rttMs === "number") this.rttMs = m.rttMs;
-    this.tvRttMs = typeof m.tvRttMs === "number" ? m.tvRttMs : 0; // no TV now: its old line says nothing about the next one's
   }
 }
 

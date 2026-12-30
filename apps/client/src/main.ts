@@ -44,8 +44,7 @@ import { startSoundUntouched } from "./audio/placeholderSfx";
 import { soundWaits } from "./audio/soundWaits";
 import { TV_RETRY_MS, TV_TEXT, openTvRoom, tvErrorNote, tvLostNote, tvOnlineUi } from "./net/tvPage";
 import type { TvRoomCard } from "./ui/uiState";
-import { controllerRun, controllerUi } from "./controller/controllerRun";
-import { shareLink, tvLinkUrl } from "./ui/share";
+import { tvLinkUrl } from "./ui/share";
 import { linkStore } from "./net/linkMonitor";
 import { NET_PROTOCOL_VERSION, RECONNECT, shouldRescueReload } from "@topdown/shared";
 import { signalBootLoader } from "./ui/bootLoaderSignal";
@@ -106,20 +105,7 @@ bindResolution(game, viewport); // Story 10.2-Q2: a Resolution change re-sizes t
 // Story 10.3-Q1 A: Battery saver (≤ 30 frames drawn a second). Phaser sets the loop's callback right after READY
 // (`Game.start`, same task), so the wrap goes in a microtask, before the first frame.
 bindBatterySaver();
-game.events.once(Phaser.Core.Events.READY, () => queueMicrotask(() => {
-  capFrames(game.loop);
-  if (controllerRun.active) controllerRun.picture.sleep();
-}));
-
-// Story 16.3: a phone that is a controller draws no picture. (The dev throttle is run by the loop: `?lag` keeps it.)
-controllerRun.picture = {
-  sleep: () => {
-    if (game.isRunning && !activeThrottle.current) game.loop.sleep();
-  },
-  wake: () => {
-    if (game.isRunning) game.loop.wake();
-  },
-};
+game.events.once(Phaser.Core.Events.READY, () => queueMicrotask(() => capFrames(game.loop)));
 
 // Performance overlay and ?stress timing (Story 1.11): release builds too.
 installPerfProbe(game, urlOptions().debug);
@@ -133,8 +119,6 @@ reportProbes.run = () => {
   const screen = uiStore.get();
   if (screen.kind === "results") return { seed: screen.seed, wave: screen.wave };
   if (screen.kind !== "playing") return null;
-  const controller = controllerRun.state; // Story 16.3
-  if (controller) return { seed: controller.runSeed, wave: controller.wave };
   const scene = game.scene.getScene("Game") as GameScene | null;
   const world = scene?.reportWorld();
   return scene && world ? { seed: scene.runSeed, wave: world.waves.number } : null;
@@ -171,7 +155,16 @@ async function connectLazily(go: (c: Connection) => Promise<Result<RunConnection
 function enterLobby(go: (c: Connection) => Promise<Result<RunConnection, string>>): void {
   void connectLazily(go).then((r) => {
     if (!r) return uiStore.set({ kind: "start", error: JOIN_ERROR_TEXT.unreachable });
-    if (!r.result.ok) return uiStore.set({ kind: "start", error: r.result.error });
+    if (!r.result.ok) {
+      if (r.result.error === JOIN_ERROR_TEXT.tvControllers) {
+        // Story 17.6: a phone at a TV room's door: told so on a screen of its own, with Back to start. The link is done
+        // with (the start screen comes back without the code: typing it again would only say the same).
+        history.replaceState(null, "", import.meta.env.BASE_URL);
+        uiStore.set({ kind: "start" });
+        return serverNotice.show(JOIN_ERROR_TEXT.tvControllers);
+      }
+      return uiStore.set({ kind: "start", error: r.result.error });
+    }
     enterRoom(r.result.value, r.connection);
   });
 }
@@ -251,7 +244,7 @@ function enterRoom(room: RunConnection, c: Connection, tv: TvRoomCard | null = n
         dawnS: clientBalance().waves.evac.dawnS, // Story 6.11
         pageHidden: () => document.hidden, // re-review 2 (RR2-M1)
         lastShownMs: () => lastShownMs,
-        ui: tv ? tvOnlineUi(uiStore, tv) : controllerUi(uiStore, () => lobbyStore.joinedInfo()?.controller === true), // Story 16.3: a phone in a TV room is a controller
+        ui: tv ? tvOnlineUi(uiStore, tv) : uiStore,
       }),
     });
     if (tv) tvSeats.watch(room.roomId, () => room.state); // Story 17.3: this room's controller seats (a reload brings them back)
@@ -271,8 +264,8 @@ function openTv(note = tvNote): void {
   if (tvRetry !== null) clearTimeout(tvRetry);
   tvRetry = null;
   uiStore.set({ kind: "tv", room: null, note: note || TV_TEXT.opening, button: "" });
-  void Promise.all([import("./net/connection"), import("./net/qr")])
-    .then(async ([c, { qrPath }]) => {
+  void import("./net/connection")
+    .then(async (c) => {
       // Story 17.3 (ADR-09): each controller seat is one more connection of this page (the SDK came with `c`)
       tvSeats.configure({
         join: c.joinSeat,
@@ -291,10 +284,8 @@ function openTv(note = tvNote): void {
       if (!r.ok) return r.error;
       tvReloadStore.clear();
       tvNote = "";
-      const link = shareLink(r.value.roomId);
-      const { path, size } = qrPath(link);
-      enterRoom(r.value, c, { code: r.value.roomId, link, qr: path, qrSize: size });
-      if (note) uiStore.set({ kind: "tv", room: { code: r.value.roomId, link, qr: path, qrSize: size }, note, button: "" });
+      enterRoom(r.value, c, { code: r.value.roomId }); // Story 17.6: no join link and no QR code: nobody joins a TV room from a phone
+      if (note) uiStore.set({ kind: "tv", room: { code: r.value.roomId }, note, button: "" });
       return null;
     })
     .catch(() => JOIN_ERROR_TEXT.unreachable)

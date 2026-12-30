@@ -3,7 +3,7 @@ import { BYTES, C2S, NEUTRAL_INPUT, RUN_ROOM_NAME, SCREEN_REPORT_BYTES, VIEW_TIC
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { bootTestServer } from "../test/bootTestServer";
 import { joinOptions } from "../test/saveKit";
-import { cut, keepSending, listenPhone, phone, reportTick, sleep, startTv, tvLobby, tvOptions, worldOf, type RunSdkRoom, type TvRoom } from "../test/screenKit";
+import { cut, keepSending, listenPhone, phone, reportTick, seatOptions, sleep, startTv, tvLobby, tvOptions, worldOf, type RunSdkRoom, type TvRoom } from "../test/screenKit";
 import { sendInput } from "../test/sendInput";
 
 /**
@@ -38,11 +38,11 @@ describe("Story 17.3: the TV page's seat connections", () => {
     expect([...t.room.members.values()].map((m) => [m.playerId, m.name])).toEqual([["p0", "Player 1"], ["p1", "Player 2"], ["p2", "Player 3"], ["p3", "Player 4"]]);
     expect(t.room.state.hostSlot).toBe(0);
     await vi.waitFor(() => expect(t.tv.state.players.size).toBe(4)); // the screen is nobody's survivor
-    expect(await refusal(colyseus.sdk.joinById(t.tv.roomId, joinOptions("join", seat(4))))).toBe("run_full");
+    expect(await refusal(colyseus.sdk.joinById(t.tv.roomId, seatOptions(seat(4), t.tvToken)))).toBe("run_full");
     await t.phones[3]!.leave(true);
     await vi.waitFor(() => expect(t.room.members.size).toBe(3));
-    expect(await refusal(colyseus.sdk.joinById(t.tv.roomId, joinOptions("join", t.players[1]!)))).toBe("already_joined");
-    const again = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, joinOptions("join", seat(4)));
+    expect(await refusal(colyseus.sdk.joinById(t.tv.roomId, seatOptions(t.players[1]!, t.tvToken)))).toBe("already_joined");
+    const again = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, seatOptions(seat(4), t.tvToken));
     listenPhone(again);
     await vi.waitFor(() => expect(t.room.members.size).toBe(4));
     expect(t.room.state.players.get("p3")?.name).toBe("Keyboard");
@@ -96,8 +96,6 @@ describe("Story 17.3: the TV page's seat connections", () => {
     await vi.waitFor(() => expect(w.players.get("p1")!.x - from[1]!).toBeGreaterThan(1));
     expect(w.players.get("p0")!.x).toBe(from[0]);
     expect(w.players.get("p2")!.x).toBe(from[2]);
-    // the TV got that seat's inputs back as that seat's (16.2's forwarding is still there for phones)
-    expect(new Set(t.tvIn.forwarded.map((f) => f.slot))).toEqual(new Set([1]));
     // ready and the vote are per connection too: seat 2 can not ready seat 1
     t.phones[1]!.send(C2S.BUILD_SET_READY, { ready: true, playerId: "p0", slot: 0 }); // a message that names another seat is dropped whole
     await sleep(200);
@@ -130,9 +128,9 @@ describe("Story 17.3: the TV page's seat connections", () => {
     expect(t.room.state.phase).toBe(phase);
     expect(w.players.has("p1")).toBe(false); // out of the world, safe (8.1)
     // the TV page opens that seat's connection again (same guest token)
-    const back = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, joinOptions("join", t.players[1]!));
+    const back = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, seatOptions(t.players[1]!, t.tvToken));
     const got = listenPhone(back);
-    await vi.waitFor(() => expect(got.joined.at(-1)).toMatchObject({ playerId: "p1", slot: 1, controller: true }));
+    await vi.waitFor(() => expect(got.joined.at(-1)).toMatchObject({ playerId: "p1", slot: 1 }));
     await vi.waitFor(() => expect(t.room.state.players.get("p1")!.heldUntilTick).toBe(0));
     await vi.waitFor(() => expect(w.players.get("p1")?.wallet).toBeGreaterThanOrEqual(wallet));
     expect(t.room.members.size).toBe(2);
@@ -168,7 +166,7 @@ describe("Story 17.3: the TV page's seat connections", () => {
     await tv.waitForInitialState();
     expect(tv.state.phase).toBe("wave");
     for (const [i, p] of t.players.entries()) {
-      const c = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, joinOptions("join", p));
+      const c = await colyseus.sdk.joinById<RunStateView>(t.tv.roomId, seatOptions(p, t.tvToken));
       const got = listenPhone(c);
       await vi.waitFor(() => expect(got.joined.at(-1)).toMatchObject({ playerId: `p${i}`, slot: i }));
     }
@@ -178,12 +176,12 @@ describe("Story 17.3: the TV page's seat connections", () => {
     expect(t.room.state.hostSlot).toBe(0);
   });
 
-  it("a room without a TV is as before: a plain game's inputs are not forwarded and nobody is a controller", async () => {
+  it("a room without a TV is as before: `run.joined` has its three fields and no binary message 4 comes", async () => {
     vi.stubEnv("DEV_NO_WAVES", "1");
     const a = await colyseus.sdk.create<RunStateView>(RUN_ROOM_NAME, joinOptions("create", phone("Ana")));
     const got = listenPhone(a);
     let forwarded = 0;
-    a.onMessage(BYTES.INPUT_FORWARDED, () => forwarded++);
+    a.onMessage(4, () => forwarded++); // was a controller's input handed on to the TV (Story 17.6: gone everywhere)
     await vi.waitFor(() => expect(got.joined).toHaveLength(1));
     expect(got.joined[0]).toEqual({ playerId: "p0", slot: 0, tickRateHz: 20 });
     a.send(C2S.LOBBY_SET_READY, { ready: true });

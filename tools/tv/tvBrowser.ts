@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the page's own globals */
 /**
- * Story 16.4: the real TV page in Chromium with four scripted phones on a real server: pictures of 1–4 views and the cost of
+ * Story 16.4: the real TV page in Chromium with four scripted seats on a real server: pictures of 1–4 views and the cost of
  * a frame with each, against one view of the same moment.
  *   npx tsx tools/tv/tvBrowser.ts <out folder> <stage 1–5> [diagonal|straight] [cost]
  */

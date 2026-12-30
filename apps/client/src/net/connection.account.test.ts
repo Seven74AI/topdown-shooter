@@ -71,4 +71,22 @@ describe("connection.ts join options (Story 7.1 AC 5)", () => {
     await c.createGame("Ana");
     expect(calls[3]?.options).not.toHaveProperty("look");
   });
+
+  it("Story 17.6 (review L6): a seat names its TV by the token the room was made with, even if the device's token changed since", async () => {
+    const c = await import("./connection");
+    const store = await import("./guestToken");
+    ticket.mockResolvedValue(undefined);
+    await c.createTv();
+    const made = calls[0]!.options.guestToken;
+    await c.joinSeat("ABCD", { guestToken: "a".repeat(32), name: "P1" });
+    expect(calls[1]!.options).toMatchObject({ seat: made, guestToken: "a".repeat(32) });
+    const spy = vi.spyOn(store, "getGuestToken").mockReturnValue("b".repeat(32));
+    await c.joinSeat("ABCD", { guestToken: "c".repeat(32), name: "P2" });
+    expect(calls[2]!.options).toMatchObject({ seat: made, guestToken: "c".repeat(32) });
+    // the TV's page takes its seat back (a reload, a cut): the seats follow the token that join used
+    await c.rejoinTv("ABCD");
+    await c.joinSeat("ABCD", { guestToken: "d".repeat(32), name: "P3" });
+    expect(calls[4]!.options).toMatchObject({ seat: "b".repeat(32), guestToken: "d".repeat(32) });
+    spy.mockRestore();
+  });
 });

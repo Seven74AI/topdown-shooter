@@ -28,7 +28,7 @@ export function ConnectionOverlay() {
       const room = lobbyStore.current();
       const state = room?.state;
       const me = lobbyStore.joinedInfo()?.playerId ?? null;
-      const v = connectionView(linkStore.get(), state, me, now, lobbyStore.joinedInfo()?.controller === true, me === SCREEN_PLAYER_ID);
+      const v = connectionView(linkStore.get(), state, me, now, me === SCREEN_PLAYER_ID);
       setView((old) => (sameView(old, v) ? old : v));
       // "Bo is back": held before, present now.
       const back = returnedIds(held.current, state);

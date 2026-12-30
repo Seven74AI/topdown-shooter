@@ -26,7 +26,7 @@ class FakeRoom implements SeatRoom {
   sendBytes(): void {}
   onMessage(type: string | number, cb: (m: unknown) => void): void {
     this.handlers.set(type, cb);
-    if (type === S2C.RUN_JOINED) queueMicrotask(() => this.handlers.get(S2C.RUN_JOINED)?.({ playerId: `p${this.slot}`, slot: this.slot, tickRateHz: 20, controller: true }));
+    if (type === S2C.RUN_JOINED) queueMicrotask(() => this.handlers.get(S2C.RUN_JOINED)?.({ playerId: `p${this.slot}`, slot: this.slot, tickRateHz: 20 }));
   }
   onLeave(): void {}
   leave(consented = true): void {

@@ -33,6 +33,11 @@ export const JOIN_ERROR_TEXT = {
   cityTooOld: "This city is from an older version",
   /** Story 16.2: another device is this room's TV. */
   screenTaken: "This game already has a TV",
+  /**
+   * Story 17.6: a phone opened a TV room's link or typed its code. Shown as a notice of its own with "Back to start"
+   * (`main.ts › enterLobby`), not as the start screen's error line.
+   */
+  tvControllers: "This game is on a TV. It is played with PlayStation or Xbox controllers: pick one up at the TV and press ✕ or A to join.",
   unknown: "Something went wrong, try again",
 } as const;
 
@@ -75,6 +80,8 @@ export function joinErrorText(err: unknown): string {
       return JOIN_ERROR_TEXT.invalid;
     case "screen_taken":
       return JOIN_ERROR_TEXT.screenTaken;
+    case "tv_controllers":
+      return JOIN_ERROR_TEXT.tvControllers;
     case "already_joined":
       return JOIN_ERROR_TEXT.alreadyJoined;
   }

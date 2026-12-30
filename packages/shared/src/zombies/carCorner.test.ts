@@ -365,5 +365,9 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * (the phone keyboard's height threshold; read by the client only) changes `balance.version`.
  * Story 17.5b: re-pinned again (was 1412423319) only because `controls.json › tvSeats` gained `cardGuardS`,
  * `linkRenewals` and `claimRenewals` (the TV seat card's guard and how often a sign-in code renews; client only).
+ * Story 17.6: re-pinned (was 303585870 after 17.5b) only because nine `controls.json` numbers left with the phone
+ * controllers (`tv.playOutS`, `playOutRate`, `playOutMaxS`, `playOutMarginInputs`, `playOutMarginFullS`, `handShowMs`,
+ * `handTvLagMaxMs`, and `build.nearReachM`, `nearKeepM`; read by the client only), which changes `balance.version`
+ * (checked: with the two files as they were, 303585870 comes back).
  */
-const GOLDEN_DIGEST = 303585870;
+const GOLDEN_DIGEST = 558306779;
