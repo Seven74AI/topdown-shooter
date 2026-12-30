@@ -5487,43 +5487,206 @@ button.lobby__district {
   width: calc(var(--tvu) * 640);
   font-size: calc(var(--tvu) * 28);
 }
-/* Story 17.3: a seat's own menu in a run (Start / Options): a small plate, the seat's colour down its side. */
-.tv-seat-menus {
+/*
+ * Story 17.4 (B1): each seat's own part of the TV in a run: four columns in the seats' order, over the plates. A column
+ * holds the seat's panel (shop, building, menu) or its line. Units of 1/1080 of the height (`--tvu`); no text under 28.
+ * The seat's colour runs down the panel's side. Nothing takes the mouse but the keyboard seat's rows.
+ */
+.tv-seat-cols {
   position: fixed;
-  inset: 0;
+  left: calc(var(--tvu) * 26);
+  right: calc(var(--tvu) * 26);
+  top: calc(var(--tvu) * 128);
+  bottom: calc(var(--tvu) * 114);
   z-index: 6;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: calc(var(--tvu) * 30);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: calc(var(--tvu) * 12);
+  align-items: end;
   pointer-events: none;
 }
-.tv-seat-menu {
-  min-width: calc(var(--tvu) * 360);
-  margin: 0;
-  padding: calc(var(--tvu) * 18) calc(var(--tvu) * 26);
+.tv-seat-col {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  max-height: 100%;
+  min-height: 0;
+}
+.tv-seat-col[data-slot="2"],
+.tv-seat-col[data-slot="3"] {
+  align-items: flex-end;
+}
+.tv-seat-panel,
+.tv-seat-line {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--tvu) * 458);
   border-left: calc(var(--tvu) * 14) solid var(--seat, #fff);
   border-radius: calc(var(--tvu) * 6);
   background: var(--p1-plate, rgba(14, 17, 19, 0.92));
   color: var(--h1-white, #fff);
-  font: 600 calc(var(--tvu) * 34) / 1.3 var(--h1-font, system-ui);
+  font: 600 calc(var(--tvu) * 30) / 1.25 var(--h1-font, system-ui);
+}
+.tv-seat-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+  padding: calc(var(--tvu) * 12) calc(var(--tvu) * 14) calc(var(--tvu) * 10);
+}
+.tv-seat-panel__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: calc(var(--tvu) * 12);
+  font-size: calc(var(--tvu) * 34);
+}
+.tv-seat-panel__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tv-seat-panel__money,
+.tv-seat-line__money {
+  flex: none;
+  color: var(--h1-amber, #f5c542);
+  font-variant-numeric: tabular-nums;
+}
+.tv-seat-panel__rows {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: calc(var(--tvu) * 6) 0 0;
+  padding: calc(var(--tvu) * 6);
+  overflow: hidden;
   list-style: none;
 }
-.tv-seat-menu__who {
+.tv-seat-panel__sec {
+  margin-top: calc(var(--tvu) * 6);
   color: var(--tv-dim, #b4bcc4);
   font-size: calc(var(--tvu) * 28);
 }
-.tv-seat-menu__item {
-  padding: calc(var(--tvu) * 6) calc(var(--tvu) * 12);
-  border: calc(var(--tvu) * 3) solid transparent;
+.tv-seat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: calc(var(--tvu) * 10);
+  padding: calc(var(--tvu) * 3) calc(var(--tvu) * 8);
   border-radius: calc(var(--tvu) * 6);
 }
-.tv-seat-menu__item--on {
-  border-color: var(--h1-amber, #f5c542);
+.tv-seat-row__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-seat-row__right {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.tv-seat-row--off,
+.tv-seat-row--gone {
+  color: var(--tv-dim, #b4bcc4);
+  opacity: 0.6;
+}
+.tv-seat-row--short .tv-seat-row__right {
+  color: var(--tv-dim, #b4bcc4);
+  text-decoration: line-through;
+}
+.tv-seat-row--sel {
+  background: rgba(245, 197, 66, 0.2);
   color: var(--h1-amber, #f5c542);
 }
-.tv-seat-menu__keys {
-  margin-top: calc(var(--tvu) * 8);
+.tv-seat-row--mouse {
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* the seat's ring: 17.2's, in the TV's units, inside the row so a neighbour column is never touched */
+.tv-seat-row[data-pad-ring] {
+  outline: calc(var(--tvu) * 4) solid #ffd84a !important;
+  outline-offset: calc(var(--tvu) * -1) !important;
+  box-shadow: 0 0 calc(var(--tvu) * 12) calc(var(--tvu) * 3) rgba(255, 216, 74, 0.4) !important;
+}
+.tv-seat-panel__detail,
+.tv-seat-panel__status,
+.tv-seat-panel__keys {
+  margin: calc(var(--tvu) * 4) 0 0;
+  font-size: calc(var(--tvu) * 28);
+  line-height: 1.2;
+}
+.tv-seat-panel__detail {
+  min-height: 2.4em;
+  max-height: 2.4em;
+  overflow: hidden;
+  color: var(--tv-dim, #b4bcc4);
+}
+.tv-seat-panel__status {
+  min-height: 1.2em;
+  color: var(--h1-amber, #f5c542);
+}
+.tv-seat-panel__status--no {
+  color: #ff8a80;
+}
+.tv-seat-panel__keys {
+  color: var(--tv-dim, #b4bcc4);
+}
+.tv-seat-line {
+  padding: calc(var(--tvu) * 8) calc(var(--tvu) * 14);
+  font-size: calc(var(--tvu) * 28);
+}
+.tv-seat-line p {
+  margin: 0;
+}
+.tv-seat-line__top {
+  display: flex;
+  gap: calc(var(--tvu) * 12);
+  align-items: baseline;
+}
+.tv-seat-line__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tv-seat-line__hint {
+  color: var(--tv-dim, #b4bcc4);
+}
+/* Results on the TV: a card per seat (its spare line is Story 17.5b's claim code), then the seats' one button. */
+.tv-results-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.tv-results-seats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--tvu) * 12);
+  margin: calc(var(--tvu) * 12) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tv-results-seat {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: calc(var(--tvu) * 300);
+  padding: calc(var(--tvu) * 6) calc(var(--tvu) * 16);
+  border-left: calc(var(--tvu) * 14) solid var(--seat, #fff);
+  border-radius: calc(var(--tvu) * 6);
+  background: var(--p1-plate, rgba(14, 17, 19, 0.92));
+  color: var(--h1-white, #fff);
+  font: 600 calc(var(--tvu) * 30) / 1.25 var(--h1-font, system-ui);
+  text-align: left;
+}
+.tv-results-seat__extra {
+  min-height: 1.25em;
+  color: var(--h1-amber, #f5c542);
+  font-size: calc(var(--tvu) * 28);
+}
+.tv-page .tv__saves-close {
+  color: var(--h1-white, #fff);
+}
+.tv-page .tv__levels-keys {
+  align-self: center;
   color: var(--tv-dim, #b4bcc4);
   font-size: calc(var(--tvu) * 28);
 }

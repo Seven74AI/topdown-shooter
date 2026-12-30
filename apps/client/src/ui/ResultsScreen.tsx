@@ -16,7 +16,7 @@ import { INSTALL_TEXT, installHintStore, showInstallHint, type InstallPlatform }
 import { WEAR_TEXT, canWear, isWorn, wearButton } from "./wearItModel";
 import { wearItStore, type WearSnapshot } from "../net/wearItStore";
 import { tvSeats } from "../net/tvSeats";
-import { TvResultsHint } from "./TvSeatMenus";
+import { TvResultsSeats } from "./TvSeatPanels";
 
 /**
  * Results after a team wipe (Story 2.8, FR11): the wave reached, then color dot, name and kills per
@@ -172,7 +172,7 @@ export function ResultsScreen() {
   );
   // Story 16.6: on a TV nobody presses anything, and it earns nothing itself: outcome and team
   const foot = screen.tv ? (
-    <TvResultsHint /> // Story 17.3: the seats' one button
+    <TvResultsSeats /> // Story 17.3: the seats' one button; 17.4: a card per seat
   ) : (
     <div class="rw-card__foot" data-order="report">
       <button ref={reportBtn} type="button" class="rw-report" aria-label={REPORT_TEXT.open} onClick={() => setReporting(true)} data-testid="results-report">

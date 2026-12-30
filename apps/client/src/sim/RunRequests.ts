@@ -9,7 +9,12 @@ const REFUSAL_RING = 8;
  * What a player asks the server for in a run (Ready, vote, ping, placing, repairing, shopping), and its answers until
  * someone takes them. Shared by the phone game (`NetSimHost`) and the TV mode controller (`ControllerHost`, Story 16.7).
  */
-export abstract class RunRequests {
+/** What the requests need of a connection (the phone game's `NetSession` has it all; Story 17.4: a TV seat's own connection too). */
+export type RequestSession = Pick<NetSession, "onBuildingRefused" | "onShopAnswer" | "onRepairRefused" | "onUpgradeRefused" | "onSellRefused" | "onMoveRefused" | "latestOffer"> & {
+  readonly room: { send(type: string, message?: unknown): void; readonly state?: { readonly tick: number } | undefined };
+};
+
+export abstract class RunRequests<S extends RequestSession = NetSession> {
   /** The mirror World: a placement's refusal is handed on once it shows everything the server accepted before it. */
   abstract readonly world: World;
   protected disposed = false;
@@ -38,7 +43,7 @@ export abstract class RunRequests {
   private readonly moveRefusals: MoveRefusal[] = [];
 
   constructor(
-    readonly session: NetSession,
+    readonly session: S,
     linkUp: (() => boolean) | undefined,
   ) {
     this.linkUp = linkUp ?? (() => true);

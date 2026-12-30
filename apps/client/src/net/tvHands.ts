@@ -42,6 +42,27 @@ export class TvHands {
     h.atMs = this.now();
   }
 
+  /**
+   * Story 17.4: a seat at the TV's own computer: its hand is shown by the TV itself, every frame it holds something or
+   * stands by a building (no round trip). `typeIdx` −1 with `id` 0: nothing.
+   */
+  show(slot: number, typeIdx: number, gx: number, gy: number, rot: number, look: number, id: number): void {
+    const h = this.hands[slot];
+    if (!h) return;
+    h.typeIdx = typeIdx;
+    h.gx = gx;
+    h.gy = gy;
+    h.rot = rot;
+    h.look = look;
+    h.id = id;
+    h.atMs = this.now();
+  }
+
+  /** Story 17.4: a local seat's Place was refused (the buzz, once). */
+  refuse(slot: number): void {
+    if (slot >= 0 && slot < this.hands.length) this.refused |= 1 << slot;
+  }
+
   takeRefused(): number {
     const r = this.refused;
     this.refused = 0;

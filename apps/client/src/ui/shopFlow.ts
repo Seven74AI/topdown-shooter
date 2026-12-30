@@ -1,7 +1,13 @@
 import { ALL_UNLOCKED, allGear, cardCatalog, cardPrice, inPoolOnly, shopConsumables, upgradePriceTable, weaponName, type Balance, type ShopOfferView, type World } from "@topdown/shared";
 import type { SimHost } from "../sim/SimHost";
 import { cardStatLines } from "./cardStats";
-import { shopStep, shopStore, type ShopInput } from "./shopStore";
+import { shopStep, shopStore, type ShopInput, type ShopState } from "./shopStore";
+
+/** Where a shop's state lives: the page's one store, or a TV seat's own (Story 17.4: four shops open at once). */
+export interface ShopStateStore {
+  get(): ShopState;
+  set(state: ShopState): void;
+}
 
 /** Who the shop buys from: the Game scene's host, or a controller's (Story 16.7). */
 export type ShopHost = Pick<SimHost, "shopOffer" | "takeShopAnswer" | "buyCard" | "reroll" | "upgradeWeapon" | "buyItem"> & { readonly world: Readonly<World>; readonly localPlayerId: string };
@@ -21,10 +27,10 @@ let names: Readonly<Balance> | null = null;
 const nameOfWeapon = (id: string): string => (names ? weaponName(names, id) : id);
 
 /** One step of the shop's state machine, and its effect (a purchase or an upgrade). */
-export function shopInput(host: ShopHost | null, input: ShopInput): void {
+export function shopInput(host: ShopHost | null, input: ShopInput, store: ShopStateStore = shopStore): void {
   names = host ? host.world.balance : null;
-  const r = shopStep(shopStore.get(), input, nameOfWeapon);
-  shopStore.set(r.state);
+  const r = shopStep(store.get(), input, nameOfWeapon);
+  store.set(r.state);
   const e = r.effect;
   if (e === null || !host) return;
   if (e.type === "card") host.buyCard(e.card, e.item, e.slot); // Story 5.13
@@ -33,32 +39,32 @@ export function shopInput(host: ShopHost | null, input: ShopInput): void {
   else host.buyItem(e.item); // Story 5.12 consumables
 }
 
-export function closeShop(host: ShopHost | null): void {
-  if (shopStore.get().open) shopInput(host, SHOP_CLOSE);
+export function closeShop(host: ShopHost | null, store: ShopStateStore = shopStore): void {
+  if (store.get().open) shopInput(host, SHOP_CLOSE, store);
 }
 
 /** Opens it with the card catalog and each item's price for this build (`cardPrice`, the server's function: Story 5.13, F9). */
-export function openShop(host: ShopHost): void {
+export function openShop(host: ShopHost, store: ShopStateStore = shopStore): void {
   const balance = host.world.balance;
   const build = host.world.waves.number;
   const catalog = cardCatalog(balance);
   const cardPrices: Record<string, number> = {};
   for (const c of catalog) cardPrices[c.id] = cardPrice(balance, c.id, build) ?? c.basePrice;
-  shopInput(host, { type: "open", catalog, cardPrices, cardStats: cardStatLines(balance), upgradePrices: upgradePriceTable(balance), maxLevel: balance.shop.upgrades.maxLevel, gear: allGear(balance), consumables: inPoolOnly(shopConsumables(balance), localUnlocks(host)) }); // Story 7.4 (K5)
+  shopInput(host, { type: "open", catalog, cardPrices, cardStats: cardStatLines(balance), upgradePrices: upgradePriceTable(balance), maxLevel: balance.shop.upgrades.maxLevel, gear: allGear(balance), consumables: inPoolOnly(shopConsumables(balance), localUnlocks(host)) }, store); // Story 7.4 (K5)
 }
 
 /**
  * Every frame: the purchase answers (dropped while closed: the World already has the result), and while open my offer, my
  * wallet and weapons when they change, and the clock for the pending timeout. `wallet`: as shown (pending prices off).
  */
-export function feedShop(host: ShopHost, wallet: number, nowMs: number): void {
-  for (let a = host.takeShopAnswer(); a !== null; a = host.takeShopAnswer()) shopInput(host, { type: "answer", answer: a });
-  if (!shopStore.get().open) return;
+export function feedShop(host: ShopHost, wallet: number, nowMs: number, store: ShopStateStore = shopStore): void {
+  for (let a = host.takeShopAnswer(); a !== null; a = host.takeShopAnswer()) shopInput(host, { type: "answer", answer: a }, store);
+  if (!store.get().open) return;
   // Story 5.13: my offer (solo: world.shop; online: the latest shop.offered) and the build it must match.
   shopOffer.offer = host.shopOffer();
   shopOffer.build = host.world.waves.number;
-  shopInput(host, shopOffer);
-  const s = shopStore.get();
+  shopInput(host, shopOffer, store);
+  const s = store.get();
   const me = host.world.players.get(host.localPlayerId);
   if (me) {
     const w0 = me.loadout.slots[0].weapon;
@@ -69,11 +75,11 @@ export function feedShop(host: ShopHost, wallet: number, nowMs: number): void {
     // Story 5.11: the owned gear from the World (online: the state's `gear`), never the tap.
     if (wallet !== s.wallet || w0 !== s.slots[0] || w1 !== s.slots[1] || l0 !== s.levels[0] || l1 !== s.levels[1] || me.gear !== s.gearMask || me.consumable !== s.slotItem || me.consumableCount !== s.slotCount) {
       // Story 5.12: and my consumable slot (server truth online).
-      shopInput(host, { type: "sync", wallet, slots: [w0, w1], levels: [l0, l1], gearMask: me.gear, slotItem: me.consumable, slotCount: me.consumableCount });
+      shopInput(host, { type: "sync", wallet, slots: [w0, w1], levels: [l0, l1], gearMask: me.gear, slotItem: me.consumable, slotCount: me.consumableCount }, store);
     }
   }
   if (s.pending !== null) {
     shopTime.nowMs = nowMs;
-    shopInput(host, shopTime);
+    shopInput(host, shopTime, store);
   }
 }
