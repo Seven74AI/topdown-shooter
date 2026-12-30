@@ -115,7 +115,7 @@ export function ResultsScreen() {
         {screen.ending === "lost" ? <p class="results__sub">Rewards after wave 10 lost</p> : null}
       </div>
       {screen.ending !== "wiped" ? (
-        <p class="rw-wave" aria-label={sub}>
+        <p class="rw-wave" aria-label={sub} data-pad-clear="">
           <span class="rw-wave__label">Wave</span>
           <span class="rw-wave__n">{screen.wave}</span>
         </p>

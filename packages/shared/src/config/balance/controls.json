@@ -117,6 +117,9 @@
       "reachM": 3,
       "shopWaitMs": 3000,
       "readyQuietMs": 1200
+    },
+    "touch": {
+      "keyboardPx": 100
     }
   },
   "tvSeats": {
