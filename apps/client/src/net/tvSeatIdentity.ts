@@ -17,8 +17,10 @@ import { seatSession, type TvLinkResult } from "./tvLinkStore";
  *   (review M1, L1: a seat coming back to its run, a reload, a controller found again and a new sit of the chair all
  *   keep the guest, whatever "spent" says: a survivor is never left behind, and a reward not claimed yet stays with the
  *   chair). If the server can't make one (its limit of new guests per hour, or no answer) the chair keeps the guest it
- *   has; if that guest is gone (its reward was claimed) any call makes a new one, else the seat plays unsaved with a
- *   token of this page.
+ *   has; if that guest is gone (its reward was claimed) a call makes a new one, **except for a seat coming BACK to
+ *   its run (`back`, re-review RL1): it joins with the token alone, and the server gives it its seat by the token** (a
+ *   new guest there would be a late joiner beside its own orphaned survivor). Else the seat plays unsaved with a token
+ *   of this page.
  *
  * Every call goes out WITHOUT the device's cookie (`tvLinkStore`: `credentials: "omit"`), so a seat is never the
  * account of whoever is logged in on this computer (NR-2). Never throws.
@@ -55,7 +57,7 @@ export function forgetSeatTickets(): void {
 
 const lookOf = (s: TvSeatSession): string | undefined => s.progress?.look ?? undefined;
 
-export async function seatIdentity(chair: number, as?: SeatAccount, over: Partial<SeatIdentityDeps> & { renew?: boolean } = {}): Promise<SeatIdentity> {
+export async function seatIdentity(chair: number, as?: SeatAccount, over: Partial<SeatIdentityDeps> & { renew?: boolean; back?: boolean } = {}): Promise<SeatIdentity> {
   const deps = { ...defaults(), ...over };
   const kept = tickets.get(chair);
   const fresh = (token: string): Kept | null => (kept && kept.token === token && deps.now() - kept.atMs < TICKET_REUSE_MS ? kept : null);
@@ -90,6 +92,10 @@ export async function seatIdentity(chair: number, as?: SeatAccount, over: Partia
       return { guestToken: stored, name }; // no answer: the same guest, unsaved for now (P3)
     }
     dead = true; // unknown to the server, or its reward was claimed
+    if (over.back === true) {
+      tickets.delete(chair);
+      return { guestToken: stored, name }; // back to its run: the server knows the seat by this token
+    }
   }
   const made = await deps.session();
   if (made.ok && made.value.kind === "guest") {

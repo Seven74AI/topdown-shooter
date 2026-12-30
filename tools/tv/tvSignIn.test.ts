@@ -114,14 +114,23 @@ async function tv(cfg: Partial<typeof serverBalance.controls.tvSeats> = {}, prof
   const signIn: SignInDeps = { link, linkUrl: (id) => `https://tv.test/tv-link/${id}`, now: () => Date.now() };
   const identity =
     (chairs: TvChairStore) =>
-    (chair: number, as?: SeatAccount, renew?: boolean): Promise<SeatIdentity> =>
-      identityModule.seatIdentity(chair, as, { session: (token?: string) => (guests.none && token === undefined ? Promise.resolve({ ok: false, error: "rate_limited" }) : store.seatSession(token, over)), store: chairs, now: () => Date.now(), renew: renew === true });
+    (chair: number, as?: SeatAccount, how?: "renew" | "back"): Promise<SeatIdentity> =>
+      identityModule.seatIdentity(chair, as, {
+        session: async (token?: string) => {
+          if (guests.slowMs > 0) await sleep(guests.slowMs);
+          return guests.none && token === undefined ? { ok: false, error: "rate_limited" } : store.seatSession(token, over);
+        },
+        store: chairs,
+        now: () => Date.now(),
+        renew: how === "renew",
+        back: how === "back",
+      });
   const r = (rig = await startSeatsRig({ server, signIn, identity, cfg: { cardGuardS: GUARD_S, resultsBackS: 0.3, ...cfg } }));
   return { r, calls, profiles, over };
 }
 
 /** `none`: the server has no new guest to give (its limit of 20 an hour per address). */
-const guests = { none: false };
+const guests = { none: false, slowMs: 0 };
 
 let n = 0;
 interface Phone {
@@ -666,5 +675,72 @@ describe("Story 17.5b: sign in on the TV with your phone (the TV seat's side, a 
     const mine = await store.seatSavedRuns(r.seats.tokenOf(0), t.over);
     expect(mine.value.map((s: { id: string }) => s.id)).toEqual([id]);
     expect(r.server.state.hostSlot).toBe(seatOf(r, 0)!.slot);
+  }, 30_000);
+  it("re-review RM1: the host's Start during the guest swap starts nothing (a note says why); after it the run starts with every seat, nobody joins late", async () => {
+    const t = await tv();
+    const { r } = t;
+    const mia = await phone();
+    await guest(r, 0); // the host
+    await scan(r, 1, mia);
+    await guest(r, 2);
+    const old = r.seats.tokenOf(2);
+    await play(r, [0, 1, 2]);
+    await toResults(r, [0, 1, 2]);
+    guests.slowMs = 2500; // a slow line: the swap of seat 3 takes a while
+    try {
+      await backToLobby(r);
+      for (const i of [0, 1]) await press(r, i, PAD.a); // the two seats that stay are Ready
+      await until("the host and mia are ready", () => [0, 1].every((c) => r.server.state.players.get(`p${seatOf(r, c)!.slot}`)?.ready === true));
+      expect(r.seats.seats.some((s) => s.busy || s.state === "joining")).toBe(true); // seat 3 is on its way
+      await r.press(0, PAD.start);
+      await sleep(300);
+      expect(r.server.state.phase).toBe("lobby");
+      expect(r.seats.get().note).toBe("Getting seats ready…");
+    } finally {
+      guests.slowMs = 0;
+    }
+    await until("seat 3 is a new guest", () => seated(r, 2) && r.seats.tokenOf(2) !== old && r.seats.seats.every((s) => !s.busy), 8000);
+    await press(r, 2, PAD.a);
+    await until("everyone ready", () => [...r.server.members.values()].every((m) => r.server.state.players.get(m.playerId)?.ready === true));
+    await r.press(0, PAD.start);
+    await until("the run", () => r.server.controller?.world.run.phase === "build", 12_000);
+    expect(r.server.members.size).toBe(3);
+    expect([0, 1, 2].map((c) => seatOf(r, c)!.slot)).toEqual([0, 1, 2]);
+    expect(r.server.state.players.size).toBe(3);
+  }, 30_000);
+
+  it("re-review RL1, RL2: a code typed after the Results closed, on a host that kept its guest: after a reload in the next run the seat is back on ITS survivor (no new guest); another tab taking the TV does not end a sign-in", async () => {
+    const t = await tv();
+    const { r } = t;
+    const mia = await phone();
+    const nora = await phone();
+    await guest(r, 0); // the host: kept after Results (M3)
+    await scan(r, 1, mia);
+    const token = r.seats.tokenOf(0);
+    await play(r, [0, 1]);
+    await toResults(r, [0, 1]);
+    await until("the host's code", () => claimOf(r, 0)?.state === "show");
+    const code = (claimOf(r, 0) as ClaimView).code;
+    await backToLobby(r);
+    await until("nobody on the way", () => r.seats.seats.every((s) => s.state === "in" && !s.busy));
+    expect(r.seats.tokenOf(0)).toBe(token);
+    expect((await typeCode(nora, code)).status).toBe(200); // the code is still good on the server: the guest is nora's now
+    expect((await store.seatSession(token, t.over)).ok).toBe(false);
+    await play(r, [0, 1]);
+    r.world().debug.godMode = true;
+    for (const i of [0, 1]) await r.press(i, PAD.a);
+    await until("wave 1", () => r.server.state.phase === "wave");
+    await r.reload();
+    await r.enterRun();
+    await until("both seats are back", () => seated(r, 0) && seated(r, 1) && r.seats.seats.every((s) => r.host!.tvSurvivors[s.slot]?.local === true), 10_000);
+    expect(r.server.members.size).toBe(2); // no late joiner, no survivor left behind
+    expect(member(r, 0)).toMatchObject({ playerId: "p0" });
+    expect(member(r, 1)).toMatchObject({ accountId: mia.id, playerId: "p1" });
+    expect(r.seats.tokenOf(0)).toBe(token);
+    // RL2: another tab is the TV now: this tab's seats go, mia's sign-in (the other tab holds it too) lives on
+    const hers = r.seats.tokenOf(1);
+    r.seats.close(false, true);
+    await sleep(300);
+    expect((await store.seatSession(hers, t.over)).ok).toBe(true);
   }, 30_000);
 });

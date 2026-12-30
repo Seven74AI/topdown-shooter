@@ -47,9 +47,10 @@ function setup() {
   const link = fakeLink();
   const rooms: FakeRoom[] = [];
   const state = { phase: "lobby", hostSlot: 0, players: new Map<string, { ready: boolean }>() };
-  const ctl = { fail: null as Extract<SeatJoinResult, { ok: false }> | null, gone: new Set<string>(), guests: 0, noNewGuest: false };
+  const ctl = { fail: null as Extract<SeatJoinResult, { ok: false }> | null, gone: new Set<string>(), guests: 0, noNewGuest: false, slow: null as Promise<void> | null };
   const asked: (SeatAccount | undefined)[] = [];
   const renews: [number, boolean][] = [];
+  const hows: ("renew" | "back" | undefined)[] = [];
   /** The room's slots, as the server deals them: the lowest free one. */
   const join = async (id: string, who: SeatIdentity): Promise<SeatJoinResult> => {
     if (ctl.fail) return ctl.fail;
@@ -61,12 +62,15 @@ function setup() {
     return { ok: true, room };
   };
   /** As `tvSeatIdentity.ts`: an account's token, or the chair's guest (a new one once the old one is spent). */
-  const identity = async (chair: number, as?: SeatAccount, renew?: boolean): Promise<SeatIdentity> => {
+  const identity = async (chair: number, as?: SeatAccount, how?: "renew" | "back"): Promise<SeatIdentity> => {
+    const renew = how === "renew";
     asked.push(as);
-    renews.push([chair, renew === true]);
+    hows.push(how);
+    renews.push([chair, renew]);
+    if (ctl.slow) await ctl.slow;
     if (as) return { guestToken: as.token, name: as.name, account: as.account, ticket: "T", ...(ctl.gone.has(as.token) ? { gone: true } : {}) };
     let token = store.guest(chair);
-    if (token === null || (renew === true && store.spent(chair) && !ctl.noNewGuest)) {
+    if (token === null || (renew && store.spent(chair) && !ctl.noNewGuest)) {
       token = (++ctl.guests).toString(16).padStart(32, "0");
       store.setToken(chair, token);
     }
@@ -90,6 +94,7 @@ function setup() {
     pads,
     asked,
     renews,
+    hows,
     reload: (): TvSeats => (env.seats = make()),
     frame: async (dtS = 1 / 60): Promise<void> => {
       now += dtS * 1000;
@@ -431,6 +436,79 @@ describe("Story 17.5b: a TV seat signs in (the seats, fake rooms)", () => {
     await a.e.frame(1);
     await a.e.frame(1);
     expect(seats.tokenOf(0)).toBe(a.first[0]);
+  });
+
+  it("re-review RM1: the host's Start waits for the swap (a note answers the press); a swap that finds the run started leaves nobody and keeps the chair's guest", async () => {
+    const a = await paidGuests(2);
+    a.e.state.players.set("phone", { ready: false }); // the host's seat stays (M3); seat 2 swaps
+    let go = (): void => {};
+    a.e.ctl.slow = new Promise<void>((r) => (go = r)); // the new-guest call is on its way
+    await a.lobby();
+    expect(a.e.seats.seats[1]!.busy).toBe(true);
+    await a.e.press(0, PAD.start);
+    expect(a.e.rooms[0]!.sent.filter(([t]) => t === C2S.RUN_START)).toEqual([]);
+    expect(a.e.seats.get().note).toBe(TV_SEAT_TEXT.seatsBusy);
+    // the run starts all the same (say the phone's host started it): the seat does not leave it
+    a.e.state.phase = "build";
+    go();
+    a.e.ctl.slow = null;
+    await a.e.frame();
+    await a.e.frame();
+    expect(a.e.rooms[1]!.left).toBeNull();
+    expect(a.e.seats.seats.map((s) => [s.state, s.busy, s.token])).toEqual([["in", false, a.first[0]], ["in", false, a.first[1]]]);
+    expect(a.e.store.guest(1)).toBe(a.first[1]); // the chair's guest is the one that sits there…
+    expect(a.e.store.spent(1)).toBe(true); // …still owed a new one
+    // once nobody is on the way, Start starts
+    const b = await paidGuests(1);
+    b.e.ctl.noNewGuest = true;
+    await b.lobby();
+    await b.e.press(0, PAD.start);
+    expect(b.e.rooms[0]!.sent.filter(([t]) => t === C2S.RUN_START)).toHaveLength(1);
+  });
+
+  it("re-review RL1: a code answered after the Results closed (the kept guest is the claimer's now): the next swap takes the host too; a seat back in its run is asked for as 'back'", async () => {
+    const a = await paidGuests(2);
+    a.e.state.players.set("phone", { ready: false });
+    await a.lobby(); // the host kept its guest (M3)
+    expect(a.e.seats.tokenOf(0)).toBe(a.first[0]);
+    a.e.link.link.seatSavedRuns = async (token) => (token === a.first[0] ? { ok: false, error: "tv_gone" } : { ok: true, value: [] });
+    await a.pay("run-2");
+    await a.lobby();
+    expect(a.e.rooms[0]!.left).toBe(true); // …it is swapped now, host or not
+    expect(a.e.seats.tokenOf(0)).not.toBe(a.first[0]);
+    expect(a.e.seats.seats.map((s) => s.state)).toEqual(["in", "in"]);
+    // a lost controller found again in a wave: asked for as a seat coming back; in the lobby: not
+    a.e.hows.length = 0;
+    a.e.state.phase = "wave";
+    await a.e.frame();
+    a.e.pads[1] = null;
+    for (let i = 0; i < 20 && a.e.seats.seats[1]?.state === "in"; i++) await a.e.frame(1);
+    a.e.state.players.delete(`p${a.e.seats.seats[1]!.slot}`);
+    a.e.plug(1);
+    await a.e.frame(1);
+    await a.e.frame(1);
+    expect(a.e.hows).toEqual(["back"]);
+  });
+
+  it("re-review RL2: another tab took the TV: this tab's seats go, their sign-ins are NOT ended; the stored seats of another room are", async () => {
+    const e = setup();
+    e.plug(0);
+    await e.mash(0, PAD.a);
+    await approve(e, 0, "Ana");
+    const ana = e.seats.tokenOf(0);
+    e.seats.close(false, true);
+    expect(e.seats.seats).toEqual([]);
+    expect(e.link.log.filter((l) => l.startsWith("forget"))).toEqual([]);
+    // a reload that lands in another room: the seats kept for the old one are over, and Ana's token with them
+    const f = setup();
+    f.plug(0);
+    await f.mash(0, PAD.a);
+    await approve(f, 0, "Ana");
+    const seats = new TvSeats();
+    seats.configure({ identity: async () => ({ guestToken: "x", name: "x" }), join: async () => ({ ok: false, reason: "network", message: "" }), store: f.store, cfg: CFG, pad: balance.controls.pad, dawnEndsAtMs: () => 0, signIn: f.link.deps });
+    seats.open("WXYZ", () => f.state as unknown as RunStateView);
+    expect(f.link.log).toContain(`forget:${ana[0]}`);
+    expect(f.store.loadSeats()).toBeNull();
   });
 
   it("review L2: a sign-in that was not remembered is forgotten on the server however its seat ends: its controller gone in the lobby, the room closed", async () => {

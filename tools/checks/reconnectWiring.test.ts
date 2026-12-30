@@ -49,8 +49,8 @@ describe("Story 8.1 reconnect wiring", () => {
 
   it("Story 17.3 re-review M-a: a TV tab told 'taken over' closes its seats (another tab is the TV); the reopen path keeps them (review L2)", () => {
     const main = client("main.ts");
-    expect(main).toMatch(/if \(reason === "taken_over"\) \{\s*tvSeats\.close\(\);[^\n]*\s*uiStore\.set\(\{ kind: "tv", room: null, note: TV_TEXT\.takenOver, button: "here" \}\);\s*\} else openTv\(tvLostNote\(reason, serverText\)\);/);
-    expect(main.match(/tvSeats\.close\(\)/g)).toHaveLength(1);
+    expect(main).toMatch(/if \(reason === "taken_over"\) \{\s*tvSeats\.close\(false, true\);[^\n]*\s*uiStore\.set\(\{ kind: "tv", room: null, note: TV_TEXT\.takenOver, button: "here" \}\);\s*\} else openTv\(tvLostNote\(reason, serverText\)\);/);
+    expect(main.match(/tvSeats\.close\(/g)).toHaveLength(1);
   });
 
   it("the server holds drops, freezes the tick, and uses the patient transport", () => {

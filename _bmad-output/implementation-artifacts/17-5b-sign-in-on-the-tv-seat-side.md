@@ -127,7 +127,7 @@ Claude (gds-dev-story), cloud session, branch `story-17-5b`.
 **Checks**
 
 - Units: `tvSeatCard.test.ts` (14), `tvSeatsSignIn.test.ts` (11), `tvSeatIdentity.test.ts` (6), `tvChairStore.test.ts`, `ui/TvSeatCard.test.ts` (5), server `tvLinkRoutes.test.ts` (+1, B17).
-- Real server (`tools/tv/tvSignIn.test.ts`, 12 cases with the review's three, PGlite accounts, the game's own `TvSeats` + `seatIdentity` + `tvLinkStore`): sign-in with name and unlocks and a play-only refusal from the TV side; expiry, renew and "ran out"; the asking stops (B, controller gone, page leaving); remembered next time, the same account refused on a second seat, Forget me; `tv_gone`; the server's `already_joined`; guest claim once and the new guest after Results; reload in a wave; save and resume with the account and the same guest, the host's saved list by its seat token.
+- Real server (`tools/tv/tvSignIn.test.ts`, 14 cases with the reviews' five, PGlite accounts, the game's own `TvSeats` + `seatIdentity` + `tvLinkStore`): sign-in with name and unlocks and a play-only refusal from the TV side; expiry, renew and "ran out"; the asking stops (B, controller gone, page leaving); remembered next time, the same account refused on a second seat, Forget me; `tv_gone`; the server's `already_joined`; guest claim once and the new guest after Results; reload in a wave; save and resume with the account and the same guest, the host's saved list by its seat token.
 - Real browser (`tools/checks/tvSignInDomLayout.test.ts`, 7 cases): 1–4 cards at 1280 × 720 and 4 at 1920 × 1080: on screen, nothing covered or cut, text sizes, QR in whole pixels at 4 / 6 px a module, each QR read by jsQR from a screenshot.
 - Stills: `docs/controllers/stills-17-5b/` (10), made by `tools/tv/tvSignInStills.ts`.
 - 17.3's browser check, stills script and delay measurement press B after A now (the card).
@@ -150,7 +150,7 @@ Claude (gds-dev-story), cloud session, branch `story-17-5b`.
 - `ResultsScreen.tsx`: the TV's foot is now `<TvClaims />` then `<TvResultsHint />` in a fragment. 17.4's Results buttons go where the hint is; keep `<TvClaims />` above them. With 4 players and guest codes the Results card just fits 1280 × 720: anything 17.4 adds to Results needs a look at that size.
 - **After Results, paid guest seats leave and join again** (B9; one after the other; each takes one "saved games?" call, one new-guest call, the leave (up to 1.5 s), the wait for its slot to be free (up to 1.5 s) and the join: well under a second each on a healthy line, up to about 3 s plus the calls' own time on a bad one, so up to about 15 s for four seats in the worst case): their `slot` is −1 and their ready flag is off for that moment. A "play again" flow that wants everyone must wait for `seats.every(s => s.state === "in" && !s.busy)`. **The host CAN start without a swapping seat** (the server counts the members that are in the room: a seat between its leave and its join is not one): that seat then joins the run late, by 8.2's late-join rule. The host's seat itself is swapped only when every other member of the room is a seat swapping here (review M3), and then first, so the role ends on it again; otherwise it keeps its guest and the role.
 - A press of A in the TV lobby opens a card now; B (or Backspace) = guest, read 0.4 s after the card appeared, and the seat's first lobby press is read 0.4 s after it sat. Every browser check or script that seats controllers must do A, wait 0.5 s, B, wait 0.5 s (`tvSeatsDomLayout.test.ts` shows it). `startSeatsRig` is unchanged unless `signIn` is passed (no cards): rig tests keep working.
-- Balance: `controls.tvSeats` gained `cardGuardS`, `linkRenewals`, `claimRenewals`; `GOLDEN_DIGEST` is 1809788586 here. Whoever merges second re-pins.
+- Balance: `controls.tvSeats` gained `cardGuardS`, `linkRenewals`, `claimRenewals`; `GOLDEN_DIGEST` is 303585870 here (after 17.7). Whoever merges second re-pins.
 - Each seat's account for the in-run shop / unlocks: the server already gives a signed-in seat its unlocks at the start (`truth(slot).unlocks`, tested). A seat's token for a seat-scoped HTTP call is `tvSeats.tokenOf(chair)`; a play-only token is refused by every account endpoint except `/account/tv/session` and `/account/tv/saved-runs`.
 
 **For 17.6:**
@@ -176,6 +176,18 @@ Claude (gds-dev-story), cloud session, branch `story-17-5b`.
 
 Claims corrected in this file: B9 (a guest is NOT new every run in the three cases above), B10 (what forgets a token), the swap's time.
 
+**2026-12-30, narrow re-review round 1 of 6f868c9: M1, M2, M3, L2, L3, L4 hold. 1 new medium, 2 lows, 1 note.** (Master with Story 17.7 merged first; golden digest re-pinned to 303585870.)
+
+| # | Finding | Fix | Test |
+| --- | --- | --- | --- |
+| RM1 | The host could start the run in the middle of the swap: the run began without the swapping seat (a late joiner), and a seat still queued did `leave(true)` inside the run (its survivor went) | (a) `swapGuest` leaves only a room that is still in the lobby, checked before and after the new-guest call; if it gives up after that call the chair's stored guest is put back (and stays "spent"). (b) `lobbyFrame`: the host seat's Start is not sent while any seat is `busy` or "joining"; the note "Getting seats ready…" answers the press (the usual note time, no new number) | unit "re-review RM1"; real server "re-review RM1" (slow line: Start during the swap → still lobby + the note; then 3 members, 3 survivors, same slots) |
+| RL1 | A code typed after the Results closed, on a guest that was kept (host, saved game, limit): the guest is the claimer's; a reload or a lost controller in the next run made a NEW guest (late joiner, survivor orphaned); without a reload the host stayed that guest | The swap's "saved games?" answer `tv_gone` marks the seat claimed (the host then swaps too). A seat coming BACK to a run (`identity(chair, as, "back")`, only in a run phase) whose guest is dead joins with its token alone: the server gives it its seat by the token | units (`tvSeatIdentity.test.ts`, "re-review RL1"); real server "re-review RL1, RL2" (code typed in the lobby, next run, reload in wave 1: 2 members, p0 back) |
+| RL1, the ticket | "Stop the claim ticket on the server when Results closes" | **Not done: there is no call for it.** The TV has no route that ends a claim ticket (`/account/tv/refuse` is the phone's, with its cookie); no new route was added. The code stays good for the rest of its 2 minutes | — |
+| RL2 | `close()` after "another tab is the TV now" ended sign-ins a duplicated tab also holds; `open()` for another room left the stored seats' tokens alive | `close(leave, keepSignIns)`, used by that one caller in `main.ts`; `open()` forgets the not-remembered tokens of the stored seats of another room | unit "re-review RL2"; real server (close with keepSignIns: the token still answers) |
+| RL3 | No change | **Note: the "+N" beside a claim on the TV is the last run's reward only.** A claim hands over everything that chair's guest has not handed over before (a kept guest's earlier runs, or an earlier person's on the same chair) | — |
+
+Still open after RL1 (not asked, said for the record): a kept host whose code is typed after Results plays its next run as the claimer's guest when no reload happens: that run's reward goes to the claimer, and the swap after it gives the chair a new guest.
+
 ### File List
 
 New:
@@ -197,3 +209,4 @@ Changed:
 - 2026-12-30: story file created from the code.
 - 2026-12-30: built; Status: review.
 - 2026-12-30: review findings M1, M2, M3, L1, L2, L3, L4, L7 fixed (master be1d091 merged first).
+- 2026-12-30: re-review round 1: RM1, RL1, RL2 fixed, RL3 noted (master with 17.7 merged first, digest 303585870).

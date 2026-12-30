@@ -70,6 +70,11 @@ describe("Story 17.5b: who a seat is", () => {
     forgetSeatTickets();
     const dead = vi.fn(async (token?: string) => (token === undefined ? no("rate_limited") : no("tv_gone")));
     s.setToken(0, tok("7"));
+    // re-review RL1: back to its run, the dead guest joins by its token (the server knows the seat by it): no new guest
+    const back = vi.fn(async (token?: string) => (token === undefined ? ok(guest(tok("9"))) : no("tv_gone")));
+    expect(await seatIdentity(0, undefined, { session: back, store: s, now: () => 0, back: true })).toEqual({ guestToken: tok("7"), name: "Player 1" });
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(s.guest(0)).toBe(tok("7"));
     const who = await seatIdentity(0, undefined, { session: dead, store: s, now: () => 0, random: (b) => b.fill(0xab) });
     expect(who).toEqual({ guestToken: "ab".repeat(16), name: "Player 1" });
   });
