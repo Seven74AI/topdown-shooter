@@ -45,8 +45,10 @@ export interface SeatPanelView {
   /** The answer line ("Bought Shotgun", "Buying…"), and whether it is a refusal. */
   readonly status: string;
   readonly refused: boolean;
-  /** The row the ring starts on (its key), and the one B presses ("" = B closes the panel). */
+  /** The row the ring starts on (its key; "" = the top one). */
   readonly first: string;
+  /** The safe line: where the ring goes when its own row is gone under it (bought, sold, repaired). Never off. */
+  readonly safe: string;
 }
 
 const price = (n: number): string => (n === 0 ? SHOP_TEXT.free : `$${n}`);
@@ -77,7 +79,7 @@ export function shopPanel(s: ShopState): SeatPanelView {
       const lvl = s.levels[slot] > 1 ? ` ${romanLevel(s.levels[slot])}` : "";
       rows.push(row(`slot:${slot}`, `${weaponNameOf(s, s.slots[slot] ?? "")}${lvl}`, "", false, "", replaceWarning(s, slot) || SHOP_TEXT.lost));
     }
-    return { kind: "shop", layer: "shop:choose", title: `${SHOP_TEXT.replace} (${weaponNameOf(s, s.choosing)})`, wallet: s.wallet, rows, status, refused: s.refused, first: "cancel" };
+    return { kind: "shop", layer: "shop:choose", title: `${SHOP_TEXT.replace} (${weaponNameOf(s, s.choosing)})`, wallet: s.wallet, rows, status, refused: s.refused, first: "cancel", safe: "cancel" };
   }
   const rows: PanelRow[] = [];
   const current = offerCurrent(s);
@@ -87,8 +89,10 @@ export function shopPanel(s: ShopState): SeatPanelView {
     if (c.item === "") continue;
     const right = c.sold ? SHOP_TEXT.sold : c.owned ? SHOP_TEXT.owned : c.selected ? SHOP_TEXT.buyFor(c.price) : price(c.price);
     const tone: PanelRow["tone"] = c.sold || c.owned ? "gone" : c.selected ? "sel" : c.short ? "short" : "";
-    const from = c.borrowedFrom !== "" ? `From ${c.borrowedFrom} · ` : "";
-    rows.push(row(`card:${c.index}`, c.name, right, c.sold || c.owned, tone, `${from}${c.short ? `${SHOP_TEXT.tooDear} · ` : ""}${c.stat}`, rows.length === 0 ? PANEL_TEXT.cards : ""));
+    let detail = c.borrowedFrom !== "" ? `From ${c.borrowedFrom}` : "";
+    if (c.short) detail = detail === "" ? SHOP_TEXT.tooDear : `${detail} · ${SHOP_TEXT.tooDear}`;
+    if (c.stat !== "") detail = detail === "" ? c.stat : `${detail} · ${c.stat}`;
+    rows.push(row(`card:${c.index}`, c.name, right, c.sold || c.owned, tone, detail, rows.length === 0 ? PANEL_TEXT.cards : ""));
   }
   const rerollPrice = current && s.offer ? s.offer.rerollPrice : 0;
   rows.push(row("reroll", PANEL_TEXT.reroll, price(rerollPrice), !(current && s.offer !== null && s.offer.canReroll), rerollPrice > s.wallet ? "short" : ""));
@@ -101,25 +105,27 @@ export function shopPanel(s: ShopState): SeatPanelView {
     rows.push(row(`item:${r.id}`, `${r.name} ×${r.pack}`, r.full ? SHOP_TEXT.full : price(r.price), r.full, r.full ? "gone" : r.short ? "short" : "", r.note, i === 0 ? SHOP_TEXT.consumables : ""));
   });
   rows.push(row("close", PANEL_TEXT.close));
-  return { kind: "shop", layer: "shop", title: SHOP_TEXT.title, wallet: s.wallet, rows, status, refused: s.refused, first: "" };
+  // before my offer is here the list has no cards: its own layer, so the ring starts on the first card once they are
+  return { kind: "shop", layer: current ? "shop" : "shop:wait", title: SHOP_TEXT.title, wallet: s.wallet, rows, status, refused: s.refused, first: "", safe: "close" };
 }
 
 /** The panel of the building a seat stands by (B6). */
 export function actPanel(v: ActView, wallet: number): SeatPanelView {
   const rows: PanelRow[] = v.buttons.map((b) => row(b.id, b.label, b.price, b.off));
   rows.push(row("close", PANEL_TEXT.close));
-  return { kind: "act", layer: "act", title: v.title || PANEL_TEXT.building, wallet, rows, status: "", refused: false, first: "" };
+  return { kind: "act", layer: "act", title: v.title || PANEL_TEXT.building, wallet, rows, status: "", refused: false, first: "", safe: "close" };
 }
 
 /** The seat's in-run menu (B14); `confirm`: "Leave the game" asks once, the safe line first. */
 export function menuPanel(items: readonly string[], confirm: boolean): SeatPanelView {
-  return { kind: "menu", layer: confirm ? "menu:confirm" : "menu", title: confirm ? PANEL_TEXT.leaveAsk : PANEL_TEXT.menu, wallet: -1, rows: items.map((label) => row(label, label)), status: "", refused: false, first: items[0] ?? "" };
+  return { kind: "menu", layer: confirm ? "menu:confirm" : "menu", title: confirm ? PANEL_TEXT.leaveAsk : PANEL_TEXT.menu, wallet: -1, rows: items.map((label) => row(label, label)), status: "", refused: false, first: items[0] ?? "", safe: items[0] ?? "" };
 }
 
 /**
  * 17.2's focus on a seat's panel: the controls are the rows that can be pressed, one under the other. The scope keeps
- * the ring on the same row through redraws (by key), gives a layer under another its place back, and moves the ring
- * to the layer's first row when its row is gone (a list that shrank: the safe line).
+ * the ring on the same row through redraws (by key) and gives a layer under another its place back. When the ringed
+ * row is gone under the ring (bought, sold), `TvSeatRun` puts the ring on the view's `safe` row (the scope alone would
+ * take the nearest row: the next card, one more A from being bought).
  */
 export class SeatPanelHost implements FocusHost<string> {
   view: SeatPanelView | null = null;

@@ -42,7 +42,7 @@ function seatFocus() {
 describe("Story 17.4: a TV seat's panel", () => {
   it("the shop is one list: the cards with their prices, Reroll, then Close last; what can't be pressed is off", () => {
     const v = shopPanel(opened(["pistol", null], 160));
-    expect(v).toMatchObject({ kind: "shop", layer: "shop", wallet: 160, first: "" });
+    expect(v).toMatchObject({ kind: "shop", layer: "shop", wallet: 160, first: "", safe: "close" });
     expect(v.rows.slice(0, 4).map((r) => [r.key, r.label, r.right, r.tone, r.off])).toEqual([
       ["card:0", "SMG", "$200", "short", false],
       ["card:1", "Machete", "$150", "", false],
@@ -71,7 +71,7 @@ describe("Story 17.4: a TV seat's panel", () => {
     const s = run(opened(["pistol", "machete"]), { type: "card", card: 0 }, { type: "card", card: 0 });
     expect(s.choosing).toBe("smg");
     const v = shopPanel(s);
-    expect(v).toMatchObject({ layer: "shop:choose", first: "cancel" });
+    expect(v).toMatchObject({ layer: "shop:choose", first: "cancel", safe: "cancel" });
     expect(v.rows.map((r) => r.key)).toEqual(["cancel", "slot:0", "slot:1"]);
     const f = seatFocus();
     f.host.view = shopPanel(opened(["pistol", "machete"]));

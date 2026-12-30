@@ -24,9 +24,9 @@ import { padPrompt } from "../input/padPrompts";
 import { InputStepper } from "../sim/InputStepper";
 import type { NetSimHost } from "../sim/NetSimHost";
 import { FocusScope, type NavInput } from "../input/focusScope";
-import { NAV_DOWN, NAV_LEFT, NAV_NONE, NAV_RIGHT, NAV_UP, NavRepeat, padNavDir, type NavConfig } from "../input/focusNav";
+import { NAV_DOWN, NAV_LEFT, NAV_NONE, NAV_RIGHT, NAV_UP, NavRepeat, padNavDir } from "../input/focusNav";
 import { SeatBuild, newSeatButtons, type ActId, type SeatBuildFrame, type SeatButtons } from "./tvSeatBuild";
-import { SeatPanelHost, actPanel, menuPanel, shopPanel, type PanelRow, type SeatPanelView } from "./tvSeatPanel";
+import { SeatPanelHost, actPanel, menuPanel, shopPanel, type PanelRow } from "./tvSeatPanel";
 import { KB_PAD, SEAT_BTN, type Seat, type SeatRoom, type TvSeats } from "./tvSeats";
 
 type MutableInput = { -readonly [K in keyof PlayerInput]: PlayerInput[K] };
@@ -71,8 +71,6 @@ const PROMPTS: Readonly<Record<PadFamily | "kb", Prompts>> = Object.freeze({
   playstation: promptsOf("playstation"),
   kb: { ready: "Enter: Ready", vote: "Enter: Extract · X: Stay", ping: "", hold: "Enter Place · X Turn · Backspace Away", empty: EMPTY_HINT },
 });
-
-const NO_BUTTONS: Readonly<SeatButtons> = Object.freeze(newSeatButtons());
 
 /** One seat's run state: its step clock on its own connection, what its controller rule remembers, its shop and building. */
 class SeatRun {
@@ -243,8 +241,11 @@ export class TvSeatRun {
 
     // the seat's panel (B1): its menu, else its shop, else the building it stands by
     const layerWas = d.scope.layer;
+    const ringWas = d.panel.ring;
     this.syncPanel(seats, seat, d);
     d.scope.sync();
+    // a list that shrank under the ring (the card I bought, the building I repaired): the safe line, not the next row
+    if (seat.panel !== null && d.scope.layer === layerWas && ringWas !== "" && d.panel.ring !== ringWas) d.scope.focus(seat.panel.safe);
     if (seat.panel !== null) {
       const st = kb ? null : (this.pads.states[seat.pad] as PadState);
       if (d.scope.layer !== layerWas) {

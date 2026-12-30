@@ -74,7 +74,17 @@ describe("Story 17.4: shop, building, vote and Results on the TV", () => {
     expect(r.seat(0).panel!.status).toBe("");
     expect(r.seat(2).panel!.status).toBe("");
     await until("the bought card is gone from the buyer's list", () => r.seat(1).panel!.rows.find((x) => x.key === k1)?.off !== false);
-    // B closes my shop only; ▲ opens it again (my own press: no wait)
+    // a list that shrinks moves the ring to its safe line: one more A closes the shop, it never buys the next card
+    await until("the ring is on Close", () => r.seat(1).ring === "close");
+    expect(r.seat(3).ring).toBe("close");
+    expect(r.seat(0).ring).not.toBe("close"); // the others' rings are where they were
+    const w1 = r.truth(1).wallet;
+    await r.press(1, PAD.a); // (on Close)
+    expect(kinds(r)).toEqual(["shop", "", "shop", "shop"]);
+    expect(r.truth(1).wallet).toBe(w1);
+    await r.press(1, PAD.up); // ▲ opens it again (my own press: no wait)
+    expect(kinds(r)[1]).toBe("shop");
+    // B closes my shop only
     await r.press(1, PAD.b);
     expect(kinds(r)).toEqual(["shop", "", "shop", "shop"]);
     await r.press(1, PAD.up);

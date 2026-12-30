@@ -5527,14 +5527,14 @@ button.lobby__district {
   border-radius: calc(var(--tvu) * 6);
   background: var(--p1-plate, rgba(14, 17, 19, 0.92));
   color: var(--h1-white, #fff);
-  font: 600 calc(var(--tvu) * 30) / 1.25 var(--h1-font, system-ui);
+  font: 600 calc(var(--tvu) * 28) / 1.25 var(--h1-font, system-ui);
 }
 .tv-seat-panel {
   display: flex;
   flex-direction: column;
   min-height: 0;
   max-height: 100%;
-  padding: calc(var(--tvu) * 12) calc(var(--tvu) * 14) calc(var(--tvu) * 10);
+  padding: calc(var(--tvu) * 10) calc(var(--tvu) * 12) calc(var(--tvu) * 8);
 }
 .tv-seat-panel__head {
   display: flex;
@@ -5556,13 +5556,13 @@ button.lobby__district {
 .tv-seat-panel__rows {
   flex: 0 1 auto;
   min-height: 0;
-  margin: calc(var(--tvu) * 6) 0 0;
-  padding: calc(var(--tvu) * 6);
+  margin: calc(var(--tvu) * 2) 0 0;
+  padding: calc(var(--tvu) * 5);
   overflow: hidden;
   list-style: none;
 }
 .tv-seat-panel__sec {
-  margin-top: calc(var(--tvu) * 6);
+  margin-top: calc(var(--tvu) * 2);
   color: var(--tv-dim, #b4bcc4);
   font-size: calc(var(--tvu) * 28);
 }
@@ -5571,7 +5571,7 @@ button.lobby__district {
   justify-content: space-between;
   align-items: baseline;
   gap: calc(var(--tvu) * 10);
-  padding: calc(var(--tvu) * 3) calc(var(--tvu) * 8);
+  padding: calc(var(--tvu) * 1) calc(var(--tvu) * 8);
   border-radius: calc(var(--tvu) * 6);
 }
 .tv-seat-row__label {
@@ -5657,9 +5657,9 @@ button.lobby__district {
 }
 .tv-results-seats {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   gap: calc(var(--tvu) * 12);
+  width: 100%;
   margin: calc(var(--tvu) * 12) 0 0;
   padding: 0;
   list-style: none;
@@ -5668,7 +5668,8 @@ button.lobby__district {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  min-width: calc(var(--tvu) * 300);
+  flex: 0 1 calc(var(--tvu) * 260);
+  min-width: 0;
   padding: calc(var(--tvu) * 6) calc(var(--tvu) * 16);
   border-left: calc(var(--tvu) * 14) solid var(--seat, #fff);
   border-radius: calc(var(--tvu) * 6);
@@ -5747,6 +5748,12 @@ button.lobby__district {
   border-radius: calc(var(--tvu) * 6);
   background: var(--p1-plate);
   color: var(--h1-amber);
+}
+
+/* Story 17.4: while the first seat's column shows something (its shop, its line), the note stands in the top left corner. */
+.tv-page:has(.tv-seat-col[data-slot="0"]) .sound-note {
+  top: calc(var(--tvu) * 26);
+  bottom: auto;
 }
 
 /* Paused, get ready, the TV's own line lost: one plate over the street. Who is gone stands on their plate: no chips. */

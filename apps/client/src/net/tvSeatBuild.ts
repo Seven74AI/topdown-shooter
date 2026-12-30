@@ -231,6 +231,7 @@ export class SeatBuild {
     if (!this.f.can || this.placement.active || this.shopState.open) return false;
     this.panel.close();
     openShop(this.req, this.store);
+    feedShop(this.req, this.wallet, this.f.nowMs, this.store); // my offer, money and weapons at once: the list is whole when the ring first lands
     return this.shopState.open;
   }
 
