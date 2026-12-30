@@ -4,7 +4,7 @@ baseline_commit: ab60118e
 
 # Story 17.2: Menus, shop and building with a controller
 
-Status: review
+Status: done
 
 ## Story
 
@@ -201,3 +201,12 @@ Known rest of L9: an A that changes no dialog (a switch) followed within 600 ms 
 - 2026-12-29: CI fix (the build check split for CI's frame rate, `shopWaitMs` 3000); master merged (17.1 + review fixes, 17.5a); the layers' memory became a trail; 17.5a's screens added to the walk.
 - 2026-12-29: review fixes (M1–M4, L1–L6): Ready wait and prompt, action bar opens on its first action, dialogs take no held direction and (when not opened by the controller) no A / B for 0.4 s, typing survives a mouse nudge, B keeps typed text, the district sheet is a layer, stale `captured`, stick reversal, per-frame string, two false sentences; four ring stills in `docs/art/17-2/`. Master merged twice (17.1, 17.5a, 17.1 follow-up); build browser check's load moved out of `beforeAll`.
 - 2026-12-30: re-review round 1 (L8–L10): the guard restarts on a dropped press, an own act covers one dialog change, the strip drops B while it is held back; a sheet's opener is in its layer. Master merged (PR #119).
+
+## Main session close-out (2026-12-30)
+
+- Full review at 3dc8e94: 0 high, 4 medium, 7 low; every screen reachable by controller (30 screens x 3 sizes). Fixes 9cd018c + ffd2c6d.
+- Narrow re-review round 1 (e35f3b9..ffd2c6d): fixes hold, 3 new lows (L8, L9, L10). Fix ea6a60c.
+- Narrow re-review round 2 (ea6a60c): clean. Leftover lows L11, L12 logged in deferred-work.md.
+- CI green on ea6a60c; merged as a1452fa3 (PR #116).
+- Open for the designer: the focus ring look (B1, 3 px yellow) was not picked; stills in `docs/art/17-2/`.
+- Not verified: a real controller, Safari / Firefox, the city code field typed in a real room.

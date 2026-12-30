@@ -340,12 +340,12 @@ development_status:
   epic-16-retrospective: optional
   epic-17: in-progress  # controllers; picks TV A, SC B+C, FR A, AC A, RM A, GU A, KB A (designer 2026-12-29); sprint-change-proposal-2026-12-29-controllers.md
   17-1-a-controller-in-a-fight: done  # PR #115 merged eac2a189 2026-12-29 (full review 1H/3M/8L + 1 narrow re-review clean; lows L-c, L-d, L-e open)
-  17-2-menus-shop-and-building-with-a-controller: in-progress  # builder session, PR #116
-  17-3-controller-seats-on-the-tv: in-progress  # builder session, branch story-17-3
+  17-2-menus-shop-and-building-with-a-controller: done  # PR #116 merged a1452fa3 2026-12-30 (full review 4M/7L + 2 narrow re-reviews, round 2 clean; lows L11, L12 in deferred-work; ring look B1 not picked yet)
+  17-3-controller-seats-on-the-tv: review  # PR #117 (full review 1H/3M + 1 narrow re-review; merging master after 17.2)
   17-4-shop-building-vote-and-results-on-the-tv: backlog
   17-5-sign-in-on-the-tv-with-your-phone: backlog  # split: 17.5a (server + phone side) and 17.5b (the TV seat UI, later)
   17-5a-sign-in-ticket-and-the-phones-side: done  # PR #114 merged ffaa35c9 2026-12-29 (full review 1M/8L + 1 narrow re-review clean + main-session check of 4a721c0); migration 0013_tv_tokens
   17-6-remove-the-phone-controllers: backlog
-  17-7-a-controller-paired-to-a-phone: backlog
+  17-7-a-controller-paired-to-a-phone: in-progress  # builder session, branch story-17-7
   17-8-game-night-with-controllers: backlog  # the designer's evening
   epic-17-retrospective: optional
