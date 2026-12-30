@@ -74,6 +74,11 @@ export interface SeatsRig {
   leaveRun(): void;
   /** The TV page is reloaded: every connection drops without a goodbye, a new page takes the screen's seat and the stored seats. */
   reload(): Promise<void>;
+  /**
+   * `/tv` is opened in a second tab (same browser: the same chair tokens): it takes the screen's seat, and the first
+   * tab does what `main.ts` does when told "taken over" (`closeOld`: `tvSeats.close()`). The rig is the second tab after.
+   */
+  duplicate(closeOld?: boolean): Promise<void>;
   /** The TV opens a new room (after its room ended). */
   newRoom(): Promise<void>;
   world(): World;
@@ -213,6 +218,15 @@ export async function startSeatsRig(opts: SeatsRigOptions = {}): Promise<SeatsRi
       void rig.tv.leave(false);
       rig.seats = makeSeats();
       rig.tv = await openTv(false, roomId);
+      rig.seats.open(roomId, () => rig.tv.state);
+    },
+    duplicate: async (closeOld = true) => {
+      const roomId = rig.tv.roomId;
+      const old = rig.seats;
+      const tab2 = await openTv(false, roomId); // the server tells tab 1 "taken over" and closes its screen connection
+      if (closeOld) old.close();
+      rig.seats = makeSeats();
+      rig.tv = tab2;
       rig.seats.open(roomId, () => rig.tv.state);
     },
     newRoom: async () => {

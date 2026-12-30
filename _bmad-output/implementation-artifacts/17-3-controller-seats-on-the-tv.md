@@ -225,6 +225,13 @@ Changed:
 | L1 | B7: ANY seatless controller pressing A takes the lowest lost seat | Stays as built; the main session asks the designer (see "Open items for the designer") | — |
 | L3 | A TV reload on Results closes the room and the Results are gone | No change; logged in deferred-work by the main session | — |
 
+**2026-12-30, narrow re-review round 1 of e051da2:** H1, M1, M2, M3, L4 hold (H1 checked by the reviewer in real Chromium with 4 s to 60 s stalls). Two things left, fixed the same day:
+
+| # | Finding | Fix | Test |
+| --- | --- | --- | --- |
+| M-a | Created by the L2 fix: a duplicated `/tv` tab in the lobby locked everyone out. The first tab, told "taken over", kept its seat connections (its controllers still acted on the room); the second tab's presses got `already_joined` | `main.ts`: `tvSeats.close()` is back in the `taken_over` branch ONLY; the reopen path (`else openTv(…)`) still keeps the seats (L2) | `tools/tv/tvSeats.test.ts` › "re-review M-a" (real server: a second TV page takes the screen, the first tab closes its seats as `main.ts` does, the server has no member left, the second tab's controllers sit and ready); `tools/checks/reconnectWiring.test.ts` › "Story 17.3 re-review M-a" (the branch's shape in `main.ts`, exactly one `tvSeats.close()`) |
+| L-a | `.vitest/json/output.json` (a local test report) was committed in e051da2 | Removed from the branch and deleted locally (my own run with a JSON reporter wrote it and `git add -A` picked it up; no `.gitignore` change) | — |
+
 ### Open items for the designer
 
 - **B7 (review L1):** when a controller is lost in a run, ANY controller without a seat that presses A takes the lowest lost seat (a re-paired controller often comes back under another number). The other choice: only the same controller may return, and a new one waits for the next build phase as a new player. Built: any controller.
@@ -236,3 +243,4 @@ Changed:
 - 2026-12-29: merged master (17.1, 17.5a); 17.1's review fixes ported into `padInput.ts`; re-gated.
 - 2026-12-29: after the parent's note on 17.1 / 17.5a: B20 (focus), B21 (identity stays), stale presses dropped on every screen change.
 - 2026-12-30: review fixes H1, M1–M3, L2, L4–L6 (see "Senior Developer Review (AI)"); master (PR #119) merged; digest 2588844286.
+- 2026-12-30: re-review round 1: M-a (a taken-over TV tab closes its seats), L-a (stray test report removed).

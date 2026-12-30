@@ -492,4 +492,24 @@ describe("Story 17.3: controller seats on the TV", () => {
     expect(r.server.members.size).toBe(2);
     expect(r.tv.state.phase).toBe("wave");
   });
+
+  it("re-review M-a: /tv opened in a second tab takes the TV: the first tab's seats let go, and the second tab's controllers sit", async () => {
+    const r = await start();
+    await sit(r, 2);
+    const before = [...r.server.members.keys()].sort();
+    const tab1 = r.seats;
+    await r.duplicate();
+    expect(tab1.seats).toHaveLength(0);
+    await until("the first tab's seat connections are closed and their seats free", () => r.server.members.size === 0);
+    // (the rig's two tabs share one seat list, which the first tab just cleared: the second tab's players press A)
+    for (const i of [0, 1]) {
+      await r.press(i, PAD.a);
+      await until(`seat ${i} sits from the second tab`, () => seated(r).length === i + 1 && r.server.members.size === i + 1, 8000);
+    }
+    expect(r.seats.seats.every((s) => s.state === "in")).toBe(true);
+    expect([...r.server.members.keys()].sort()).not.toEqual(before);
+    expect(members(r)).toEqual(["p0", "p1"]);
+    await r.press(0, PAD.a);
+    await until("it readies from the second tab", () => r.server.state.players.get(r.seats.seats.find((s) => s.pad === 0)!.playerId)?.ready === true);
+  });
 });
