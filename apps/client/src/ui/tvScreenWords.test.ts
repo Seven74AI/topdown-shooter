@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { TvSeatView } from "../net/tvSeats";
 import { rowStatus, seatWords, startLine } from "./TvScreen";
 
-const seat = (o: Partial<TvSeatView>): TvSeatView => ({ chair: 0, pad: 0, slot: 0, family: "xbox", state: "in", menu: -1, menuItems: [], ...o }) as TvSeatView;
+const seat = (o: Partial<TvSeatView>): TvSeatView => ({ chair: 0, pad: 0, slot: 0, family: "xbox", state: "in", panel: null, ring: "", line: "", hint: "", money: -1, ...o }) as TvSeatView;
 
 /** Story 17.3: the TV lobby speaks each controller's own words. */
 describe("the TV lobby's words", () => {
   it("a seat's buttons by controller family, and the keyboard's keys", () => {
-    expect(seatWords("xbox")).toEqual({ a: "A", b: "B", start: "MENU" });
-    expect(seatWords("playstation")).toEqual({ a: "✕", b: "○", start: "OPTIONS" });
-    expect(seatWords("kb")).toEqual({ a: "Enter", b: "Backspace", start: "Space" });
+    expect(seatWords("xbox")).toEqual({ a: "A", b: "B", start: "MENU", y: "Y" });
+    expect(seatWords("playstation")).toEqual({ a: "✕", b: "○", start: "OPTIONS", y: "△" });
+    expect(seatWords("kb")).toEqual({ a: "Enter", b: "Backspace", start: "Space", y: "Z" });
   });
   it("a player's row", () => {
     expect(rowStatus(false, seat({}))).toBe("A: ready");

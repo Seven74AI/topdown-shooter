@@ -37,14 +37,19 @@ async function sit(r: SeatsRig, n: number): Promise<void> {
   }
 }
 /** Everyone readies and the host's seat starts; the TV's Game scene comes up. */
-async function play(r: SeatsRig, n: number): Promise<void> {
+async function play(r: SeatsRig, n: number, shops = false): Promise<void> {
   for (let i = 0; i < n; i++) await r.press(i, PAD.a);
   await until("everyone ready", () => [...r.server.members.values()].every((m) => r.server.state.players.get(m.playerId)?.ready === true));
   await r.press(0, PAD.start);
   await until("the run", () => r.server.controller?.world.run.phase === "build", 20_000);
   await r.enterRun();
   await until("every survivor played on the TV", () => r.seats.seats.every((s) => r.host!.tvSurvivors[s.slot]!.ready && r.host!.tvSurvivors[s.slot]!.local));
+  if (!shops) await r.closeShops(); // Story 17.4: every seat's shop opens by itself when a build phase starts
 }
+/** Story 17.4: Ready takes A only after the seat's build buttons have been quiet. */
+const quiet = (r: SeatsRig): Promise<void> => sleep(r.world().balance.controls.pad.build.readyQuietMs + 80);
+/** A seat's menu: its lines and the ringed one. */
+const menuOf = (r: SeatsRig, i: number): { ring: string; rows: string[] } => ({ ring: r.seat(i).ring, rows: (r.seat(i).panel?.kind === "menu" ? r.seat(i).panel!.rows : []).map((x) => x.key) });
 const gap = (r: SeatsRig, slot: number): number => Math.hypot(r.truth(slot).x - r.drawn(slot).x, r.truth(slot).y - r.drawn(slot).y);
 
 describe("Story 17.3: controller seats on the TV", () => {
@@ -179,6 +184,10 @@ describe("Story 17.3: controller seats on the TV", () => {
     w.debug.bossWaves = [];
     w.debug.godMode = true;
     await until("the plates' prompts", () => r.seats.promptOf(0) === "A Ready" && r.seats.promptOf(1) === "✕ Ready", 3000);
+    await r.press(0, PAD.a); // 17.4: right after the shop closed, A is not Ready yet
+    await sleep(200);
+    expect(r.truth(0).buildReady).toBe(false);
+    await quiet(r);
     await r.press(0, PAD.a);
     await until("seat 1 ready", () => r.truth(0).buildReady);
     expect(r.server.state.phase).toBe("build"); // one is not everyone
@@ -188,11 +197,14 @@ describe("Story 17.3: controller seats on the TV", () => {
     skipWave(w);
     await until("the build phase, on the TV too", () => r.server.state.phase === "build" && r.host!.world.run.phase === "build" && !r.drawn(0).buildReady && !r.drawn(1).buildReady);
     w.waves.number = 9;
+    await r.closeShops();
+    await quiet(r);
     for (const i of [0, 1]) await r.press(i, PAD.a);
     await until("wave 10", () => r.server.state.phase === "wave" && w.waves.number === 10);
     skipWave(w);
     await until("the vote", () => r.tv.state.phase === "vote");
     await until("the vote's prompt", () => r.seats.promptOf(1) === "✕ Extract · □ Stay");
+    await sleep(r.world().balance.controls.pad.menu.openGuardMs + 60); // 17.4-B9: the vote takes no press in its first moments
     await r.press(0, PAD.x);
     await until("seat 1: stay", () => r.truth(0).vote === 2);
     await r.press(0, PAD.a);
@@ -227,6 +239,7 @@ describe("Story 17.3: controller seats on the TV", () => {
     await sit(r, 2);
     await play(r, 2);
     r.world().debug.godMode = true;
+    await quiet(r);
     for (const i of [0, 1]) await r.press(i, PAD.a);
     await until("the wave", () => r.server.state.phase === "wave");
     r.world().waves.paused = true;
@@ -301,6 +314,7 @@ describe("Story 17.3: controller seats on the TV", () => {
     await until("the late seat", () => r.server.members.size === 2 && seated(r).length === 2);
     await until("its survivor", () => r.world().players.has("p1"));
     await until("played on the TV", () => r.host!.tvSurvivors[1]!.ready && r.host!.tvSurvivors[1]!.local);
+    await r.closeShops(); // 17.4: a seat that sits down between waves gets its shop
     const x = r.truth(1).x;
     r.pads[2]!.left(1, 0);
     await sleep(500);
@@ -313,6 +327,7 @@ describe("Story 17.3: controller seats on the TV", () => {
     await sit(r, 3);
     await play(r, 3);
     r.world().debug.godMode = true;
+    await quiet(r);
     for (const i of [0, 1, 2]) await r.press(i, PAD.a);
     await until("the wave", () => r.server.state.phase === "wave");
     r.world().waves.paused = true;
@@ -344,8 +359,8 @@ describe("Story 17.3: controller seats on the TV", () => {
     await sit(r, 2);
     await play(r, 2);
     await r.press(1, PAD.start);
-    expect(r.seats.get().seats.map((s) => s.menu)).toEqual([-1, 0]);
-    expect(r.seats.get().seats[1]!.menuItems).toEqual([SEAT_MENU.back, SEAT_MENU.leave]); // Save and quit is the host's
+    expect(r.seats.get().seats.map((s) => s.panel?.kind ?? "")).toEqual(["", "menu"]);
+    expect(menuOf(r, 1)).toEqual({ ring: SEAT_MENU.back, rows: [SEAT_MENU.back, SEAT_MENU.leave] }); // Save and quit is the host's
     const x = [r.truth(0).x, r.truth(1).x];
     r.pads[0]!.left(1, 0);
     r.pads[1]!.left(1, 0);
@@ -355,26 +370,29 @@ describe("Story 17.3: controller seats on the TV", () => {
     expect(r.truth(0).x - x[0]!).toBeGreaterThan(1);
     expect(Math.abs(r.truth(1).x - x[1]!)).toBeLessThan(0.01);
     await r.press(1, PAD.b);
-    expect(r.seats.get().seats[1]!.menu).toBe(-1);
+    expect(r.seats.get().seats[1]!.panel).toBeNull();
     // the host's menu in a build phase has Save and quit
     await r.press(0, PAD.start);
-    expect(r.seats.get().seats[0]!.menuItems).toEqual([SEAT_MENU.back, SEAT_MENU.leave, SEAT_MENU.save]);
+    expect(menuOf(r, 0).rows).toEqual([SEAT_MENU.back, SEAT_MENU.leave, SEAT_MENU.save]);
     await r.press(0, PAD.start);
     // seat 2 leaves by its menu
     await r.press(1, PAD.start);
     await r.press(1, PAD.down);
-    expect(r.seats.get().seats[1]!.menu).toBe(1);
+    expect(menuOf(r, 1).ring).toBe(SEAT_MENU.leave);
     await r.press(1, PAD.a);
     // review M2: it asks once, on the safe line; that line (and B) keeps the seat
-    expect(r.seats.get().seats[1]).toMatchObject({ menu: 0, menuItems: [SEAT_MENU.stay, SEAT_MENU.leave] });
+    expect(menuOf(r, 1)).toEqual({ ring: SEAT_MENU.stay, rows: [SEAT_MENU.stay, SEAT_MENU.leave] });
     await r.press(1, PAD.a);
-    expect(r.seats.get().seats[1]!.menu).toBe(-1);
+    expect(r.seats.get().seats[1]!.panel).toBeNull();
     expect(r.server.members.size).toBe(2);
     // review M2: Start with the left stick already pulled down opens on "Back to game", not one line lower
     r.pads[1]!.left(0, 1);
     await r.press(1, PAD.start);
-    expect(r.seats.get().seats[1]!.menu).toBe(0);
+    expect(menuOf(r, 1).ring).toBe(SEAT_MENU.back);
+    await sleep(300); // 17.4: and it stays there however long the stick is held
+    expect(menuOf(r, 1).ring).toBe(SEAT_MENU.back);
     r.pads[1]!.left(0, 0);
+    await sleep(60); // (the stick is let go for a frame before the d-pad is pressed)
     await r.press(1, PAD.down);
     await r.press(1, PAD.a);
     await r.press(1, PAD.down);
@@ -404,6 +422,7 @@ describe("Story 17.3: controller seats on the TV", () => {
       const w = r.world();
       w.debug.bossWaves = [];
       w.debug.godMode = true;
+      await quiet(r);
       for (const i of [0, 1]) await r.press(i, PAD.a);
       await until("wave 1", () => r.server.state.phase === "wave");
       r.truth(1).wallet = 4321;
@@ -423,7 +442,13 @@ describe("Story 17.3: controller seats on the TV", () => {
       // the TV opens a new room; the same controllers sit down again and the host's seat opens the saved game
       await r.newRoom();
       await sit(r, 2);
-      expect(r.seats.resumeSaved(id)).toBe(true);
+      // Story 17.4-B11: by the host seat's controller: Y opens its saved games (the ring on Close), ▼ the game, A opens it
+      r.seats.setSaves([id]);
+      await r.press(0, PAD.y);
+      expect(r.seats.get()).toMatchObject({ savesOpen: true, savesRing: 0 });
+      await r.press(0, PAD.down);
+      await r.press(0, PAD.a);
+      expect(r.seats.get().savesOpen).toBe(false);
       await until("the saved game in the lobby", () => r.server.state.resumeWave === 1, 8000);
       await until("the seats know their places", () => seated(r).join() === "0,1");
       await play(r, 2);
@@ -448,6 +473,7 @@ describe("Story 17.3: controller seats on the TV", () => {
     await play(r, 2);
     const w = r.world();
     w.debug.godMode = true;
+    await quiet(r);
     for (const i of [0, 1]) await r.press(i, PAD.a);
     await until("the wave", () => r.tv.state.phase === "wave");
     w.waves.paused = true;
@@ -478,17 +504,18 @@ describe("Story 17.3: controller seats on the TV", () => {
     await sit(r, 2);
     await play(r, 2);
     r.world().debug.godMode = true;
+    await quiet(r);
     await r.press(1, PAD.a); // seat 2 is ready
     await r.press(0, PAD.start);
     await r.press(0, PAD.down);
     await r.press(0, PAD.down);
-    expect(r.seats.get().seats[0]).toMatchObject({ menu: 2, menuItems: [SEAT_MENU.back, SEAT_MENU.leave, SEAT_MENU.save] });
+    expect(menuOf(r, 0)).toEqual({ ring: SEAT_MENU.save, rows: [SEAT_MENU.back, SEAT_MENU.leave, SEAT_MENU.save] });
     r.world().run.buildTicksLeft = 1; // the build phase runs out under the open menu
     await until("the wave", () => r.tv.state.phase === "wave" && r.host!.world.run.phase === "wave");
     await sleep(100);
-    expect(r.seats.get().seats[0]).toMatchObject({ menu: 0, menuItems: [SEAT_MENU.back, SEAT_MENU.leave] });
+    expect(menuOf(r, 0)).toEqual({ ring: SEAT_MENU.back, rows: [SEAT_MENU.back, SEAT_MENU.leave] });
     await r.press(0, PAD.a);
-    expect(r.seats.get().seats[0]!.menu).toBe(-1);
+    expect(r.seats.get().seats[0]!.panel).toBeNull();
     expect(r.server.members.size).toBe(2);
     expect(r.tv.state.phase).toBe("wave");
   });

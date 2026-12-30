@@ -91,6 +91,103 @@ function setup(roomId = "ABCD") {
   return env;
 }
 
+describe("Story 17.4: the host's choices by its seat's controller", () => {
+  const two = async () => {
+    const e = setup();
+    for (const i of [0, 1]) {
+      e.pads[i] = new FakeGamepad(i);
+      await e.press(i, PAD.a);
+    }
+    return e;
+  };
+  it("◀ ▶ pick the next open difficulty from the host's seat only; nothing while a saved game is picked", async () => {
+    const e = await two();
+    Object.assign(e.state, { difficulty: 0, difficultyOpen: 0b101 });
+    await e.press(1, PAD.right);
+    expect(e.rooms[1]!.sent).toEqual([]);
+    await e.press(0, PAD.right);
+    expect(e.rooms[0]!.sent).toEqual([[C2S.LOBBY_DIFFICULTY, { level: 2 }]]); // Hard is locked: stepped over
+    Object.assign(e.state, { difficulty: 2 });
+    await e.press(0, PAD.right); // nothing further
+    await e.press(0, PAD.left);
+    expect(e.rooms[0]!.sent.slice(1)).toEqual([[C2S.LOBBY_DIFFICULTY, { level: 0 }]]);
+    Object.assign(e.state, { difficulty: 0, difficultyOpen: 0b001 });
+    await e.press(0, PAD.right);
+    expect(e.rooms[0]!.sent).toHaveLength(2); // nothing else is open
+    Object.assign(e.state, { difficultyOpen: 0b111, resumeWave: 3 });
+    await e.press(0, PAD.right);
+    expect(e.rooms[0]!.sent).toHaveLength(2); // a saved game has its own
+  });
+
+  it("Y opens the host's saved games on Close; ▲ ▼ move, A opens the ringed game, B and Y close; the list's buttons act on nothing else", async () => {
+    const e = await two();
+    await e.press(0, PAD.y);
+    expect(e.seats.get().savesOpen).toBe(false); // no saved game: nothing to open
+    e.seats.setSaves(["s1", "s2"]);
+    await e.press(1, PAD.y);
+    expect(e.seats.get().savesOpen).toBe(false); // not the host's seat
+    await e.press(0, PAD.y);
+    expect(e.seats.get()).toMatchObject({ savesOpen: true, savesRing: 0 });
+    await e.press(0, PAD.a); // A on Close: closes, and readies nobody
+    expect(e.seats.get().savesOpen).toBe(false);
+    expect(e.rooms[0]!.sent).toEqual([]);
+    await e.press(0, PAD.y);
+    await e.press(0, PAD.up);
+    expect(e.seats.get().savesRing).toBe(0);
+    for (let k = 0; k < 4; k++) await e.press(0, PAD.down);
+    expect(e.seats.get().savesRing).toBe(2); // stops at the last line
+    await e.press(0, PAD.b);
+    expect(e.seats.get().savesOpen).toBe(false);
+    expect(e.seats.seats).toHaveLength(2); // B closed the list: the host did not leave its seat
+    await e.press(0, PAD.y);
+    expect(e.seats.get().savesRing).toBe(0); // every opening starts on Close
+    await e.press(0, PAD.down);
+    // the other seat still has its own buttons meanwhile
+    await e.press(1, PAD.a);
+    expect(e.rooms[1]!.sent).toEqual([[C2S.LOBBY_SET_READY, { ready: true }]]);
+    // the list changes under the ring: back on Close, so an A meant for a game opens nothing
+    e.seats.setSaves(["s2"]);
+    await e.frame();
+    expect(e.seats.get().savesRing).toBe(0);
+    await e.press(0, PAD.down);
+    await e.press(0, PAD.a);
+    expect(e.rooms[0]!.sent).toEqual([[C2S.LOBBY_RESUME, { savedRunId: "s2" }]]);
+    expect(e.seats.get().savesOpen).toBe(false);
+    // a saved game is picked: Y is "Start a new game instead"
+    Object.assign(e.state, { resumeWave: 2 });
+    await e.press(0, PAD.y);
+    expect(e.rooms[0]!.sent[1]).toEqual([C2S.LOBBY_RESUME, { savedRunId: "" }]);
+    expect(e.seats.get().savesOpen).toBe(false);
+  });
+
+  it("the list closes when the host's seat is gone or the lobby is over", async () => {
+    const e = await two();
+    e.seats.setSaves(["s1"]);
+    await e.press(0, PAD.y);
+    expect(e.seats.get().savesOpen).toBe(true);
+    Object.assign(e.state, { hostSlot: 3 });
+    await e.frame();
+    expect(e.seats.get().savesOpen).toBe(false);
+  });
+
+  it("the keyboard seat has the same buttons: arrows, Z; and its ping keys are taken once", async () => {
+    const e = setup();
+    e.seats.sitKeyboard();
+    await e.frame();
+    Object.assign(e.state, { difficulty: 0, difficultyOpen: 0b011 });
+    e.seats.key(SEAT_BTN.right);
+    await e.frame();
+    expect(e.rooms[0]!.sent).toEqual([[C2S.LOBBY_DIFFICULTY, { level: 1 }]]);
+    e.seats.setSaves(["s1"]);
+    e.seats.key(SEAT_BTN.y);
+    await e.frame();
+    expect(e.seats.get().savesOpen).toBe(true);
+    e.seats.keyPing(2);
+    expect(e.seats.takeKbPing()).toBe(2);
+    expect(e.seats.takeKbPing()).toBe(-1);
+  });
+});
+
 describe("Story 17.3: the TV's controller seats", () => {
   it("A opens a seat in the next free chair, one join at a time; a controller first seen with A held sits down too", async () => {
     const e = setup();

@@ -6,11 +6,11 @@
 import { Client, type Room } from "@colyseus/sdk";
 import { DOWNTOWN_MAP, NET_NONE, NET_PROTOCOL_VERSION, RUN_ROOM_NAME, S2C, SCREEN_NAME, type PlayerInput, type PlayerState, type RunStateView, type SimEvent, type World } from "@topdown/shared";
 import { randomBytes } from "node:crypto";
-import { FakeGamepad } from "../../apps/client/src/input/fakeGamepad";
+import { FakeGamepad, PAD } from "../../apps/client/src/input/fakeGamepad";
 import type { PadButton } from "../../apps/client/src/input/gamepads";
 import { NetSession, SCREEN_PLAYER_ID, type NetRoomLike } from "../../apps/client/src/net/session";
 import { makeTvChairStore, seatName, type SeatIdentity, type TvChairStore } from "../../apps/client/src/net/tvChairStore";
-import { TvSeats, type SeatJoinResult } from "../../apps/client/src/net/tvSeats";
+import { TvSeats, type SeatJoinResult, type TvSeatView } from "../../apps/client/src/net/tvSeats";
 import type { TvRunView } from "../../apps/client/src/net/tvSeatRun";
 import { NetSimHost } from "../../apps/client/src/sim/NetSimHost";
 import type { RunRoom } from "../../apps/server/src/rooms/RunRoom";
@@ -69,6 +69,12 @@ export interface SeatsRig {
   plug(index: number, id?: string): FakeGamepad;
   /** One press and release of a controller's button (as long as two frames each). */
   press(index: number, button: PadButton): Promise<void>;
+  /** Story 17.4: the seat (by the order it sat down) as the screens read it. */
+  seat(index: number): TvSeatView;
+  /** Story 17.4: the shops that opened by themselves (a build phase began, a seat sat down in one): each seat closes its own with B, after the open guard. */
+  closeShops(): Promise<void>;
+  /** Story 17.4: the seat's controller moves its ring to the row `key` (d-pad ▲ ▼), then presses A if `press`. */
+  pick(index: number, key: string, press?: boolean): Promise<void>;
   /** The Game scene starts on the TV (a run phase) / stops (back to the lobby). */
   enterRun(): Promise<void>;
   leaveRun(): void;
@@ -178,6 +184,26 @@ export async function startSeatsRig(opts: SeatsRigOptions = {}): Promise<SeatsRi
       await sleep(45);
       pad.release(button);
       await sleep(45);
+    },
+    seat: (index) => {
+      const v = rig.seats.get().seats[index];
+      if (!v) throw new Error(`no seat ${index}`);
+      return v;
+    },
+    closeShops: async () => {
+      const here = (): TvSeatView[] => rig.seats.get().seats.filter((s) => s.slot >= 0 && s.state === "in" && s.pad >= 0 && pads[s.pad]);
+      await until("a seat's shop opened by itself", () => here().some((s) => s.panel?.kind === "shop"), 5000);
+      await sleep(serverBalance.controls.pad.menu.openGuardMs + 160); // (the others' open in the same frames)
+      for (const s of here()) if (s.panel?.kind === "shop") await rig.press(s.pad, PAD.b);
+      await until("the shops are closed", () => here().every((s) => s.panel === null), 3000);
+    },
+    pick: async (index, key, press = true) => {
+      const pad = rig.seat(index).pad;
+      const rows = (): string[] => (rig.seat(index).panel?.rows ?? []).filter((r) => !r.off).map((r) => r.key);
+      if (!rows().includes(key)) throw new Error(`seat ${index} has no row ${key} (${rows().join(", ")})`);
+      for (let n = 0; n < 40 && rig.seat(index).ring !== key; n++) await rig.press(pad, rows().indexOf(key) > rows().indexOf(rig.seat(index).ring) ? PAD.down : PAD.up);
+      if (rig.seat(index).ring !== key) throw new Error(`seat ${index}: the ring never reached ${key} (on ${rig.seat(index).ring})`);
+      if (press) await rig.press(pad, PAD.a);
     },
     enterRun: async () => {
       await until("a run phase on the TV", () => rig.tv.state.phase !== "lobby" && rig.tv.state.players.size > 0, 20_000);

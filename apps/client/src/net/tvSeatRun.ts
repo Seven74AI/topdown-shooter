@@ -142,6 +142,8 @@ class SeatRun {
 export class TvSeatRun {
   /** By chair (`tvSeatStore.TV_CHAIRS`). */
   private readonly data: (SeatRun | null)[] = [null, null, null, null, null];
+  /** By chair: the build phase (its wave number) whose shop already opened by itself; a seat coming back gets no second one. */
+  private readonly shopBuild = new Int16Array(5).fill(-1);
   private nowMs = 0;
 
   constructor(
@@ -211,7 +213,8 @@ export class TvSeatRun {
     // the phase changed under the seat: nothing pressed for the last one acts on this one
     if (phase !== d.phase) {
       d.phase = phase;
-      d.autoShop = phase === "build";
+      d.autoShop = phase === "build" && this.shopBuild[seat.chair] !== world.waves.number;
+      if (d.autoShop) this.shopBuild[seat.chair] = world.waves.number;
       build.touch(nowMs);
       if (phase === "vote") d.voteFromMs = nowMs + menuCfg.openGuardMs;
     }
