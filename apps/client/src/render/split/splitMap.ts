@@ -43,6 +43,19 @@ export class SplitMap {
     return at >= 0;
   }
 
+  /**
+   * Story 17.3: the world point under screen point (sx, sy), read through the view the survivor of `slot` at (x, y) is
+   * drawn in (the keyboard seat's mouse aim). False: nobody is shown.
+   */
+  unproject(sx: number, sy: number, x: number, y: number, slot: number, out: { x: number; y: number }): boolean {
+    if (this.layout.count === 0 || !(this.ppm > 0)) return false;
+    const at = this.viewAt(x, y, slot);
+    const v = this.layout.views[at < 0 ? this.nearest(x, y) : at] as LayoutView;
+    out.x = v.x + (sx - this.screenW / 2) / this.ppm;
+    out.y = v.y + (sy - this.screenH / 2) / this.ppm;
+    return true;
+  }
+
   /** How far to move a label, centred at (cx, cy) and `halfW` × `halfH` px, so all of it stands in the view of the survivor at (x, y) (world). */
   keepIn(x: number, y: number, slot: number, cx: number, cy: number, halfW: number, halfH: number, out: { x: number; y: number }): void {
     const at = this.viewAt(x, y, slot);

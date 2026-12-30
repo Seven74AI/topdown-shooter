@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { GAMEPAD_STUB } from "./gamepadStub";
 
 /**
  * Story 17.1 (AC 1–4): a controller in a fight, in a REAL browser (Chromium + the Vite dev client, like the other DOM
@@ -40,20 +41,6 @@ try {
 
 const XBOX = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";
 const DUALSENSE = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
-
-/** The stub: `window.__pads` is what `navigator.getGamepads()` returns; `__pad(i, id)` plugs one in; rumbles are recorded. */
-export const GAMEPAD_STUB = `(() => {
-  window.__pads = [null, null, null, null];
-  window.__rumbles = [];
-  Object.defineProperty(navigator, "getGamepads", { value: () => window.__pads, configurable: true });
-  window.__pad = (index, id) => (window.__pads[index] = {
-    id, index, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0],
-    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
-    vibrationActuator: { playEffect: (type, p) => { window.__rumbles.push(p.duration); return Promise.resolve("complete"); } },
-  });
-  window.__btn = (index, b, on) => { window.__pads[index].buttons[b] = { pressed: on, value: on ? 1 : 0 }; };
-  window.__axes = (index, lx, ly, rx, ry) => { const a = window.__pads[index].axes; a[0] = lx; a[1] = ly; a[2] = rx; a[3] = ry; };
-})();`;
 
 /** What the page reports (the Game scene's own state; its fields are private in TypeScript only). */
 interface Seen {

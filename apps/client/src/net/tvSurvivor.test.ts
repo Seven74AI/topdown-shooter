@@ -305,3 +305,60 @@ describe("Story 16.4: a phone's survivor played on the TV", () => {
     expect(played.length).toBe(3);
   });
 });
+
+describe("Story 17.3: a seat of the TV's own computer", () => {
+  it("is played the moment its input is made: no play-out wait, and the server's forwarded copy is dropped", () => {
+    const { s, played, run, x } = setup();
+    const play = (who: TvSurvivor, input: PlayerInput): void => {
+      played.push(input.seq);
+      who.predictor.applyLocal(input);
+    };
+    s.setLocal(true);
+    expect(s.local).toBe(true);
+    expect(s.ready).toBe(false); // starts over from the server's next word
+    s.playLocal({ ...NEUTRAL_INPUT, seq: 1, moveX: 1 }, play);
+    expect(played).toEqual([]);
+    s.patch(fakePlayer(1, { x: X, y: Y }));
+    played.length = 0;
+    s.setLocal(false);
+    s.setLocal(true);
+    s.patch(fakePlayer(1, { x: X, y: Y }));
+    s.playLocal({ ...NEUTRAL_INPUT, seq: 1, moveX: 1 }, play);
+    expect(played).toEqual([1]); // at once, not after `playOutS`
+    s.alpha = 1;
+    expect(x() - X).toBeCloseTo(STEP_M, 5);
+    // the server sends the same input back (16.2's forwarding stays for phones): not played twice
+    s.push({ ...NEUTRAL_INPUT, seq: 1, moveX: 1 });
+    s.push({ ...NEUTRAL_INPUT, seq: 2, moveX: 1 });
+    run(0.3);
+    expect(played).toEqual([1]);
+    expect(s.starved).toBe(0); // a frame without an input is the seat's own clock's business
+    s.playLocal({ ...NEUTRAL_INPUT, seq: 2, moveX: 1 }, play);
+    s.playLocal({ ...NEUTRAL_INPUT, seq: 3, moveX: 1 }, play);
+    s.alpha = 1;
+    expect(x() - X).toBeCloseTo(3 * STEP_M, 5);
+    expect(played).toEqual([1, 2, 3]);
+  });
+
+  it("a seat taken back counts its inputs from 1 again; given back to a phone, forwarded inputs play again", () => {
+    const { s, played, run } = setup();
+    const play = (who: TvSurvivor, input: PlayerInput): void => {
+      played.push(input.seq);
+      who.predictor.applyLocal(input);
+    };
+    s.setLocal(true);
+    s.patch(fakePlayer(1, { x: X, y: Y }));
+    for (let seq = 1; seq <= 5; seq++) s.playLocal({ ...NEUTRAL_INPUT, seq, moveX: 1 }, play);
+    s.playLocal({ ...NEUTRAL_INPUT, seq: 1, moveX: 1 }, play); // a new connection of the same seat: from the server's next word
+    expect(played).toEqual([1, 2, 3, 4, 5]);
+    s.patch(fakePlayer(1, { x: X, y: Y }));
+    s.playLocal({ ...NEUTRAL_INPUT, seq: 2, moveX: 1 }, play);
+    expect(played).toEqual([1, 2, 3, 4, 5, 2]);
+    s.setLocal(false);
+    s.patch(fakePlayer(1, { x: X, y: Y }));
+    played.length = 0;
+    for (let seq = 1; seq <= 4; seq++) s.push({ ...NEUTRAL_INPUT, seq, moveX: 1 });
+    run(0.4);
+    expect(played.length).toBeGreaterThan(2);
+  });
+});

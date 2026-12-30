@@ -23,6 +23,12 @@ describe("Story 16.6 part B: what the TV's plates say", () => {
     expect(say({ heldUntilTick: 1000 + 102 * 20 }, undefined, "wave")).toBe("Phone lost 1:42");
     expect(say({ waiting: true }, undefined, "wave")).toBe("Joins soon");
   });
+  it("Story 17.3: a seat at the TV's own computer says \"Reconnect controller\"", () => {
+    expect(seatText(SEAT.LOST, 102, true)).toBe("Reconnect controller"); // no clock: the words fill the plate
+    expect(seatText(SEAT.LOST, 0, true)).toBe("Reconnect controller"); // lost on the TV before the server's clock runs
+    expect(seatText(SEAT.LOST, 102)).toBe("Phone lost 1:42");
+    expect(newTvModel().seats[0]).toMatchObject({ local: false, prompt: "" });
+  });
   it("HP, and an empty model once the team is gone", () => {
     const m = newTvModel();
     fillSeat(m.seats[1]!, seat, body as never, "wave", 0, 0);

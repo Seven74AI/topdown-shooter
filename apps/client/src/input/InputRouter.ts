@@ -1,5 +1,6 @@
 import { loadBalance, type LobRange, type PlayerInput } from "@topdown/shared";
-import { GamepadReader, PAD, stickQuadrant, type GamepadLike, type PadConfig, type PadFamily, type PadState } from "./gamepads";
+import { GamepadReader, PAD, type GamepadLike, type PadConfig, type PadFamily, type PadState } from "./gamepads";
+import { PadInput, type PadPing } from "./padInput";
 import { applyLobLength, mouseLobDistance, touchLobDistance } from "./lobAim";
 import { KeyboardMouse } from "./KeyboardMouse";
 import { keyAction } from "./keyMap";
@@ -12,17 +13,7 @@ export type MutablePlayerInput = { -readonly [K in keyof PlayerInput]: PlayerInp
 /** Phaser `pointer.button` value for the primary (left) mouse button. */
 const LEFT_BUTTON = 0;
 
-/** Story 17.1 (decision B5): the controller's ping controls of one frame (`pingFrame` reads them; reused, no allocation). */
-export interface PadPing {
-  /** LT / L2 went down this frame: the chips open. */
-  pressed: boolean;
-  /** LT / L2 is held: the chips stay open. */
-  held: boolean;
-  /** LT / L2 was let go this frame: the chips close. */
-  released: boolean;
-  /** The right stick was pushed a new way while LT is held: chip 0–3 (▲ ▶ ▼ ◀), once per push; −1 = none. */
-  dir: number;
-}
+export type { PadPing } from "./padInput";
 
 /**
  * Owns the input sources (touch sticks, keyboard + mouse, and since Story 17.1 a controller) and builds the one
@@ -49,28 +40,27 @@ export class InputRouter {
   /** The controller that was used last (the browser's index), −1 until one is. */
   padIndex = -1;
   /** Story 17.1 (B5): this frame's ping controls from the controller (filled by `build`). */
-  readonly padPing: PadPing = { pressed: false, held: false, released: false, dir: -1 };
+  readonly padPing: PadPing;
+  /** Story 17.1's controller rule and what it remembers (Story 17.3: `padInput.ts`, shared with the TV's seats). */
+  private readonly padIn: PadInput;
   /**
    * Review M1: the ping chips are open on screen (the scene sets it each frame before `build`). Only then does LT / L2
    * take the right stick away from aiming; where no chips can open (solo, downed, the cooldown) LT changes nothing.
    */
-  pingChipsOpen = false;
-  /** B5: the right stick does not fire while LT holds the chips open, and after it until the stick is back under the fire threshold. */
-  private padAimLock = false;
-  private padPingDir = -1;
-  /** Review H1: the right stick was under the fire threshold once since LT went down (a stick already tilted picks nothing). */
-  private padPingArmed = false;
-  /** The last aim the controller gave (kept while the ping chips have the stick). */
-  private padAimX = 0;
-  private padAimY = 0;
-  private readonly padFire: number;
+  get pingChipsOpen(): boolean {
+    return this.padIn.chipsOpen;
+  }
+  set pingChipsOpen(v: boolean) {
+    this.padIn.chipsOpen = v;
+  }
 
   constructor(
     readonly sticks: TouchSticks,
     padCfg: PadConfig = loadBalance().controls.pad,
   ) {
     this.pads = new GamepadReader(padCfg);
-    this.padFire = padCfg.fireThreshold;
+    this.padIn = new PadInput(this.pads, padCfg.fireThreshold);
+    this.padPing = this.padIn.ping;
   }
 
   get isMouse(): boolean {
@@ -109,9 +99,7 @@ export class InputRouter {
     if (i < 0) return;
     if (i !== this.padIndex) {
       this.padIndex = i;
-      this.padAimLock = false;
-      this.padPingDir = -1;
-      this.padPingArmed = false;
+      this.padIn.reset();
       this.pads.keepNewPresses(i); // review L2: what was pressed on it before I followed it does nothing now
     }
     this.apply("pad");
@@ -268,55 +256,8 @@ export class InputRouter {
     return out;
   }
 
-  /**
-   * Story 17.1: the controller's frame. The same rules as the touch sticks (pick FR A): the left stick walks (dead zone,
-   * then 0 → full speed; "Always full speed" as on touch), the right stick aims and, from the fire threshold, fires; a
-   * lob's distance grows from the threshold to the rim; aim assist rides the same "no assist" bit. While LT / L2 is
-   * held the right stick picks a ping instead (decision B5) and keeps the last aim.
-   */
+  /** Story 17.1: the controller's frame (`PadInput.sticks`). */
   private buildPad(out: MutablePlayerInput, lob: Readonly<LobRange> | null, throwing: boolean): MutablePlayerInput {
-    const p = this.pads.states[this.padIndex] as PadState;
-    const ping = this.padPing;
-    ping.held = p.connected && this.pads.isHeld(this.padIndex, PAD.lt);
-    ping.pressed = this.pads.take(this.padIndex, PAD.lt);
-    ping.released = this.pads.wasReleased(this.padIndex, PAD.lt);
-    ping.dir = -1;
-    if (ping.pressed) this.padPingArmed = false;
-    if (ping.held) {
-      // review H1: with pick FR A the stick is tilted all fight long, so a push picks only after the stick was back
-      // under the fire threshold once since LT went down (the chips show first)
-      const q = stickQuadrant(p);
-      if (q < 0) this.padPingArmed = true;
-      if (this.padPingArmed && q !== this.padPingDir) {
-        this.padPingDir = q;
-        ping.dir = q;
-      }
-    } else {
-      this.padPingDir = -1;
-      this.padPingArmed = false;
-    }
-    // review M1: the stick belongs to the chips only while they are really open; then no firing until it is back under the threshold
-    if (ping.held && this.pingChipsOpen) this.padAimLock = true;
-    else if (this.padAimLock && !p.fire) this.padAimLock = false;
-    if (getSettings().alwaysFullSpeed === true && p.moveMag > 0) {
-      out.moveX = p.moveX / p.moveMag;
-      out.moveY = p.moveY / p.moveMag;
-    } else {
-      out.moveX = p.moveX;
-      out.moveY = p.moveY;
-    }
-    if (this.padAimLock) {
-      out.aimX = this.padAimX;
-      out.aimY = this.padAimY;
-      if (lob) applyLobLength(out, lob, touchLobDistance(lob, 0, this.padFire)); // a throw from LB still carries its range
-      out.fire = false;
-    } else {
-      this.padAimX = out.aimX = p.aimX;
-      this.padAimY = out.aimY = p.aimY;
-      if (lob) applyLobLength(out, lob, touchLobDistance(lob, p.aimTilt, this.padFire));
-      out.fire = p.fire && !throwing;
-    }
-    out.isMouse = !getSettings().aimAssist;
-    return out;
+    return this.padIn.sticks(this.padIndex, out, lob, throwing);
   }
 }

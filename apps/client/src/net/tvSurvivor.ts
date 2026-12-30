@@ -12,6 +12,8 @@
  *   cooldown (after a freeze or a stall the two fire clocks can be some steps apart). A server's shot without one here is drawn
  *   when that time is over.
  * - **A new seat** (the phone came back, or someone took the seat: its inputs count from 1 again): everything starts over.
+ * - **A local seat** (Story 17.3: a controller or the keyboard at the TV's own computer): the TV sends that seat's inputs
+ *   itself, so each is played the moment it is sent (`playLocal`): no play-out wait. The server's copy of it is ignored.
  */
 import { NEUTRAL_INPUT, TICK_DT_S, type Balance, type DistrictMap, type PlayerInput, type PlayerStateView, type SimEvent } from "@topdown/shared";
 import { LocalFireClock, type FireGateView } from "./localFire";
@@ -48,6 +50,8 @@ export class TvSurvivor {
   gate: Snapshot | null = null;
   /** Times the inputs ran out while playing (tests, measurements). */
   starved = 0;
+  /** Story 17.3: the TV's own computer drives this seat (`playLocal`); the server's forwarded copies are dropped. */
+  local = false;
 
   private readonly queue: MutableInput[] = Array.from({ length: QUEUE }, () => ({ ...NEUTRAL_INPUT }));
   private head = 0;
@@ -124,6 +128,10 @@ export class TvSurvivor {
 
   /** The World stands still, or goes on again: the server throws away what was on its way, and so does the TV. */
   dropInputs(): void {
+    if (this.local) {
+      this.predictor.dropOpen();
+      return;
+    }
     this.count = 0;
     this.playing = false;
     this.waitS = 0;
@@ -139,8 +147,40 @@ export class TvSurvivor {
     this.predictor.glideFrom(x, y);
   }
 
+  /** Story 17.3: the TV's own computer takes this seat (a controller or the keyboard), or gives it back to a phone. */
+  setLocal(on: boolean): void {
+    if (this.local === on) return;
+    this.local = on;
+    this.reset();
+    this.count = 0;
+    this.playing = false;
+  }
+
+  /**
+   * Story 17.3: one input this computer just sent for this seat, played now. `alpha` is set by the caller every frame
+   * from the seat's own step clock (`InputStepper.accumulatorS`).
+   */
+  playLocal(input: PlayerInput, play: PlayStep): void {
+    if (!this.local) return;
+    if (input.seq <= this.lastSeq) this.reset(); // counts from the start again: the seat was taken back
+    this.lastSeq = this.playedSeq = input.seq;
+    if (this.ready) {
+      const fired = this.fireClock.shotsFired;
+      this.idleS = 0;
+      this.stepped = true;
+      play(this, input, false);
+      if (this.fireClock.shotsFired > fired) {
+        if (this.ownCount === SHOTS) this.dropOwn();
+        this.ownSeqs[(this.ownHead + this.ownCount++) % SHOTS] = input.seq;
+        this.pairSteps = this.pairStepsOf(this.fireClock.attack.weapon);
+      }
+    }
+    this.applyDue();
+  }
+
   /** One input the server handed on. */
   push(input: PlayerInput): void {
+    if (this.local) return; // Story 17.3: played when it was sent
     if (input.seq <= this.lastSeq) this.reset(); // counts from the start again: a new seat
     this.lastSeq = input.seq;
     if (this.count === QUEUE) {
@@ -202,6 +242,7 @@ export class TvSurvivor {
   frame(dtS: number, play: PlayStep): void {
     this.predictor.frame(dtS);
     this.idleS += dtS;
+    if (this.local) return; // Story 17.3: `playLocal` plays, the seat's step clock gives `alpha`
     while (this.gate && this.count > 0 && (this.queue[this.head] as MutableInput).seq <= this.gate.ackSeq) this.skip(); // the patch has it already
     if (!this.playing) {
       if (this.count === 0) return;

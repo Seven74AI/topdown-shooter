@@ -131,6 +131,7 @@ interface PlayerPlate {
   fill: Img;
   cuts: Img[];
   shownName: string;
+  shownPrompt: string;
   shownState: number;
   shownSecs: number;
   shownHp: number;
@@ -229,6 +230,7 @@ export class TvHud {
         name: block.add(this.text(34, INK).setOrigin(0, 0.5)),
         status: block.add(this.text(TV.MIN_PX, INK).setOrigin(1, 0.5)),
         shownName: "",
+        shownPrompt: "",
         shownState: -1,
         shownSecs: -1,
         shownHp: -1,
@@ -533,15 +535,19 @@ export class TvHud {
       p.shownState = -1;
       p.shownHp = -1;
     }
-    if (seat.state !== p.shownState || seat.secs !== p.shownSecs || seat.name !== p.shownName) {
+    // Story 17.3: a seat at this computer shows what its controller can press ("✕ Ready"), and "Reconnect controller" alone (it fills the plate)
+    const lostHere = seat.local && seat.state === SEAT.LOST;
+    const prompt = lostHere ? "" : seat.prompt;
+    if (seat.state !== p.shownState || seat.secs !== p.shownSecs || seat.name !== p.shownName || prompt !== p.shownPrompt) {
       const dim = seat.state === SEAT.LOST || seat.state === SEAT.OUT || seat.state === SEAT.JOINS ? 0.75 : 1;
       for (const o of [p.slotBar, p.name, p.status, p.track, p.fill]) p.block.strength(o, dim);
       p.shownState = seat.state;
       p.shownSecs = seat.secs;
       p.shownName = seat.name;
-      p.status.setText(seatText(seat.state, seat.secs)).setColor(STATUS_COLOR[seat.state] ?? INK);
+      p.shownPrompt = prompt;
+      p.status.setText(prompt !== "" ? prompt : seatText(seat.state, seat.secs, seat.local)).setColor(STATUS_COLOR[seat.state] ?? INK);
       const room = r.w - 46 * u - (p.status.text === "" ? 0 : p.status.width + 14 * u);
-      p.name.setText(fitName(seat.name, room, (s) => p.name.setText(s).width));
+      p.name.setText(lostHere ? "" : fitName(seat.name, room, (s) => p.name.setText(s).width));
       this.put(p.name, r.x + 32 * u, r.y + 27 * u, 34);
       this.put(p.status, r.x + r.w - 14 * u, r.y + 27 * u, TV.MIN_PX);
     }

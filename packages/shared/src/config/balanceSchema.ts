@@ -1129,6 +1129,23 @@ export const padSchema = z
   .refine((p) => p.moveDeadZone <= p.fireThreshold, { message: "moveDeadZone must not exceed fireThreshold" })
   .refine((p) => p.triggerRelease <= p.triggerHold, { message: "triggerRelease must not exceed triggerHold" });
 
+/**
+ * Story 17.3: the controller seats on the TV (`controls.json › tvSeats`). Read by the client only; not gameplay: the hold
+ * of a lost seat's survivor is the server's (Story 8.1).
+ */
+export const tvSeatsSchema = z
+  .object({
+    /** A controller that vanished is treated as lost after this (a glitch shorter than this changes nothing). */
+    lostGraceS: z.number().min(0).max(5).default(0.5),
+    /** Lobby: a lost controller's seat is freed after this. */
+    lobbyFreeS: z.number().min(1).max(120).default(10),
+    /** How long "The game is full" stays on the TV. */
+    fullNoteS: z.number().min(0.5).max(10).default(3),
+    /** Results: a seat's A sends the room back to the lobby only this long after the table shows (review M3: one tap must not end everyone's Results). */
+    resultsBackS: z.number().min(0).max(30).default(3),
+  })
+  .strict();
+
 export const controlsSchema = z
   .object({
     moveDeadZone: z.number().min(0).max(0.9),
@@ -1141,6 +1158,8 @@ export const controlsSchema = z
     tv: tvSchema.prefault({}),
     /** Story 17.1: controllers. */
     pad: padSchema.prefault({}),
+    /** Story 17.3: the TV's controller seats. */
+    tvSeats: tvSeatsSchema.prefault({}),
   })
   .strict();
 

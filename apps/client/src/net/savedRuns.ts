@@ -12,8 +12,10 @@ export const SAVED_RUNS_TIMEOUT_MS = 3000;
 export interface SavedRunsDeps {
   fetch: typeof fetch;
   url: () => string;
-  tokens: GuestTokenStore;
+  tokens: Pick<GuestTokenStore, "get">;
   timeoutMs: number;
+  /** Story 17.3: a TV seat asks with "omit": the server then takes the token in the body, never this computer's cookie. */
+  credentials?: RequestCredentials;
 }
 
 const defaults = (): SavedRunsDeps => ({ fetch: (...a) => globalThis.fetch(...a), url: () => `${serverUrl()}/saved-runs`, tokens: guestTokens, timeoutMs: SAVED_RUNS_TIMEOUT_MS });
@@ -34,7 +36,7 @@ export async function loadSavedRuns(over: Partial<SavedRunsDeps> = {}): Promise<
   const timer = setTimeout(() => abort.abort(), deps.timeoutMs);
   try {
     const token = deps.tokens.get();
-    const res = await deps.fetch(deps.url(), { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(token ? { deviceToken: token } : {}), signal: abort.signal });
+    const res = await deps.fetch(deps.url(), { method: "POST", credentials: deps.credentials ?? "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(token ? { deviceToken: token } : {}), signal: abort.signal });
     if (!res.ok) return null;
     const body: unknown = await res.json();
     if (!Array.isArray(body)) return null;
