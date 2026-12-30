@@ -4,7 +4,7 @@ baseline_commit: d734cde
 
 # Story 17.7: A controller paired to a phone
 
-Status: review
+Status: done
 
 ## Story
 
@@ -211,3 +211,11 @@ Corners seen in the sweep (iPhone 13 / Pixel 7): Settings top right 22, bottom l
 - 2026-12-30: Review fixes M1 (strip to the top right, covers no control), L1 (held direction under the rotate screen), L2 (hardware keyboard answers the tag); B6 reworded.
 - 2026-12-30: The L1 browser case corrected (▼ is held while the rotate screen is still up); CI on 9d67abc was red on it.
 - 2026-12-30: Merged master be1d091 (PR #122: the browser checks in their own CI job). Re-review round 1: M1b (four corners, `ui/hintsPlace.ts`), L6, L7, L8; B6 reworded.
+
+## Main session close-out (2026-12-30)
+
+- Light review at 6e9472d: 1 medium (the hint strip covered Settings' Back arrow), 5 lows. Fixes 9d67abc + 3c35822.
+- Narrow re-review round 1: 1 medium on the fix (the strip covered the shop's Reroll and Close), lows L6-L8. Fix 7434d99 (`ui/hintsPlace.ts`: four corners, first free one).
+- Narrow re-review round 2: clean. Left for the designer's eye (L9): the see-through strip sits on words on three screens (the lobby's game code, "SHOP $" on phones, the Results title on phones) and on two buttons in the iPhone 13 lobby (no free corner there).
+- CI green on 7434d99; merged as 17548717 (PR #120).
+- Not verified: any real phone or controller. The designer's phone test: `docs/controllers/phone-test-17-7.html` (14 checks).
