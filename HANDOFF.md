@@ -79,7 +79,7 @@ Moved to **`AGENTS.md`** (2026-11-26): designer preferences, getting changes ont
 3. **Playtest wanted for:** survivor rescue save rate (6.10 B2: kept as B1, judge in play), Behemoth fight feel, stampede crossing at 12 s.
 4. **To look at:** the new boss bar height (y 60) and the off-centre wave line on small phones (6.14 review L2); Epic 7 Lumen sheets (claude.ai/artifact/BMwbUGhjVnj3foJAt8iNcB) — layout picks recorded 7-UI-5; loot drop picked (7-UI-6: LB4–LB8 random variants).
 5. **Asset-review session:** ✅ done (9.11–9.14 in the game; asset-review page claude.ai/artifact/Eznwmb2BbdSoogcXKKN4Ro, version 12).
-6. **Controllers (Epic 17):** built 2026-12-30. For the designer: (a) send `docs/hermes-release-2026-12-30.md` to Hermes; (b) the game night with 2 then 4 controllers (`docs/playtests/tv-game-night.md`, answer page `docs/playtests/tv-game-night/index.html`); (c) picks on `docs/controllers/tv-shop-picks.html`; (d) the phone + controller test `docs/controllers/phone-test-17-7.html`.
+6. **Controllers (Epic 17):** built 2026-12-30. For the designer: (a) send `docs/hermes-release-2026-12-30.md` to Hermes; (b) the game night with 2 then 4 controllers (`docs/playtests/tv-game-night.md`, answer page `docs/playtests/tv-game-night/index.html`); (c) picks on `docs/controllers/tv-shop-picks.html`; (d) the phone + controller test `docs/controllers/phone-test-17-7.html`. Same pages as private artifacts: picks claude.ai/artifact/7Rn5EVNMJugcUu34Ty9teG, game night answers claude.ai/artifact/TGK36QxZDkWE3u4TkwiFPj, phone test claude.ai/artifact/QQjRyzNMVU7xHLj2ep49Uj. Master CI green on `b4d3778b` (run 52702583505).
 7. **Name:** working title still "topdown-shooter".
 8. ~~Build button layout~~ done: BU-1 = B, BU-3 = just the tiles (10.10, PR #20).
 
