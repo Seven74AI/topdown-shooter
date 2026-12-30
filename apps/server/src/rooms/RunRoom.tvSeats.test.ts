@@ -67,6 +67,22 @@ describe("Story 17.3: the TV page's seat connections", () => {
     expect(t.room.clients.length).toBe(3); // and it was not thrown out for it (a dropped message)
   });
 
+  it("review H1 (b): a seat's input carries no view tick; the server judges its shots at the tick the SCREEN reported, whatever the seat claims", async () => {
+    vi.stubEnv("DEV_NO_WAVES", "1");
+    const t = await page(2);
+    await startTv(t);
+    const queued = vi.spyOn(t.room.controller!, "queueInput");
+    const w = worldOf(t.room);
+    await vi.waitFor(() => expect(w.tick).toBeGreaterThan(10));
+    const seen = w.tick - 2;
+    reportTick(t.tv, seen);
+    await vi.waitFor(() => expect(t.room.screen!.viewAt(w.tick)).toBe(seen * VIEW_TICK_SCALE));
+    sendInput(t.phones[0]!, { ...NEUTRAL_INPUT, seq: 1, fire: true, aimX: 1, viewTick: -1 }); // as the TV's seats send
+    sendInput(t.phones[1]!, { ...NEUTRAL_INPUT, seq: 1, fire: true, aimX: 1, viewTick: (w.tick - 1) * VIEW_TICK_SCALE }); // a claim of its own
+    await vi.waitFor(() => expect(queued.mock.results.filter((r) => r.value).length).toBe(2));
+    for (const r of queued.mock.results) expect((r.value as { viewTick: number }).viewTick).toBe(seen * VIEW_TICK_SCALE);
+  });
+
   it("one seat's connection moves its own survivor only (an input names no seat: the connection is the seat)", async () => {
     vi.stubEnv("DEV_NO_WAVES", "1");
     const t = await page(3);

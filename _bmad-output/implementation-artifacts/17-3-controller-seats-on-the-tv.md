@@ -124,7 +124,7 @@ Claude (Claude Code cloud session)
 - **Second merge of master (17.1 follow-up, PR #118):** one conflict, the golden digest. Master's is 4280750095; with `controls.tvSeats` on top it is **1379698881** (re-pinned; the cause is the `tvSeats` block of the balance schema, whose defaults are part of the balance with or without the JSON block).
 - **CI on 209f277 still red on shard 1 (the seats' browser check only):** on the CI machine the TV's scene never became usable within the waits (the page crawled); not reproduced locally, also not with the browser's CPU slowed 6×. `bac44d1` launches Chromium as the other browser checks do (no forced SwiftShader flags), uses `?fx=low`, and logs the scene's start.
 - `npx tsx tools/perf/tvSeatDelay.ts 60 150`: see `docs/controllers/delay-17-3.md`.
-- `GOLDEN_DIGEST` 3507199046 → 1772631678 (`controls.tvSeats` added to the balance).
+- `GOLDEN_DIGEST`: the real pin on master was 4280750095 → **1379698881** with `controls.tvSeats` (review L6; an earlier line here named an intermediate value from before 17.1's follow-up) → **2588844286** with `tvSeats.resultsBackS` (review M3).
 
 ### Completion Notes List
 
@@ -208,9 +208,31 @@ Changed:
 - `tools/checks/gamepadDomLayout.test.ts`
 - `_bmad-output/planning-artifacts/game-architecture.md` (ADR-09), `docs/native/protocol-log.md` (no-bump note)
 
+## Senior Developer Review (AI)
+
+**2026-12-29, review of PR #117 at 60e23cef (fresh session, reported by the main session): changes requested** — 1 high, 3 medium, lows. The whole flow passed in the reviewer's real browser (lobby → run → vote → Results → second run → save and quit → resume, a phone mixed in, reloads).
+
+| # | Finding | Fix (2026-12-30) | Test |
+| --- | --- | --- | --- |
+| H1 | A TV page that stands still ≥ 3 s in a wave (hidden tab, a hitch) left every seat frozen for good: the server's quiet hold (8.1) held each silent seat, the World froze, and `seatSends` refused to send while `heldUntilTick > 0` or `frozen` | (a) `NetSimHost.seatSends`: a HELD seat sends (`heldUntilTick > 0 \|\| frozen !== true`): its first input ends the hold. (b) `tvSeatRun.ts`: a seat's input carries view tick −1, as a phone controller's: the server judges "made while the line was down" by the tick the seat acked, and stamps the screen's reported view on every input of a TV room anyway (`RunController.queueInput`, `slot.viewTick = screenView`). `NetSimHost.inputViewTick` removed (unused) | `tools/tv/tvSeats.test.ts` › "review H1" (real server: frames stopped until every seat is held and the World frozen, then back: holds end, seats walk, 0 snaps, a shot kills; fails with the old rule: "waited 8000 ms for: the holds end"). Shot judging: `RunRoom.tvSeats.test.ts` › "review H1 (b)" (a seat's input with −1, and one claiming its own view, are both queued with the SCREEN's reported tick), the rig's kill tests and the browser check's four kills still pass |
+| M1 | Host's seat menu on "Save and quit" when the wave starts: the list shrinks, the focus landed on "Leave the game" | When the focus is past the list's end it goes to line 0, "Back to game" | `tools/tv/tvSeats.test.ts` › "review M1" |
+| M2 | Start pressed with the left stick held down opened the menu already one line down; "Leave the game" left at once | On open the menu remembers the stick's current direction (a held stick moves nothing). "Leave the game" asks once: a second list "Stay in the game" (focused) / "Leave the game" (`Seat.confirm`) | `tools/tv/tvSeats.test.ts` › "Start opens that seat's own menu …" (both) |
+| M3 | One player tapping A sent the room off Results 0.8 s after the table showed | The guard is `controls.tvSeats.resultsBackS` = 3 s after the table shows (any seat may still do it) | unit `net/tvSeats.test.ts` › "Results: …", rig "A readies between waves …" |
+| L2 | `main.ts` `onLost` (TV) called `tvSeats.close()`: if `openTv` reopened the same room the chairs were dealt again | The call is removed; a different room still drops the seats (`watch` → `open`) | reading (`tvSeats.open` drops seats only when the room id differs; unit "another room starts empty") |
+| L4 | `attach` cleared pending presses only for the keyboard | `this.clear(seat)` for a controller too | unit `net/tvSeats.test.ts` › "review L4" |
+| L5 | Protocol log: say that `balance.version` changed | Added to the "No bump" note | docs |
+| L6 | Debug Log: the real digest pin | Corrected (4280750095 → 1379698881, now 2588844286 with M3's number) | docs |
+| L1 | B7: ANY seatless controller pressing A takes the lowest lost seat | Stays as built; the main session asks the designer (see "Open items for the designer") | — |
+| L3 | A TV reload on Results closes the room and the Results are gone | No change; logged in deferred-work by the main session | — |
+
+### Open items for the designer
+
+- **B7 (review L1):** when a controller is lost in a run, ANY controller without a seat that presses A takes the lowest lost seat (a re-paired controller often comes back under another number). The other choice: only the same controller may return, and a new one waits for the next build phase as a new player. Built: any controller.
+
 ## Change Log
 
 - 2026-12-29: story file created from the code.
 - 2026-12-29: built (ADR-09: one room connection per seat; no server change, no protocol bump); tests, browser check, delay report; status → review.
 - 2026-12-29: merged master (17.1, 17.5a); 17.1's review fixes ported into `padInput.ts`; re-gated.
 - 2026-12-29: after the parent's note on 17.1 / 17.5a: B20 (focus), B21 (identity stays), stale presses dropped on every screen change.
+- 2026-12-30: review fixes H1, M1–M3, L2, L4–L6 (see "Senior Developer Review (AI)"); master (PR #119) merged; digest 2588844286.

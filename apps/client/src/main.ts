@@ -194,7 +194,8 @@ function enterRoom(room: RunConnection, c: Connection, tv: TvRoomCard | null = n
       },
       onLost: (reason, serverText) => {
         if (tv) {
-          tvSeats.close(); // Story 17.3: the seats go with the TV's room
+          // Story 17.3 (review L2): the seats are NOT closed here: if `openTv` gets the same room back they keep their
+          // chairs and survivors; a different room drops them (`tvSeats.watch` → `open`)
           // Story 16.2: the TV page never goes to the start screen: it opens its next room, or says who has the seat
           if (reason === "taken_over") uiStore.set({ kind: "tv", room: null, note: TV_TEXT.takenOver, button: "here" });
           else openTv(tvLostNote(reason, serverText));

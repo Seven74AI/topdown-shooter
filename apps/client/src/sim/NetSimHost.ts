@@ -744,17 +744,16 @@ export class NetSimHost extends RunRequests implements SimHost {
     this.tvSurvivors[slot]?.setLocal(on);
   }
 
-  /** Story 17.3: whether a local seat sends inputs now (what `stepInputs` decides for a phone's own survivor, plus a stopped World). */
+  /**
+   * Story 17.3: whether a local seat sends inputs now (what `stepInputs` decides for a phone's own survivor, plus a
+   * stopped World). Review H1: a HELD seat sends (the server ended its silence with the quiet hold, 8.1, e.g. after the
+   * TV page stood still for 3 s): its first input is what brings it back, and with every seat held the World is frozen.
+   */
   seatSends(slot: number): boolean {
     const state = this.session.room.state;
     const p = state?.players?.get(this.tvSurvivors[slot]?.id ?? "");
     if (!p || !this.linkUp() || this.disposed) return false;
-    return p.waiting !== true && !(p.heldUntilTick > 0) && state.frozen !== true && (state.phase === "wave" || state.phase === "build" || state.phase === "vote");
-  }
-
-  /** Story 17.3: the tick the TV draws the horde at (a seat's inputs carry it, like a phone's own). */
-  get inputViewTick(): number {
-    return viewTickOf(Math.min(this.renderTickNow, this.snapshots.latestTick));
+    return p.waiting !== true && (p.heldUntilTick > 0 || state.frozen !== true) && (state.phase === "wave" || state.phase === "build" || state.phase === "vote");
   }
 
   /** Story 17.3: one input a local seat just sent: its survivor moves and fires now. */

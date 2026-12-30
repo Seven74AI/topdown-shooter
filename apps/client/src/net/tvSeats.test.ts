@@ -159,6 +159,23 @@ describe("Story 17.3: the TV's controller seats", () => {
     expect(reader.take(0, PAD.rb)).toBe(false);
   });
 
+  it("review L4: what a controller pressed while its seat was still joining presses nothing once it sits", async () => {
+    const e = setup();
+    e.pads[0] = new FakeGamepad(0);
+    e.pads[0].press(PAD.a);
+    e.seats.frame(e.now() + 16, 1 / 60, e.pads); // the join starts (not awaited)
+    e.pads[0].release(PAD.a);
+    e.seats.frame(e.now() + 32, 1 / 60, e.pads);
+    e.pads[0].press(PAD.a).press(PAD.b); // a second A and a B while "joining"
+    e.seats.frame(e.now() + 48, 1 / 60, e.pads);
+    e.pads[0].release(PAD.a).release(PAD.b);
+    await e.frame();
+    await e.frame();
+    expect(e.seats.seats.map((s) => s.state)).toEqual(["in"]);
+    expect(e.rooms[0]!.sent).toEqual([]); // not readied, not left
+    expect(e.rooms[0]!.left).toBeNull();
+  });
+
   it("the keyboard is one seat: its keys are its buttons, and what was typed before it sat presses nothing", async () => {
     const e = setup();
     e.seats.key(SEAT_BTN.a); // no seat: nothing
@@ -326,6 +343,9 @@ describe("Story 17.3: the TV's controller seats", () => {
     await e.press(0, PAD.a); // the same thumb, too soon
     expect(e.rooms[0]!.sent).toEqual([]);
     await e.frame(0.6);
+    await e.press(0, PAD.a); // review M3: still too soon after the table showed
+    expect(e.rooms[0]!.sent).toEqual([]);
+    await e.frame(balance.controls.tvSeats.resultsBackS - 0.7);
     await e.press(0, PAD.a);
     expect(e.rooms[0]!.sent).toEqual([[C2S.LOBBY_RETURN, {}]]);
     e.pads[1] = new FakeGamepad(1);

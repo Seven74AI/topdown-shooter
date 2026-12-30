@@ -357,5 +357,6 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * `balance.version` (checked: without it 3507199046 comes back).
  * Story 17.3: re-pinned (was 4280750095) only because `controls.json › tvSeats` (the TV's seat waits; read by the client
  * only) changes `balance.version` (the schema's defaults carry the block, so the JSON block alone does not move it).
+ * Story 17.3 review M3: re-pinned (was 1379698881) only because `tvSeats.resultsBackS` joined that block.
  */
-const GOLDEN_DIGEST = 1379698881;
+const GOLDEN_DIGEST = 2588844286;

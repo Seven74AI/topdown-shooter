@@ -203,6 +203,10 @@ describe("Story 17.3: controller seats on the TV", () => {
     await until("Results", () => r.tv.state.phase === "results", 20_000);
     expect(r.tv.state.resultEnding).toBe("extracted");
     await sleep(600); // (no dawn in this rig; a press right at the cut is the vote's)
+    await r.press(1, PAD.a); // review M3: one tap this soon does not take the room off Results
+    await sleep(300);
+    expect(r.tv.state.phase).toBe("results");
+    await sleep(r.world().balance.controls.tvSeats.resultsBackS * 1000 - 900);
     await r.press(1, PAD.a);
     await until("back in the lobby", () => r.tv.state.phase === "lobby");
     r.leaveRun();
@@ -361,6 +365,20 @@ describe("Story 17.3: controller seats on the TV", () => {
     await r.press(1, PAD.down);
     expect(r.seats.get().seats[1]!.menu).toBe(1);
     await r.press(1, PAD.a);
+    // review M2: it asks once, on the safe line; that line (and B) keeps the seat
+    expect(r.seats.get().seats[1]).toMatchObject({ menu: 0, menuItems: [SEAT_MENU.stay, SEAT_MENU.leave] });
+    await r.press(1, PAD.a);
+    expect(r.seats.get().seats[1]!.menu).toBe(-1);
+    expect(r.server.members.size).toBe(2);
+    // review M2: Start with the left stick already pulled down opens on "Back to game", not one line lower
+    r.pads[1]!.left(0, 1);
+    await r.press(1, PAD.start);
+    expect(r.seats.get().seats[1]!.menu).toBe(0);
+    r.pads[1]!.left(0, 0);
+    await r.press(1, PAD.down);
+    await r.press(1, PAD.a);
+    await r.press(1, PAD.down);
+    await r.press(1, PAD.a);
     await until("the seat left the game", () => r.server.members.size === 1);
     expect(r.seats.seats).toHaveLength(1);
     expect(r.host!.tvSurvivors[1]!.local).toBe(false);
@@ -422,5 +440,56 @@ describe("Story 17.3: controller seats on the TV", () => {
       rig = null;
       await server.colyseus.shutdown();
     }
+  });
+
+  it("review H1: the TV page stands still for 4 s in a wave (a hidden tab): the server holds every seat and stops the World; when the page is back the seats play on, no snap, and shots still kill", async () => {
+    const r = await start({}, true);
+    await sit(r, 2);
+    await play(r, 2);
+    const w = r.world();
+    w.debug.godMode = true;
+    for (const i of [0, 1]) await r.press(i, PAD.a);
+    await until("the wave", () => r.tv.state.phase === "wave");
+    w.waves.paused = true;
+    r.pads[0]!.left(1, 0);
+    await sleep(400);
+    r.stalled = true;
+    await until("every seat is held and the World stands still", () => r.tv.state.frozen === true && [0, 1].every((s) => r.server.state.players.get(`p${s}`)!.heldUntilTick > 0), 6000);
+    await sleep(500);
+    r.stalled = false;
+    await until("the holds end and the World runs", () => r.tv.state.frozen !== true && [0, 1].every((s) => r.server.state.players.get(`p${s}`)!.heldUntilTick === 0), 8000);
+    await until("both survivors are back on the map", () => w.players.has("p0") && w.players.has("p1") && r.host!.tvSurvivors[0]!.ready && r.host!.tvSurvivors[1]!.ready, 4000);
+    const x = r.truth(0).x;
+    await until("seat 1 walks again", () => r.truth(0).x - x > 1.5, 5000);
+    r.pads[0]!.left(0, 0);
+    await until("drawn where the server has them", () => [0, 1].every((s) => gap(r, s) < 0.02), 4000);
+    for (const s of [0, 1]) expect(r.host!.tvSurvivors[s]!.predictor.stats.snaps).toBe(0);
+    // shots after the stall: judged at the screen's view, they still kill what the TV shows
+    const p1 = r.truth(1);
+    const z = spawnZombie(w, "walker", p1.x + 3, p1.y, true);
+    r.pads[1]!.right(1, 0);
+    await until("the kill", () => !isZombieAlive(w.zombies, z), 8000);
+    r.pads[1]!.right(0, 0);
+    expect(r.server.members.size).toBe(2);
+  });
+
+  it("review M1: the host's menu stands on Save and quit when the wave begins: the focus goes to Back to game, and A leaves nobody", async () => {
+    const r = await start({}, true);
+    await sit(r, 2);
+    await play(r, 2);
+    r.world().debug.godMode = true;
+    await r.press(1, PAD.a); // seat 2 is ready
+    await r.press(0, PAD.start);
+    await r.press(0, PAD.down);
+    await r.press(0, PAD.down);
+    expect(r.seats.get().seats[0]).toMatchObject({ menu: 2, menuItems: [SEAT_MENU.back, SEAT_MENU.leave, SEAT_MENU.save] });
+    r.world().run.buildTicksLeft = 1; // the build phase runs out under the open menu
+    await until("the wave", () => r.tv.state.phase === "wave" && r.host!.world.run.phase === "wave");
+    await sleep(100);
+    expect(r.seats.get().seats[0]).toMatchObject({ menu: 0, menuItems: [SEAT_MENU.back, SEAT_MENU.leave] });
+    await r.press(0, PAD.a);
+    expect(r.seats.get().seats[0]!.menu).toBe(-1);
+    expect(r.server.members.size).toBe(2);
+    expect(r.tv.state.phase).toBe("wave");
   });
 });

@@ -80,6 +80,8 @@ export interface SeatsRig {
   truth(slot: number): PlayerState;
   drawn(slot: number): PlayerState;
   onFrame: ((nowMs: number) => void) | null;
+  /** The TV page stands still (a hidden tab, a hitch): no frame runs while true; its connections stay open. */
+  stalled: boolean;
   stop(): Promise<void>;
 }
 
@@ -224,6 +226,7 @@ export async function startSeatsRig(opts: SeatsRigOptions = {}): Promise<SeatsRi
     truth: (slot) => rig.server.controller!.world.players.get(`p${slot}`)!,
     drawn: (slot) => rig.host!.world.players.get(`p${slot}`)!,
     onFrame: null,
+    stalled: false,
     stop: async () => {
       stopped = true;
       clearInterval(frames);
@@ -236,7 +239,7 @@ export async function startSeatsRig(opts: SeatsRigOptions = {}): Promise<SeatsRi
   rig.seats.open(tv.roomId, () => rig.tv.state);
   let last = performance.now();
   const frames = setInterval(() => {
-    if (stopped) return;
+    if (stopped || rig.stalled) return;
     const t = performance.now();
     const dt = (t - last) / 1000;
     last = t;

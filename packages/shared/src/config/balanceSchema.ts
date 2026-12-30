@@ -1110,6 +1110,8 @@ export const tvSeatsSchema = z
     lobbyFreeS: z.number().min(1).max(120).default(10),
     /** How long "The game is full" stays on the TV. */
     fullNoteS: z.number().min(0.5).max(10).default(3),
+    /** Results: a seat's A sends the room back to the lobby only this long after the table shows (review M3: one tap must not end everyone's Results). */
+    resultsBackS: z.number().min(0).max(30).default(3),
   })
   .strict();
 

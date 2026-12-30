@@ -31,7 +31,9 @@ export interface TvRunView {
   takeKbMenu(): boolean;
 }
 
-export const SEAT_MENU = { back: "Back to game", leave: "Leave the game", save: "Save and quit" } as const;
+export const SEAT_MENU = { back: "Back to game", leave: "Leave the game", save: "Save and quit", stay: "Stay in the game" } as const;
+/** "Leave the game" asks once (review M2): the safe line first. */
+const MENU_CONFIRM: readonly string[] = Object.freeze([SEAT_MENU.stay, SEAT_MENU.leave]);
 const MENU_PLAIN: readonly string[] = Object.freeze([SEAT_MENU.back, SEAT_MENU.leave]);
 const MENU_HOST: readonly string[] = Object.freeze([SEAT_MENU.back, SEAT_MENU.leave, SEAT_MENU.save]);
 
@@ -50,6 +52,7 @@ const PROMPTS: Readonly<Record<PadFamily | "kb", Prompts>> = Object.freeze({
 
 /** The left stick counts as ▲ / ▼ in the seat's menu from this tilt. */
 const MENU_STICK = 0.5;
+const stickDirOf = (moveY: number): number => (moveY <= -MENU_STICK ? -1 : moveY >= MENU_STICK ? 1 : 0);
 
 /** One seat's run state: its step clock on its own connection, and what its controller rule remembers. */
 class SeatRun {
@@ -97,6 +100,7 @@ export class TvSeatRun {
   }
 
   menuItems(seats: TvSeats, seat: Seat): readonly string[] {
+    if (seat.confirm) return MENU_CONFIRM;
     return seats.hostSeat() === seat && this.view.host.world.run.phase === "build" ? MENU_HOST : MENU_PLAIN;
   }
 
@@ -133,7 +137,8 @@ export class TvSeatRun {
     if (kb && this.view.takeKbMenu()) start = true;
     if (start) {
       seat.menu = seat.menu >= 0 ? -1 : 0;
-      d.stickDir = 0;
+      seat.confirm = false;
+      d.stickDir = kb ? 0 : stickDirOf((this.pads.states[seat.pad] as PadState).moveY); // review M2: a stick already held moves nothing
       seats.touch();
     }
     const a = seats.take(seat, SEAT_BTN.a);
@@ -193,7 +198,9 @@ export class TvSeatRun {
       d.stepper.pacing.onPatch(host.seatQueued(seat.slot)); // Story 8.9: the server's count of this seat's waiting inputs
     }
     d.stepper.setInput(out);
-    d.stepper.run(dtS, host.inputViewTick, room.state?.tick ?? tick);
+    // review H1: no view tick, as a phone controller: the server stamps the screen's reported view on every input of a
+    // TV room (`RunController.queueInput`), and judges "made while the line was down" by the tick this seat acked
+    d.stepper.run(dtS, -1, room.state?.tick ?? tick);
     host.seatAlpha(seat.slot, d.stepper.accumulatorS / TICK_DT_S);
   }
 
@@ -201,21 +208,27 @@ export class TvSeatRun {
   private menuFrame(seats: TvSeats, seat: Seat, d: SeatRun, a: boolean, b: boolean, up: boolean, down: boolean): boolean {
     const items = this.menuItems(seats, seat);
     if (seat.pad !== KB_PAD) {
-      const my = (this.pads.states[seat.pad] as PadState).moveY;
-      const dir = my <= -MENU_STICK ? -1 : my >= MENU_STICK ? 1 : 0;
+      const dir = stickDirOf((this.pads.states[seat.pad] as PadState).moveY);
       if (dir !== d.stickDir) {
         d.stickDir = dir;
         if (dir < 0) up = true;
         else if (dir > 0) down = true;
       }
     }
-    let at = Math.min(seat.menu, items.length - 1);
+    let at = seat.menu < items.length ? seat.menu : 0; // review M1: the list shrank under the focus (the wave began): "Back to game"
     if (up) at = (at + items.length - 1) % items.length;
     if (down) at = (at + 1) % items.length;
     if (b) at = -1;
     else if (a) {
       const item = items[at];
       const room = seat.room as SeatRoom;
+      if (item === SEAT_MENU.leave && !seat.confirm) {
+        // review M2: leaving asks once, and the question opens on its safe line
+        seat.confirm = true;
+        seat.menu = 0;
+        seats.touch();
+        return false;
+      }
       if (item === SEAT_MENU.leave) {
         room.send(C2S.RUN_LEAVE, {}); // the server banks this seat now (7.2); the consented leave follows on the same line
         seats.leave(seat);
@@ -224,6 +237,7 @@ export class TvSeatRun {
       if (item === SEAT_MENU.save) room.send(C2S.RUN_SAVE_QUIT, {});
       at = -1;
     }
+    if (at < 0) seat.confirm = false;
     if (at !== seat.menu) {
       seat.menu = at;
       seats.touch();

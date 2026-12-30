@@ -31,4 +31,4 @@ Why the log exists: the iOS app (Epic 13) can't be reloaded the way a browser ta
 
 Next free number: **21**. **Last bump: Story 16.8** (its merge restarts the 14-day gate).
 
-**No bump:** Story 17.3 (controller seats on the TV, 2026-12-29) changed nothing on the wire: each seat is one more ordinary room connection opened by the TV page (ADR-09), sending the messages a phone controller sent. A room without a TV sends the same bytes as before (`RunRoom.tvSeats.test.ts`).
+**No bump:** Story 17.3 (controller seats on the TV, 2026-12-29) changed nothing on the wire: each seat is one more ordinary room connection opened by the TV page (ADR-09), sending the messages a phone controller sent. A room without a TV sends the same bytes as before (`RunRoom.tvSeats.test.ts`). `balance.version` did change (`controls.tvSeats`), so a client cached from before is refused with `balance_mismatch` until it refreshes, as after any balance change.

@@ -66,6 +66,8 @@ export class Seat {
   retryAtMs = 0;
   /** In-run menu: the focused line, −1 closed. */
   menu = -1;
+  /** In-run menu: "Leave the game" was chosen and is being asked again (review M2). */
+  confirm = false;
   /** The plate's prompt in a run ("" none). */
   prompt = "";
   constructor(
@@ -103,8 +105,8 @@ export interface TvSeatsSnapshot {
 
 const EMPTY: TvSeatsSnapshot = { seats: [], full: false, kbFree: true, dawnSkips: 0, note: "" };
 const RETRY_MS = 2000;
-/** Results: an A this soon after the dawn was skipped is the same press. */
-const RESULTS_GAP_MS = 500;
+/** Schema default of `controls.tvSeats.resultsBackS` (used before `configure`). */
+const RESULTS_BACK_S = 3;
 const NO_ITEMS: readonly string[] = Object.freeze([]);
 
 export const TV_SEAT_TEXT = {
@@ -209,6 +211,7 @@ export class TvSeats {
     this.run = new TvSeatRun(view, this.pads, this.deps?.pad.fireThreshold ?? 0.35);
     for (const seat of this.seats) {
       seat.menu = -1;
+      seat.confirm = false;
       this.clear(seat); // a new screen: presses from the last one are dropped
     }
     this.dirty = true;
@@ -219,6 +222,7 @@ export class TvSeats {
       this.run.release(seat);
       this.clear(seat);
       seat.menu = -1;
+      seat.confirm = false;
       seat.prompt = "";
     }
     this.run = null;
@@ -399,7 +403,7 @@ export class TvSeats {
       return;
     }
     const shownAt = this.skippedAtMs >= 0 ? this.skippedAtMs : Math.max(dawnEnds, this.resultsAtMs);
-    if (nowMs - shownAt >= RESULTS_GAP_MS) (seat.room as SeatRoom).send(C2S.LOBBY_RETURN, {});
+    if (nowMs - shownAt >= (this.deps?.cfg.resultsBackS ?? RESULTS_BACK_S) * 1000) (seat.room as SeatRoom).send(C2S.LOBBY_RETURN, {});
   }
 
   /** Drops every pending press of the seat. */
@@ -482,7 +486,8 @@ export class TvSeats {
     seat.state = "in";
     seat.goneS = 0;
     seat.menu = -1;
-    if (seat.pad === KB_PAD) this.keys = 0; // what was typed before it had a seat presses nothing
+    seat.confirm = false;
+    this.clear(seat); // what was pressed or typed before it had a seat presses nothing (review L4: a controller too)
     if (room.reconnection) room.reconnection.enabled = false; // a cut line is repaired by the takeover below, one way only
     room.onMessage(S2C.RUN_JOINED, (raw) => {
       const m = raw as Partial<RunJoined> | null;
@@ -523,6 +528,7 @@ export class TvSeats {
     seat.room = null;
     seat.state = "lost";
     seat.menu = -1;
+    seat.confirm = false;
     seat.prompt = "";
     this.run?.release(seat);
     this.dirty = true;
