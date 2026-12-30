@@ -310,9 +310,8 @@ describe.skipIf(!pw)("Story 17.7: a controller paired to a phone (Chromium, phon
         expect(up.after).toBe(up.before);
         expect(up.clicks).toBe(0);
         expect(up.kind).toBe("start");
-        await p.page.setViewportSize({ width: p.w, height: p.h });
         // review L1: ▼ held under the rotate screen moves nothing after turning back, until it was let go
-        await js(p, `window.__btn(0, B.down, true); poll(); poll();`);
+        expect(await js(p, `window.__btn(0, B.down, true); poll(); poll(); return pm.blocked;`)).toBe(true);
         await p.page.setViewportSize({ width: p.w, height: p.h });
         const back = (await js(
           p,
