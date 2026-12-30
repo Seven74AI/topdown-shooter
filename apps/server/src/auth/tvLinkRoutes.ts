@@ -8,7 +8,8 @@
  * - `POST /account/tv/session` `{ token? }` → a seat session (join ticket, name, look, unlocks) for a play-only token or
  *   a guest seat's token; no token = a new guest seat (B12); 401 `tv_gone` for a dead or unknown token;
  * - `POST /account/tv/forget` `{ token }` → the TV's "Forget me";
- * - `POST /account/tv/claim` `{ token, runId }` → a claim ticket for a guest seat that banked `runId` (GU A).
+ * - `POST /account/tv/claim` `{ token, runId }` → a claim ticket for a guest seat that banked `runId` (GU A);
+ * - `POST /account/tv/saved-runs` `{ token }` → that seat's resumable saved games (Story 17.5b, B17; read-only).
  *
  * Phone side (the `__Host-tdg` cookie names the device; its account must have a username; never an id from the body):
  * - `POST /account/tv/find` `{ ticketId } | { code }` → what the ticket is (the question to ask);
@@ -18,7 +19,7 @@
  *
  * A play-only token can ONLY play (AC 5, B3): it lives in `tv_tokens`, and every other account endpoint finds its
  * account through `device_tokens` (`accounts.findByTokenHash`), so it is "no account" there; here it is accepted only
- * by `/session`, `/poll` and `/forget`, and it can't approve, accept, list or remove (those need a device's cookie).
+ * by `/session`, `/poll`, `/forget` and `/saved-runs` (its own list, read-only), and it can't approve, accept, list or remove (those need a device's cookie).
  * Never logs a token, a seat token, a code or a hash.
  */
 import { createEndpoint, type EndpointContext } from "@colyseus/core";
@@ -27,6 +28,9 @@ import {
   TV_ACCEPT_PATH,
   TV_APPROVE_PATH,
   TV_CLAIM_PATH,
+  TV_SAVED_RUNS_PATH,
+  tvSavedRunsRequestSchema,
+  type SavedRunSummary,
   TV_FIND_PATH,
   TV_FORGET_PATH,
   TV_LIST_PATH,
@@ -58,6 +62,7 @@ import {
 } from "@topdown/shared";
 import type { Account, AccountsRepo } from "../db/accountsRepo";
 import type { ProgressRepo } from "../db/progressRepo";
+import type { SavedRunsRepo } from "../db/savedRunsRepo";
 import type { TvTokensRepo } from "../db/tvTokensRepo";
 import { originAllowed } from "../net/origin";
 import { ipKey, type FailureLimiter, type SlidingWindowLimiter } from "../net/rateLimit";
@@ -72,6 +77,8 @@ export interface TvLinkDeps {
   accounts: Pick<AccountsRepo, "findByTokenHash" | "createGuest">;
   progress: Pick<ProgressRepo, "get">;
   tvTokens: TvTokensRepo;
+  /** Story 17.5b (B17): the seat's saved games. */
+  saves: Pick<SavedRunsRepo, "listForAccount">;
   tickets: TvTickets;
   sessionSecret: string;
   allowedOrigins: readonly string[];
@@ -163,6 +170,28 @@ export async function seatSession(token: string | undefined, ip: string, deps: T
     // A guest seat this TV made earlier. A full account's device token is never accepted from a body (only its cookie).
     if (device !== null && device.username === null) return ok(await sessionOf("guest", token, device, { remembered: false, expiresAt: null }, deps));
     return fail(401, "tv_gone");
+  } catch {
+    return fail(503, "save_unavailable");
+  }
+}
+
+/**
+ * Story 17.5b (B17), `/account/tv/saved-runs` (pure of HTTP, for tests): the resumable saved games of the account a
+ * SEAT plays as: a live play-only token's account, or a guest seat of a TV. Read-only. A full account's device token
+ * is never accepted from a body (as `/session`); a dead or unknown token is `tv_gone`.
+ */
+export async function seatSavedRuns(token: string, deps: Pick<TvLinkDeps, "accounts" | "tvTokens" | "saves">): Promise<TvOutcome<SavedRunSummary[]>> {
+  try {
+    const hash = hashGuestToken(token);
+    const seat = await deps.tvTokens.findSeat(hash);
+    let accountId = seat?.account.id ?? null;
+    if (accountId === null) {
+      const device = await deps.accounts.findByTokenHash(hash);
+      if (device !== null && device.username === null) accountId = device.id;
+    }
+    if (accountId === null) return fail(401, "tv_gone");
+    const rows = await deps.saves.listForAccount(accountId);
+    return ok(rows.map((r) => ({ id: r.id, district: r.district, wave: r.wave, names: r.names.map((n) => ({ name: n.name.slice(0, 24), slot: n.slot })), savedAt: r.savedAt, expiresAt: r.expiresAt })));
   } catch {
     return fail(503, "save_unavailable");
   }
@@ -350,6 +379,12 @@ export function createTvLinkRoutes(deps: TvLinkDeps) {
     if (t === null) throw ctx.error(429, { message: "rate_limited" });
     return { ticketId: t.id, code: t.code, expiresInMs: t.expiresAtMs - now() };
   });
+  const tvSavedRuns = createEndpoint(TV_SAVED_RUNS_PATH, { method: "POST" }, async (ctx) => {
+    const g = gate(ctx, deps.sessionIpLimiter, "tv_session");
+    const body = tvSavedRunsRequestSchema.safeParse(g.body);
+    if (!body.success) return bad(ctx);
+    return answer(ctx, await seatSavedRuns(body.data.token, deps));
+  });
 
   const tvFind = createEndpoint(TV_FIND_PATH, { method: "POST" }, async (ctx) => {
     const g = gate(ctx, deps.phoneIpLimiter, "tv_phone");
@@ -405,5 +440,5 @@ export function createTvLinkRoutes(deps: TvLinkDeps) {
     }
     return answer(ctx, out);
   });
-  return { tvTicket, tvPoll, tvSession, tvForget, tvClaim, tvFind, tvApprove, tvRefuse, tvAccept, tvList, tvRemove };
+  return { tvTicket, tvPoll, tvSession, tvForget, tvClaim, tvSavedRuns, tvFind, tvApprove, tvRefuse, tvAccept, tvList, tvRemove };
 }

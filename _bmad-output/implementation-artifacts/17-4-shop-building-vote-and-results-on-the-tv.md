@@ -174,9 +174,27 @@ H1, M1, M3, M4, the Start guard, the lobby fixes and L2 hold. 1 new medium, 4 lo
 | RL3 | Keyboard seat's Y: nothing on AZERTY (its Z key is the walk-up key) | **B17**: the reviewer's fix (read the letter z first) would make AZERTY's walk-up key also undo a building, so: X and Y are the keys MARKED X and Y on every layout (`seatKeyOf` in `tvSeats.ts`); Z is Y too where Z does not walk (QWERTY, QWERTZ). The prompt word is "Y" | unit `tvSeats.test.ts` › "re-review RL3 …" (QWERTY, AZERTY, QWERTZ) |
 | RL4 | Pick page wording | "mock-up, not built yet" under COVER B and C; PANEL: "the ring starts on Repair when the building is damaged, else on Close" | none |
 
+### Merge of master 03c0e5a (Story 17.5b, sign-in cards) into this branch (2026-12-30)
+
+Six files conflicted; all keep-both:
+
+- `net/tvSeats.ts`: imports; `Seat` and `TvSeatView` have both stories' fields (17.3's `menu` / `menuItems` stay removed: the seat's menu is its panel); `drop()` = `unplug` + `quiet` + `endSignIn`; `lobbyFrame` = 17.5b's guard for a seat that just sat down, then the host's saved games (17.4), then B / A / Start (Start held while a seat is busy or joining, 17.5b), then the host's ◀ ▶ / Y (17.4). Both stories had added a field named `lastPhase`: this story's is now `runPhase` (it ignores a frame without a state); 17.5b's keeps its name and its rule.
+- `ui/TvScreen.tsx`: `TvSavedGames` takes 17.5b's `who` (asked with `tvSeats.tokenOf(chair)`) and 17.4's `seats` / `y`.
+- `ui/ResultsScreen.tsx`: `<TvClaims />` above `<TvResultsSeats />`.
+- `ui/overlay.css`: 17.5b's card and claim rules, then this story's columns. `main.ts`, `tools/tv/tvSeatsRig.ts`: imports.
+
+Changed for the merged tree:
+
+- **Results with claim codes did not fit at 1280 × 720** with four players (the title and the hint were cut): `TvResultsSeats` does not draw its name-only seat cards while a claim cell shows (the cells already name each guest in its colour); the cards show `s.name` (an account's name) otherwise. New browser case per size in `tvSeatPanelsDomLayout.test.ts` (four claim cells: title, scores, cells and hint on the screen). The Results card's frame is 6.6 px over the top edge at 720p in that case, as on master (same styles).
+- `tools/tv/tvSignIn.test.ts` (17.5b's): its `play` closes the shops that open by themselves and waits the Ready quiet; a 60 ms wait before Start in its two save-and-quit cases (a press in the phase-change frame is dropped, review L1).
+- `tools/tv/tvSeatPanelsStills.ts`: A, 0.5 s, B (guest), 0.5 s to sit; new stills `lobby-host-card.png`, `results-4-seats-1080.png`, `results-claims-720/1080.png`.
+
+Looked at in Chromium at 1280 × 720 (and 1920 × 1080 for shops and Results): the lobby with a sign-in card and the host's ◀ ▶ hint, four shops, Results with and without claim codes.
+
 ## Change Log
 
 - 2026-12-30: Story 17.4 built: each seat's shop, building, building panel, menu and line in its own column on the TV; vote guard; Results seat cards with a spare line; host choices by the first seat's controller; keyboard seat keys. Status: review.
 - 2026-12-30: Review fixes (H1, M1–M4, L1–L9), master merged, pick page `docs/controllers/tv-shop-picks.html` and cover stills added.
 - 2026-12-30: Master 1754871 (Story 17.7) merged; TV tests re-run on the merged tree.
 - 2026-12-30: Re-review round 1 fixes (RM1, RL1–RL4).
+- 2026-12-30: Master 03c0e5a (Story 17.5b) merged; Results seat cards give way to the claim cells.

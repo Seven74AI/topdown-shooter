@@ -107,7 +107,7 @@ export function createGameServer({
   const { feedbackMine, feedbackAnswer, feedbackAll } = createFeedbackRoutes({ accounts, feedback: feedbackRepo(database), allowedOrigins, ipLimiter: feedbackIpLimiter, accountLimiter: feedbackAccountLimiter, logGate: rateLimitLogGate });
   // Story 17.5a: sign in on the TV with your phone (link tickets in memory, play-only tokens, guest claims)
   const tvTickets = new TvTickets();
-  const tvRoutes = createTvLinkRoutes({ accounts, progress, tvTokens: tvTokensRepo(database), tickets: tvTickets, sessionSecret, allowedOrigins, ticketIpLimiter: tvTicketIpLimiter, pollIpLimiter: tvPollIpLimiter, sessionIpLimiter: tvSessionIpLimiter, phoneIpLimiter: tvPhoneIpLimiter, actionLimiter: tvActionAccountLimiter, codeAccountFailures: tvCodeAccountFailures, codeIpFailures: tvCodeIpFailures, newGuestLimiter, logGate: rateLimitLogGate });
+  const tvRoutes = createTvLinkRoutes({ accounts, progress, tvTokens: tvTokensRepo(database), saves, tickets: tvTickets, sessionSecret, allowedOrigins, ticketIpLimiter: tvTicketIpLimiter, pollIpLimiter: tvPollIpLimiter, sessionIpLimiter: tvSessionIpLimiter, phoneIpLimiter: tvPhoneIpLimiter, actionLimiter: tvActionAccountLimiter, codeAccountFailures: tvCodeAccountFailures, codeIpFailures: tvCodeIpFailures, newGuestLimiter, logGate: rateLimitLogGate });
   const server = defineServer({
     rooms: { [RUN_ROOM_NAME]: defineRoom(RunRoom, { allowSoloStart, allowTestScenarios }) },
     routes: createRouter({ health, accountSession, accountUnlock, accountTraining, accountUpgrade, accountLogin, accountRecover, accountLogout, accountLook, accountSettings, accountDelete, savedRuns, savedRunDelete, accountReport, feedbackMine, feedbackAnswer, feedbackAll, ...tvRoutes }),

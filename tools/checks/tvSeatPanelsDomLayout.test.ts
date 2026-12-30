@@ -50,7 +50,7 @@ function fullShop(wallet: number, pick = -1): SeatPanelView {
 }
 const ACT = actPanel({ id: 1, title: "Reinforced barricade", buttons: [{ id: "repair", label: "Repair", price: "$20", off: false }, { id: "upgrade", label: "Upgrade", price: "$50", off: true }, { id: "sell", label: "Take back", price: "+$40", off: false }, { id: "move", label: "Move", price: "", off: false }] }, 120);
 const MENU = menuPanel(["Back to game", "Leave the game", "Save and quit"], false);
-const seat = (slot: number, o: object): object => ({ chair: slot, pad: slot, slot, state: "in", family: slot % 2 ? "playstation" : "xbox", panel: null, ring: "", line: "", hint: "", money: -1, ...o });
+const seat = (slot: number, o: object): object => ({ chair: slot, pad: slot, slot, state: "in", family: slot % 2 ? "playstation" : "xbox", panel: null, ring: "", line: "", hint: "", money: -1, name: `Player ${slot + 1}`, signedIn: false, card: null, claim: null, ...o });
 const snapshot = (seats: object[]): object => ({ seats, full: false, kbFree: true, dawnSkips: 0, note: "", savesOpen: false, savesRing: 0 });
 /** Every seat in its shop, the ring far down the list (the worst case for the height). */
 const shops = (n: number): object => snapshot(Array.from({ length: n }, (_, i) => seat(i, { panel: fullShop([320, 95, 1640, 0][i] as number, i === 1 ? 2 : -1), ring: i === 0 ? "close" : i === 1 ? "card:2" : "item:grenades" })));
@@ -206,6 +206,33 @@ describe.skipIf(!pw)("Story 17.4: each seat's part of the TV, 1–4 seats at 128
       }
       expect(m.font).toBeGreaterThanOrEqual(28 * m.u - 0.05);
       expect(m.hint.b).toBeLessThanOrEqual(m.h);
+      await page.evaluate(`window.__uiSet(window.__playing)`);
+    }, 15_000);
+  }
+
+  for (const size of SIZES) {
+    it(`${size.width} × ${size.height}: Results with four guests' claim codes (Story 17.5b) take the seat cards' place: the title, the scores, the codes and the hint are all on the screen`, async (ctx) => {
+      if (!page) return ctx.skip();
+      await page.setViewportSize(size);
+      const claim = { state: "show", link: "https://hordes.example/tv-link?c=123456", code: "123 456", expiresAtMs: Date.now() + 120_000, name: "", total: 340 };
+      await show(snapshot([0, 1, 2, 3].map((i) => seat(i, { claim }))), 0);
+      const rows = [0, 1, 2, 3].map((slot) => ({ slot, name: `Player ${slot + 1}`, kills: 12, earned: 340 }));
+      await page.evaluate(`window.__uiSet(${JSON.stringify({ kind: "results", wave: 4, rows, online: true, ending: "wiped", endless: false, seed: 1234, dawnEndsAtMs: 0, tv: true })})`);
+      await page.locator('[data-testid="tv-claims"]').waitFor({ timeout: 10_000 });
+      await page.locator('[data-testid="tv-results-hint"]').waitFor({ timeout: 10_000 });
+      if (process.env.TV_SHOTS) await page.screenshot({ path: `${process.env.TV_SHOTS}/results-claims-${size.height}.png` });
+      const m = (await page.evaluate(`(() => { const b = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }; return { w: innerWidth, h: innerHeight, claims: b(document.querySelector('[data-testid="tv-claims"]')), cells: [...document.querySelectorAll('[data-testid="tv-claim"]')].map(b), seatCards: document.querySelectorAll('[data-testid="tv-results-seats"]').length, hint: b(document.querySelector('[data-testid="tv-results-hint"]')), title: b(document.querySelector("#results-title, #rw-title")), rows: [...document.querySelectorAll(".rw-row, .results__row, [data-testid=results-row]")].map(b) }; })()`)) as { w: number; h: number; claims: Box; cells: Box[]; seatCards: number; hint: Box; title: Box; rows: Box[] };
+      expect(m.cells).toHaveLength(4);
+      for (const c of m.cells) {
+        expect(c.l).toBeGreaterThanOrEqual(0);
+        expect(c.r).toBeLessThanOrEqual(m.w);
+      }
+      expect(m.claims.t).toBeGreaterThanOrEqual(0);
+      expect(m.seatCards).toBe(0); // (both rows do not fit at 720p: the claim cells are the seats' cards)
+      expect(m.title.t).toBeGreaterThanOrEqual(0);
+      expect(m.claims.b).toBeLessThanOrEqual(m.hint.t + 1);
+      expect(m.hint.b).toBeLessThanOrEqual(m.h);
+      for (const r of m.rows) expect(r.b).toBeLessThanOrEqual(m.claims.t + 1);
       await page.evaluate(`window.__uiSet(window.__playing)`);
     }, 15_000);
   }

@@ -68,8 +68,12 @@ async function main(): Promise<void> {
     };
     for (let i = 0; i < n; i++) {
       await page.evaluate(`window.__pad(${i}, ${JSON.stringify(IDS[i % 2])})`);
+      // Story 17.5b: A opens the seat's card (who are you?); B on it = play as a guest
       await tap(i, A);
-      await sleep(400);
+      await sleep(500);
+      if (lobbyShot !== "" && i === n - 1) await shot(`${lobbyShot}-card`);
+      await tap(i, B);
+      await sleep(500);
     }
     if (lobbyShot !== "") await shot(lobbyShot);
     for (let i = 0; i < n; i++) await tap(i, A);
@@ -99,6 +103,14 @@ async function main(): Promise<void> {
     await t.tap(2, DOWN);
     await t.tap(2, DOWN);
     await t.shot("shop-4-seats-1080");
+    const w4 = t.room.controller!.world;
+    w4.debug.godMode = false;
+    for (const p of w4.players.values()) downPlayer(w4, p);
+    while (t.room.state.phase !== "results") await sleep(100);
+    await t.page.locator('[data-testid="tv-results-seats"]').waitFor({ timeout: 60_000 });
+    await t.tap(0, A); // skips the dawn
+    await sleep(1500);
+    await t.shot("results-4-seats-1080");
     await t.page.close();
   }
   const t = await open(4, 1280, 720, "lobby-host");

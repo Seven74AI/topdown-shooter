@@ -9,7 +9,8 @@ import { randomBytes } from "node:crypto";
 import { FakeGamepad, PAD } from "../../apps/client/src/input/fakeGamepad";
 import type { PadButton } from "../../apps/client/src/input/gamepads";
 import { NetSession, SCREEN_PLAYER_ID, type NetRoomLike } from "../../apps/client/src/net/session";
-import { makeTvChairStore, seatName, type SeatIdentity, type TvChairStore } from "../../apps/client/src/net/tvChairStore";
+import { makeTvChairStore, seatName, type SeatAccount, type SeatIdentity, type TvChairStore } from "../../apps/client/src/net/tvChairStore";
+import type { SignInDeps } from "../../apps/client/src/net/tvSeatCard";
 import { TvSeats, type SeatJoinResult, type TvSeatView } from "../../apps/client/src/net/tvSeats";
 import type { TvRunView } from "../../apps/client/src/net/tvSeatRun";
 import { NetSimHost } from "../../apps/client/src/sim/NetSimHost";
@@ -49,6 +50,10 @@ export interface SeatsRigOptions {
   /** A ticket for a chair's guest token (a server with accounts), else none. */
   ticket?: (chair: number, guestToken: string) => Promise<string | undefined>;
   server?: TestServer;
+  /** Story 17.5b: signing in on the TV (the seats' cards and claims); without it a seat joins at once, as in 17.3. */
+  signIn?: SignInDeps;
+  /** Story 17.5b: who a seat is (the game's own `seatIdentity` over the test server), given this page's chair store. */
+  identity?: (chairs: TvChairStore) => (chair: number, as?: SeatAccount, how?: "renew" | "back") => Promise<SeatIdentity>;
 }
 
 export interface SeatsRig {
@@ -129,23 +134,26 @@ export async function startSeatsRig(opts: SeatsRigOptions = {}): Promise<SeatsRi
   let stopped = false;
   let view: TvRunView | null = null;
 
-  const identity = async (chair: number): Promise<SeatIdentity> => {
-    const guestToken = chairs.token(chair);
-    const ticket = await opts.ticket?.(chair, guestToken);
-    return ticket === undefined ? { guestToken, name: seatName(chair) } : { guestToken, ticket, name: seatName(chair) };
-  };
+  const identity =
+    opts.identity?.(chairs) ??
+    (async (chair: number): Promise<SeatIdentity> => {
+      const guestToken = chairs.token(chair);
+      const ticket = await opts.ticket?.(chair, guestToken);
+      return ticket === undefined ? { guestToken, name: seatName(chair) } : { guestToken, ticket, name: seatName(chair) };
+    });
   const makeSeats = (): TvSeats => {
     const s = new TvSeats();
     s.configure({
       join: async (roomId, who) => {
         try {
-          const room = await client.joinById<RunStateView>(roomId, options("join", who.name, who.guestToken, who.ticket === undefined ? {} : { ticket: who.ticket }));
+          const room = await client.joinById<RunStateView>(roomId, options("join", who.name, who.guestToken, { ...(who.ticket === undefined ? {} : { ticket: who.ticket }), ...(who.look === undefined ? {} : { look: who.look }) }));
           return { ok: true, room };
         } catch (e) {
           return failure(e);
         }
       },
       identity,
+      ...(opts.signIn ? { signIn: opts.signIn } : {}),
       store: chairs,
       cfg,
       pad: serverBalance.controls.pad,
