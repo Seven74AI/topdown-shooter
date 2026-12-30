@@ -2,13 +2,16 @@
 /**
  * `node tools/ci/shard.mjs <i> <n>` prints the test files of shard i (1-based) of n, one repo-relative path per line,
  * for `npx vitest run $(node tools/ci/shard.mjs 1 4)` (designer 2026-11-25, CI speed-up item 2; docs/ci.md).
+ * `node tools/ci/shard.mjs browser <i> <n>` prints browser shard i of n the same way (the CI `browser` jobs).
  *
  * - The file list is vitest's own (`vitest list --filesOnly --json`: the config's projects, include and exclude), so a
  *   shard can only name files `npm test` runs. `SHARD_FILE_LIST=<json>` reuses a saved list instead (the test does).
  * - Balanced by LPT (longest first onto the least-loaded shard) on `tools/ci/timings.json` ({file: seconds}).
  *   Files missing from it go round-robin; entries for files that no longer exist are ignored.
- * - Browser tests (`*DomLayout.test.ts`, or any test file that loads `playwright`) all go to shard 1, the only CI
- *   shard that installs Chromium; their time, setup and the install count toward shard 1 (COST below).
+ * - Browser tests (`*DomLayout.test.ts`, or any test file that loads `playwright`) are in NO test shard: they have
+ *   their own shards (`browser <i> <n>`), run by the CI `browser` jobs with 2 vitest workers, so each Chromium page
+ *   has cores to draw with (2026-12-30: with 4 workers next to the other tests a page drew about one frame a second and
+ *   real-time waits ran out). Only those jobs install Chromium.
  * - vitest matches CLI filters by SUBSTRING, so a file whose path contains another file's path is kept on that file's
  *   shard (otherwise the other shard would run it again).
  */
@@ -22,10 +25,9 @@ const DOM = /DomLayout\.test\.ts$/;
 /**
  * vitest's JSON report times a file from its first test's start to its last test's end: module import, collect and
  * `beforeAll` are left out (242 files read 0 s). These serial-second costs are added on top (measured 2026-11-25, 4-core
- * box: ~0.5 s per file; a browser check's Vite + Chromium setup ~5 s; shard 1's `playwright install --with-deps`
- * ~30–60 s of wall time, i.e. ~90 s of a 3-worker shard's serial load).
+ * box: ~0.5 s per file; a browser check's Vite + Chromium setup ~5 s).
  */
-export const COST = { perFile: 0.5, browserSetup: 5, browserInstall: 90 };
+export const COST = { perFile: 0.5, browserSetup: 5 };
 
 /** A browser test: a `*DomLayout.test.ts` or any test file that loads `playwright` (it skips without Chromium). */
 export function isBrowserTest(file, root = ROOT) {
@@ -38,7 +40,7 @@ export function isBrowserTest(file, root = ROOT) {
 }
 
 function usage(msg) {
-  process.stderr.write(`shard.mjs: ${msg}\nusage: node tools/ci/shard.mjs <i> <n>   (1 <= i <= n)\n`);
+  process.stderr.write(`shard.mjs: ${msg}\nusage: node tools/ci/shard.mjs [browser] <i> <n>   (1 <= i <= n)\n`);
   process.exit(2);
 }
 
@@ -76,49 +78,57 @@ function groupBySubstring(files) {
   return [...groups.values()];
 }
 
-/**
- * @param isBrowser pins a file to shard 1 (the CLI passes `isBrowserTest`; the default only looks at the name).
- * @returns {string[][]} the n shards' files (each sorted).
- */
-export function split(files, timings, n, isBrowser = (f) => DOM.test(f), cost = COST) {
+/** LPT over groups: timed ones longest first onto the least-loaded shard, untimed ones round-robin. */
+function balance(groups, timings, n, extra) {
   const shards = Array.from({ length: n }, () => ({ load: 0, files: [] }));
   const timed = [];
   const untimed = [];
-  let browsers = 0;
-  for (const g of groupBySubstring(files)) {
+  for (const g of groups) {
     const known = g.filter((f) => typeof timings[f] === "number");
-    const load = known.reduce((s, f) => s + timings[f] + cost.perFile, 0);
-    const b = g.filter((f) => isBrowser(f)).length;
-    if (b > 0) {
-      browsers += b;
-      shards[0].files.push(...g);
-      shards[0].load += load + b * cost.browserSetup;
-    } else if (known.length > 0) timed.push({ g, load });
+    if (known.length > 0) timed.push({ g, load: known.reduce((sum, f) => sum + timings[f] + extra(f), 0) });
     else untimed.push(g);
   }
-  if (browsers > 0) shards[0].load += cost.browserInstall;
   timed.sort((x, y) => y.load - x.load || (x.g[0] < y.g[0] ? -1 : 1));
   for (const { g, load } of timed) {
     let best = shards[0];
-    for (const s of shards) if (s.load < best.load) best = s;
+    for (const sh of shards) if (sh.load < best.load) best = sh;
     best.files.push(...g);
     best.load += load;
   }
   untimed.sort((x, y) => (x[0] < y[0] ? -1 : 1));
   untimed.forEach((g, k) => shards[k % n].files.push(...g));
-  return shards.map((s) => s.files.sort());
+  return shards.map((sh) => sh.files.sort());
+}
+
+/** A group with a browser test in it is a browser group (all of it runs in the browser shards). */
+const browserGroup = (g, isBrowser) => g.some((f) => isBrowser(f));
+
+/**
+ * The n TEST shards: every file that is not a browser test (nor grouped with one).
+ * @param isBrowser the CLI passes `isBrowserTest`; the default only looks at the name.
+ * @returns {string[][]} the n shards' files (each sorted).
+ */
+export function split(files, timings, n, isBrowser = (f) => DOM.test(f), cost = COST) {
+  return balance(groupBySubstring(files).filter((g) => !browserGroup(g, isBrowser)), timings, n, () => cost.perFile);
+}
+
+/** The n BROWSER shards: the browser tests (and any file grouped with one), balanced the same way. */
+export function splitBrowser(files, timings, n, isBrowser = (f) => DOM.test(f), cost = COST) {
+  return balance(groupBySubstring(files).filter((g) => browserGroup(g, isBrowser)), timings, n, (f) => cost.perFile + (isBrowser(f) ? cost.browserSetup : 0));
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
   const args = process.argv.slice(2);
-  if (args.length !== 2 || !args.every((a) => /^[1-9]\d*$/.test(a))) usage("expected two positive integers");
+  const browser = args[0] === "browser";
+  if (browser) args.shift();
+  if (args.length !== 2 || !args.every((x) => /^[1-9]\d*$/.test(x))) usage("expected two positive integers");
   const [i, n] = args.map(Number);
   if (i > n) usage("i must be in 1..n");
   const timings = JSON.parse(readFileSync(join(ROOT, "tools", "ci", "timings.json"), "utf8"));
-  const shard = split(listFiles(), timings, n, (f) => isBrowserTest(f))[i - 1];
+  const shard = (browser ? splitBrowser : split)(listFiles(), timings, n, (f) => isBrowserTest(f))[i - 1];
   // An empty filter list would make `vitest run` run EVERY file on this shard.
   if (shard.length === 0) {
-    process.stderr.write(`shard.mjs: shard ${i}/${n} is empty\n`);
+    process.stderr.write(`shard.mjs: ${browser ? "browser " : ""}shard ${i}/${n} is empty\n`);
     process.exit(1);
   }
   process.stdout.write(shard.join("\n") + "\n");
