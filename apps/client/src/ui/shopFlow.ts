@@ -63,7 +63,9 @@ export function feedShop(host: ShopHost, wallet: number, nowMs: number, store: S
   // Story 5.13: my offer (solo: world.shop; online: the latest shop.offered) and the build it must match.
   shopOffer.offer = host.shopOffer();
   shopOffer.build = host.world.waves.number;
-  shopInput(host, shopOffer, store);
+  // (17.4 review L2: nothing to step when the offer and the build are the ones the state has; four TV seats feed every frame)
+  const was = store.get();
+  if (was.offer !== shopOffer.offer || was.build !== shopOffer.build) shopInput(host, shopOffer, store);
   const s = store.get();
   const me = host.world.players.get(host.localPlayerId);
   if (me) {

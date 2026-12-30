@@ -1,5 +1,9 @@
+import { skipWave } from "@topdown/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PAD } from "../../apps/client/src/input/fakeGamepad";
+import { SEAT_MENU } from "../../apps/client/src/net/tvSeatRun";
+import { KB_CHAIR } from "../../apps/client/src/net/tvChairStore";
+import { SEAT_BTN } from "../../apps/client/src/net/tvSeats";
 import { sleep, startSeatsRig, until, type SeatsRig } from "./tvSeatsRig";
 
 /**
@@ -163,6 +167,7 @@ describe("Story 17.4: shop, building, vote and Results on the TV", () => {
     const rows = r.seat(0).panel!.rows.map((x) => x.key);
     expect(rows).toContain("sell");
     expect(rows[rows.length - 1]).toBe("close");
+    expect(r.seat(0).ring).toBe("close"); // review M1: a whole building: the ring starts on Close, never on Sell
     await r.press(0, PAD.b);
     expect(kinds(r)[0]).toBe("");
     expect(mine(r, 0)).toHaveLength(1);
@@ -206,7 +211,7 @@ describe("Story 17.4: shop, building, vote and Results on the TV", () => {
     await until("no panel and no line in a wave", () => r.seats.get().seats.every((s) => s.panel === null && s.line === "" && s.hint === "" && s.money < 0));
   });
 
-  it("a shop that is open when the wave starts closes by itself, and a list that shrinks puts the ring on a row that is there", async () => {
+  it("a shop that is open when the wave starts closes by itself; the ring was on a row that can be pressed", async () => {
     const r = await run(2, true);
     r.world().debug.godMode = true;
     await until("the shops", () => kinds(r).every((k) => k === "shop"), 5000);
@@ -225,6 +230,154 @@ describe("Story 17.4: shop, building, vote and Results on the TV", () => {
     await sleep(400);
     r.pads[0]!.left(0, 0);
     expect(r.truth(0).x - x).toBeGreaterThan(0.5);
+  });
+
+  it("the building's panel by controller: Repair first when it is hurt (my wallet pays), Upgrade once however A is mashed, ▼ = the next building, X = Move", async () => {
+    const r = await run(2);
+    await r.closeShops();
+    r.truth(0).wallet = 5000;
+    r.truth(0).unlocks = 0xffffffff; // (Barricade upgrades are a train reward)
+    await until("the TV sees the unlocks", () => r.drawn(0).unlocks === 0xffffffff);
+    // two buildings side by side, by seat 1
+    await r.press(0, PAD.right);
+    await until("holds a building", () => r.seat(0).line !== "");
+    await settle(r);
+    await r.press(0, PAD.a);
+    await until("the first", () => mine(r, 0).length === 1, 5000);
+    r.pads[0]!.left(0, 1);
+    await sleep(350);
+    r.pads[0]!.left(0, 0);
+    await sleep(150);
+    await r.press(0, PAD.a);
+    await until("the second", () => mine(r, 0).length === 2, 5000);
+    await r.press(0, PAD.b);
+    await until("hands empty", () => r.seat(0).line === "");
+    const [b1, b2] = mine(r, 0);
+    // ▼: the nearest; ▼ again: the other one, its panel on its own first row (review M2)
+    await r.press(0, PAD.down);
+    await until("a building's panel", () => kinds(r)[0] === "act");
+    const first = r.seat(0).panel!.layer;
+    expect(r.seat(0).ring).toBe("close");
+    await r.press(0, PAD.down);
+    await until("the other building's panel", () => kinds(r)[0] === "act" && r.seat(0).panel!.layer !== first);
+    expect([`act:${b1!.id}`, `act:${b2!.id}`].sort()).toEqual([first, r.seat(0).panel!.layer].sort());
+    expect(r.seat(0).ring).toBe("close");
+    await r.press(0, PAD.down);
+    await until("and back", () => r.seat(0).panel?.layer === first);
+    // hurt, its panel opens on Repair (review M1); A repairs from my wallet
+    const id = Number(first.slice(4));
+    const hurt = r.world().buildings.list.find((b) => b.id === id)!;
+    await r.press(0, PAD.b);
+    const full = hurt.hp;
+    hurt.hp = Math.ceil(full / 2);
+    await until("the TV sees the damage", () => r.host!.world.buildings.list.find((b) => b.id === id)?.hp === hurt.hp);
+    await r.press(0, PAD.down);
+    await until("the panel", () => kinds(r)[0] === "act");
+    if (r.seat(0).panel!.layer !== first) await r.press(0, PAD.down);
+    await until("the hurt one's panel, on Repair", () => r.seat(0).panel?.layer === first && r.seat(0).ring === "repair");
+    const before = r.truth(0).wallet;
+    await r.press(0, PAD.a);
+    await until("repaired", () => hurt.hp === full, 5000);
+    expect(r.truth(0).wallet).toBeLessThan(before);
+    expect(r.truth(1).wallet).not.toBe(r.truth(0).wallet);
+    // Upgrade: A mashed buys ONE level (the price changed under the ring: review L6)
+    await until("Repair is off again, the ring on Close", () => r.seat(0).ring === "close");
+    let upgraded = false;
+    const upRow = (): boolean => r.seat(0).panel?.rows.some((x) => x.key === "upgrade" && !x.off) === true;
+    if (upRow()) {
+      const type = hurt.type;
+      await r.pick(0, "upgrade", false);
+      for (let k = 0; k < 8; k++) await r.press(0, PAD.a);
+      await until("upgraded", () => hurt.type !== type, 5000);
+      const next = hurt.type;
+      for (let k = 0; k < 4; k++) await r.press(0, PAD.a);
+      await sleep(300);
+      expect(hurt.type).toBe(next); // one level, not two
+      upgraded = true;
+    }
+    if (!upgraded) throw new Error("no upgrade row: " + JSON.stringify(r.seat(0).panel?.rows.map((x) => [x.key, x.label, x.right, x.off])));
+    // X = Move: the building is in my hands, its panel is gone
+    await sleep(guard(r) + 60);
+    await r.press(0, PAD.x);
+    await until("the building is carried", () => kinds(r)[0] === "" && r.seat(0).line !== "");
+    await r.press(0, PAD.b);
+    await until("put back", () => r.seat(0).line === "");
+    expect(mine(r, 0)).toHaveLength(2);
+  });
+
+  it("review L1: X, Y and the d-pad pressed in the frame the build phase starts do nothing; the shop still opens", async () => {
+    const r = await run(1, true);
+    const w = r.world();
+    w.debug.godMode = true;
+    w.debug.bossWaves = [];
+    r.truth(0).wallet = 3000;
+    await until("the shop", () => kinds(r)[0] === "shop", 5000);
+    await sleep(guard(r) + 60);
+    await r.press(0, PAD.b);
+    await sleep(quiet(r) + 80);
+    await r.press(0, PAD.a);
+    await until("the wave", () => r.tv.state.phase === "wave" && r.host!.world.run.phase === "wave");
+    // the buttons go down in the very frame the TV's world enters the build phase
+    const pad = r.pads[0]!;
+    let pressed = false;
+    r.onFrame = () => {
+      if (pressed || r.host!.world.run.phase !== "build") return;
+      pressed = true;
+      pad.press(PAD.right);
+      pad.press(PAD.x);
+      pad.press(PAD.y);
+    };
+    skipWave(w);
+    await until("pressed at the phase's change", () => pressed, 5000);
+    await sleep(120);
+    r.onFrame = null;
+    pad.release(PAD.right);
+    pad.release(PAD.x);
+    pad.release(PAD.y);
+    await until("the shop opened by itself", () => kinds(r)[0] === "shop", 3000);
+    expect(r.seat(0).line).toBe("");
+    expect(r.host!.tvHands!.live(0)).toBeNull(); // ▶ took no tile
+    expect(mine(r, 0)).toHaveLength(0);
+  });
+
+  it("review M4: the keyboard seat's mouse: two clicks on the same line never leave the game; the question takes no click at first", async () => {
+    vi.stubEnv("DEV_NO_WAVES", "1");
+    const r = (rig = await startSeatsRig());
+    r.plug(0);
+    await r.press(0, PAD.a);
+    await until("seat 1", () => r.server.members.size === 1);
+    expect(r.seats.sitKeyboard()).toBe(true);
+    await until("the keyboard's seat", () => r.server.members.size === 2 && r.seats.get().seats[1]?.slot === 1);
+    await r.press(0, PAD.a);
+    r.seats.key(SEAT_BTN.a);
+    await until("both ready", () => [...r.server.state.players.values()].every((p) => p.ready));
+    await r.press(0, PAD.start);
+    await until("the run", () => r.server.controller?.world.run.phase === "build", 20_000);
+    await r.enterRun();
+    await until("the shops", () => kinds(r).every((k) => k === "shop"), 5000);
+    r.seats.key(SEAT_BTN.start); // Esc / Space: the keyboard seat's menu
+    await until("its menu", () => kinds(r)[1] === "menu");
+    const rowsOf = (): string[] => r.seat(1).panel!.rows.map((x) => x.key);
+    expect(rowsOf()).toEqual([SEAT_MENU.back, SEAT_MENU.leave]);
+    // the first click asks; a second click at once, wherever, does nothing; where Leave was is now Stay
+    r.seats.act(KB_CHAIR, SEAT_MENU.leave);
+    await until("the question", () => r.seat(1).panel?.layer === "menu:confirm");
+    expect(rowsOf()).toEqual([SEAT_MENU.leave, SEAT_MENU.stay]);
+    r.seats.act(KB_CHAIR, SEAT_MENU.leave);
+    await sleep(150);
+    expect(r.server.members.size).toBe(2);
+    expect(r.seat(1).panel?.layer).toBe("menu:confirm");
+    // a click on a line the panel does not have (the screen was a frame behind) does nothing either
+    r.seats.act(KB_CHAIR, SEAT_MENU.back);
+    await sleep(guard(r) + 80);
+    expect(r.seat(1).panel?.layer).toBe("menu:confirm");
+    // another seat's chair cannot be clicked at all
+    r.seats.act(0, "close");
+    await sleep(60);
+    expect(kinds(r)[0]).toBe("shop");
+    // after the wait, the question's own Leave line leaves
+    r.seats.act(KB_CHAIR, SEAT_MENU.leave);
+    await until("the keyboard seat left", () => r.server.members.size === 1, 5000);
   });
 
   it("the host's choices are the first seat's: ◀ ▶ pick the difficulty from its controller, never from another seat's", async () => {

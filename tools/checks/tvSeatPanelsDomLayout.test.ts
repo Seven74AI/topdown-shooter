@@ -48,7 +48,7 @@ function fullShop(wallet: number, pick = -1): SeatPanelView {
   for (const i of inputs) s = shopStep(s, i).state;
   return shopPanel(s);
 }
-const ACT = actPanel({ title: "Reinforced barricade", buttons: [{ id: "repair", label: "Repair", price: "$20", off: false }, { id: "upgrade", label: "Upgrade", price: "$50", off: true }, { id: "sell", label: "Take back", price: "+$40", off: false }, { id: "move", label: "Move", price: "", off: false }] }, 120);
+const ACT = actPanel({ id: 1, title: "Reinforced barricade", buttons: [{ id: "repair", label: "Repair", price: "$20", off: false }, { id: "upgrade", label: "Upgrade", price: "$50", off: true }, { id: "sell", label: "Take back", price: "+$40", off: false }, { id: "move", label: "Move", price: "", off: false }] }, 120);
 const MENU = menuPanel(["Back to game", "Leave the game", "Save and quit"], false);
 const seat = (slot: number, o: object): object => ({ chair: slot, pad: slot, slot, state: "in", family: slot % 2 ? "playstation" : "xbox", panel: null, ring: "", line: "", hint: "", money: -1, ...o });
 const snapshot = (seats: object[]): object => ({ seats, full: false, kbFree: true, dawnSkips: 0, note: "", savesOpen: false, savesRing: 0 });

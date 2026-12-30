@@ -119,11 +119,21 @@ describe("Story 17.4: a TV seat's panel", () => {
   });
 
   it("the building's panel and the menu: Close last; the menu's question starts on its safe line", () => {
-    const act = actPanel({ title: "Wood barricade", buttons: [{ id: "repair", label: "Repair", price: "$10", off: true }, { id: "sell", label: "Sell", price: "+$40", off: false }] }, 120);
-    expect(act).toMatchObject({ kind: "act", title: "Wood barricade", wallet: 120 });
+    const act = actPanel({ id: 7, title: "Wood barricade", buttons: [{ id: "repair", label: "Repair", price: "$10", off: true }, { id: "sell", label: "Sell", price: "+$40", off: false }] }, 120);
+    // review M1: the ring starts on Close when Repair is off (never on Sell), on Repair when it can be pressed; M2: a layer per building
+    expect(act).toMatchObject({ kind: "act", layer: "act:7", title: "Wood barricade", wallet: 120, first: "close", safe: "close" });
+    const hurt = actPanel({ id: 8, title: "Wood barricade", buttons: [{ id: "repair", label: "Repair", price: "$10", off: false }, { id: "upgrade", label: "Upgrade", price: "$50", off: false }, { id: "sell", label: "Sell", price: "+$40", off: false }] }, 120);
+    expect(hurt).toMatchObject({ layer: "act:8", first: "repair", safe: "close" });
+    const g = seatFocus();
+    g.host.view = act;
+    g.step();
+    expect(g.host.ring).toBe("close");
+    g.host.view = hurt; // ▼: the next building: its own first row, whatever the ring was on
+    g.step();
+    expect(g.host.ring).toBe("repair");
     expect(act.rows.map((r) => [r.key, r.off])).toEqual([["repair", true], ["sell", false], ["close", false]]);
     const menu = menuPanel(["Back to game", "Leave the game"], false);
-    const ask = menuPanel(["Stay in the game", "Leave the game"], true);
+    const ask = menuPanel(["Leave the game", "Stay in the game"], true, "Stay in the game"); // review M4: Stay is where Leave was
     expect([menu.layer, menu.first, ask.layer, ask.first, ask.title]).toEqual(["menu", "Back to game", "menu:confirm", "Stay in the game", PANEL_TEXT.leaveAsk]);
     const f = seatFocus();
     f.host.view = menu;

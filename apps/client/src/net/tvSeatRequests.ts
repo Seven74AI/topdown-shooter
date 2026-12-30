@@ -89,6 +89,10 @@ class SeatSession implements RequestSession {
   latestOffer(): ShopOfferView | null {
     return this.offer;
   }
+  /** The run ended: the next run's offers start at build 0 again (`NetSession.reset` does the same on a phone). */
+  forgetOffer(): void {
+    this.offer = null;
+  }
   onBuildingRefused(sink: (r: PlaceError) => void): () => void {
     this.placeSink = sink;
     return () => undefined;
@@ -146,6 +150,20 @@ export class SeatRequests extends RunRequests<SeatSession> {
   bind(world: World, playerId: string): void {
     this.bound = world;
     this.localPlayerId = playerId;
+  }
+
+  /**
+   * Review H1: the room is back in the lobby. The shop's offer of the run that ended goes (the next run counts its
+   * build phases from 0: an offer kept here would refuse every new one as "older"), and so do answers nobody took.
+   */
+  endRun(): void {
+    this.session.forgetOffer();
+    while (this.takeShopAnswer() !== null);
+    while (this.takePlaceRefusal() !== null);
+    while (this.takeUpgradeRefusal() !== null);
+    while (this.takeMoveRefusal() !== null);
+    this.takeRepairRefusal();
+    this.takeSellRefusal();
   }
 
   /** The seat's connection is over: nothing more is sent on it. */

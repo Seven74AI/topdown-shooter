@@ -28,6 +28,8 @@ export class KeyboardMouse {
   private pickUpLatched = false;
   private buildPanelLatched = false;
   leftButton = false;
+  /** Story 17.4 (review L3): false for the TV's keyboard seat: the arrows are its d-pad there (WASD / ZQSD walks). */
+  arrowsWalk = true;
   private readonly move: Vec2 = { x: 0, y: 0 };
   /** Last aim direction (unit), kept while the cursor sits on the survivor. */
   private readonly aim: Vec2 = { x: 1, y: 0 };
@@ -40,6 +42,7 @@ export class KeyboardMouse {
   keyDown(code: string, repeat = false, key?: string): boolean {
     const action = letterAction(code, key);
     if (!action) return false;
+    if (!this.arrowsWalk && code.startsWith("Arrow")) return false;
     if (this.heldCodes.has(code)) return true; // auto-repeat of a held key: nothing new
     // A repeat for a key we don't hold means it was already down when focus came back (after a
     // blur released everything): hold it again, but never as a new swap edge.

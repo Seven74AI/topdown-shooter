@@ -5,7 +5,7 @@ import { PAD, type PadFamily } from "../input/gamepads";
 import { padPrompt } from "../input/padPrompts";
 import { TV_TEXT } from "../net/tvPage";
 import { lobbyStore, lobbyView, type LobbySnapshot } from "../net/lobbyStore";
-import { loadSavedRuns } from "../net/savedRuns";
+import { isOldCity, loadSavedRuns } from "../net/savedRuns";
 import { tvChairStore } from "../net/tvChairStore";
 import { TV_SEAT_TEXT, tvSeats, type TvSeatView, type TvSeatsSnapshot } from "../net/tvSeats";
 import { tvSettingsStore } from "../net/tvSettingsStore";
@@ -64,7 +64,7 @@ function TvSavedGames({ lobby, chair, seats, y }: { lobby: LobbySnapshot; chair:
   }, [lobby.resumeWave]);
   // the controller's list is this one (the same order); gone with the host row
   useEffect(() => {
-    tvSeats.setSaves(list ? list.map((r) => r.id) : []);
+    tvSeats.setSaves(list ? list.map((r) => (isOldCity(r) ? "" : r.id)) : []); // (an old city's Resume is off: "" is never sent)
   }, [list]);
   useEffect(() => () => tvSeats.setSaves([]), []);
   useEffect(() => {

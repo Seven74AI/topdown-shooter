@@ -213,8 +213,20 @@ describe("Story 17.3: controller seats on the TV", () => {
     await until("seat 1: stay", () => r.truth(0).vote === 2);
     await r.press(0, PAD.a);
     await until("seat 1 changed to extract", () => r.truth(0).vote === 1);
+    // review M3: seat 2 opens and closes its menu during the vote, A mashed: closing the menu votes nothing
+    await r.press(1, PAD.start);
+    expect(menuOf(r, 1).ring).toBe(SEAT_MENU.back);
+    for (let k = 0; k < 5; k++) await r.press(1, PAD.a); // the first closes the menu, the rest are the same mash
+    expect(r.seats.get().seats[1]!.panel).toBeNull();
+    await sleep(150);
+    expect(r.truth(1).vote).toBe(0);
+    await sleep(r.world().balance.controls.pad.menu.openGuardMs + 60);
     await r.press(1, PAD.a);
     await until("the extraction", () => r.tv.state.phase === "extract", 5000);
+    // review L9: Results after an extraction by controllers
+    for (const p of w.players.values()) Object.assign(p, { x: w.extract.padX, y: w.extract.padY });
+    await until("Results", () => r.tv.state.phase === "results", 12_000);
+    expect(r.tv.state.resultEnding).toBe("extracted");
   });
 
   it("A on Results goes back to the lobby, not in its first 3 s, and a second run starts: by controllers only", async () => {
@@ -222,6 +234,15 @@ describe("Story 17.3: controller seats on the TV", () => {
     await sit(r, 2);
     await play(r, 2);
     const w = r.world();
+    // 17.4 review H1: the run goes past its first build phase (the seats then hold a shop offer of a later build)
+    w.debug.godMode = true;
+    await quiet(r);
+    for (const i of [0, 1]) await r.press(i, PAD.a);
+    await until("wave 1", () => r.server.state.phase === "wave");
+    skipWave(w);
+    await until("the second build phase, on the TV too", () => r.server.state.phase === "build" && r.host!.world.run.phase === "build" && w.waves.number >= 1);
+    await until("the second build phase's shops", () => r.seats.get().seats.every((s) => s.panel?.layer === "shop"));
+    w.debug.godMode = false;
     for (const p of w.players.values()) downPlayer(w, p); // the team is wiped
     await until("Results", () => r.tv.state.phase === "results", 10_000);
     expect(r.tv.state.resultEnding).toBe("wiped");
@@ -236,8 +257,11 @@ describe("Story 17.3: controller seats on the TV", () => {
     expect(r.server.members.size).toBe(2);
     expect(seated(r)).toEqual([0, 1]);
     // a second run in the same room
-    await play(r, 2);
+    await play(r, 2, true);
     expect(r.world()).not.toBe(w);
+    // review H1: every seat's shop has its cards at once (the first run's offer is forgotten, the new one is taken)
+    await until("the second run's shops have their cards", () => r.seats.get().seats.every((s) => s.panel?.layer === "shop" && s.panel.rows.some((x) => x.key === "card:0")), 3000);
+    await r.closeShops();
     const x = r.truth(0).x;
     r.pads[0]!.left(1, 0);
     await sleep(500);
@@ -392,7 +416,14 @@ describe("Story 17.3: controller seats on the TV", () => {
     expect(menuOf(r, 1).ring).toBe(SEAT_MENU.leave);
     await r.press(1, PAD.a);
     // review M2: it asks once, on the safe line; that line (and B) keeps the seat
-    expect(menuOf(r, 1)).toEqual({ ring: SEAT_MENU.stay, rows: [SEAT_MENU.stay, SEAT_MENU.leave] });
+    // 17.4 review M4: Stay is where Leave was (a second press on the same line stays), and the question takes no press at first
+    expect(menuOf(r, 1)).toEqual({ ring: SEAT_MENU.stay, rows: [SEAT_MENU.leave, SEAT_MENU.stay] });
+    await r.press(1, PAD.up); // the ring on "Leave the game"
+    for (let k = 0; k < 6; k++) await r.press(1, PAD.a); // mashed: every press starts the wait again
+    expect(menuOf(r, 1).rows).toEqual([SEAT_MENU.leave, SEAT_MENU.stay]);
+    expect(r.server.members.size).toBe(2);
+    await r.press(1, PAD.down);
+    await sleep(r.world().balance.controls.pad.menu.openGuardMs + 60);
     await r.press(1, PAD.a);
     expect(r.seats.get().seats[1]!.panel).toBeNull();
     expect(r.server.members.size).toBe(2);
@@ -406,7 +437,8 @@ describe("Story 17.3: controller seats on the TV", () => {
     await sleep(60); // (the stick is let go for a frame before the d-pad is pressed)
     await r.press(1, PAD.down);
     await r.press(1, PAD.a);
-    await r.press(1, PAD.down);
+    await r.press(1, PAD.up); // "Leave the game", above Stay
+    await sleep(r.world().balance.controls.pad.menu.openGuardMs + 60);
     await r.press(1, PAD.a);
     await until("the seat left the game", () => r.server.members.size === 1);
     expect(r.seats.seats).toHaveLength(1);
@@ -443,6 +475,7 @@ describe("Story 17.3: controller seats on the TV", () => {
       let tvClosed = 0;
       r.tv.onLeave((code) => (tvClosed = code));
       // the host's menu: Back to game / Leave the game / Save and quit
+      await sleep(60); // (17.4 review L1: a press in the very frame the phase changes is dropped)
       await r.press(0, PAD.start);
       await r.press(0, PAD.down);
       await r.press(0, PAD.down);

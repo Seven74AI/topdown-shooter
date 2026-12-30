@@ -10,7 +10,9 @@
  * | hands empty | Ready (guards) | – | pick up my nearest building | undo | take the previous / next tile | my shop | the building I stand by |
  * | the shop, a building's panel | (the panel's focus: `tvSeatRun.ts`) | close | Move (building) | – | (ring) | (ring) | the next building (building) |
  *
- * Phaser-free and DOM-free. Nothing is allocated per frame.
+ * Phaser-free and DOM-free. This file makes no object per frame (review L2); a carried building runs the game's shared
+ * `stepPlacement` every frame, which has its own cost (the phone and desktop game pay the same), and a shop answer that
+ * is awaited steps the shop's state machine each frame until it comes.
  */
 import { HAND_LOOK, buildingById, buildingStats, buildingTypeIds, footprint, ownedCount, type BlockReason, type Box, type Building, type MoveRequest, type PlaceError, type PlaceRequest, type World } from "@topdown/shared";
 import type { MutablePlayerInput } from "../input/InputRouter";
@@ -66,6 +68,8 @@ export interface ActButton {
 }
 /** The panel of the building a seat stands by. */
 export interface ActView {
+  /** The building's id (each building's panel is its own focus layer). */
+  readonly id: number;
   readonly title: string;
   readonly buttons: readonly ActButton[];
 }
@@ -309,7 +313,7 @@ export class SeatBuild {
     if (p.sellShown) add("sell", p.sellLabelText, p.sellErrorNow !== null);
     if (p.moveShown) add("move", p.moveLabel, p.moveErrorNow !== null || p.movePending);
     const b = buildingById(this.world, p.id);
-    return { title: b ? (buildingStats(this.world.balance, b.type)?.name ?? "") : "", buttons };
+    return { id: p.id, title: b ? (buildingStats(this.world.balance, b.type)?.name ?? "") : "", buttons };
   }
 
   private readonly refusalText = (e: PlaceError): string => placeRefusalText(e, this.world.balance);
@@ -531,6 +535,7 @@ export class SeatBuild {
     const busy = this.busy;
     if (busy.id !== 0) {
       const b = buildingById(world, busy.id);
+      if (busy.id === panel.id && b && b.hp === busy.hp && f.nowMs >= busy.untilMs) this.toast(NO_ANSWER_TEXT); // review L7: a Repair / Sell that got no answer says so
       if (busy.id !== panel.id || !b || b.hp !== busy.hp || f.nowMs >= busy.untilMs) busy.id = 0;
     }
     if (panel.open && !buildingById(world, panel.id)) panel.close(); // sold, destroyed
@@ -639,6 +644,7 @@ export class SeatBuild {
     const me = world.players.get(this.me);
     if (!me) return;
     const id = nearBuilding(world.buildings.list, me.x, me.y, this.cfg.reachM, "", this.panel.id);
+    if (id === this.panel.id) return; // (the only one in reach: its panel stays as it is)
     const b = id !== 0 ? buildingById(world, id) : undefined;
     if (b) this.panel.tap(world, (b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
   }

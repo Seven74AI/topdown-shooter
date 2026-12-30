@@ -11,9 +11,10 @@
  * seat picks the difficulty (◀ ▶) and a saved game (Y, then ▲ ▼ and A) in the lobby by controller.
  *
  * Phaser-free and SDK-free: the join, the identity and the store are injected (tests use fakes). One caller per frame:
- * `frame(nowMs, dtS, pads)`, before the Game scene's update. Nothing is allocated per frame.
+ * `frame(nowMs, dtS, pads)`, before the Game scene's update. The seats' own code makes no object per frame (a carried
+ * building's placement step is the game's shared one: see `tvSeatBuild.ts`).
  */
-import { C2S, CLOSE_REMOVED, CLOSE_RUN_SAVED, CLOSE_TAKEN_OVER, MAX_PLAYERS, S2C, type Balance, type RunJoined, type RunStateView } from "@topdown/shared";
+import { C2S, CLOSE_REMOVED, CLOSE_RUN_SAVED, CLOSE_TAKEN_OVER, DIFFICULTIES, MAX_PLAYERS, S2C, type Balance, type RunJoined, type RunStateView } from "@topdown/shared";
 import { GamepadReader, MAX_PADS, PAD, type GamepadLike, type PadButton, type PadConfig, type PadFamily, type PadState } from "../input/gamepads";
 import { KB_CHAIR, type SeatIdentity, type TvChairStore } from "./tvChairStore";
 import type { SeatPanelView } from "./tvSeatPanel";
@@ -42,7 +43,7 @@ export interface TvSeatsDeps {
   identity(chair: number): Promise<SeatIdentity>;
   store: TvChairStore;
   cfg: Balance["controls"]["tvSeats"];
-  pad: PadConfig;
+  pad: PadConfig & { readonly menu?: { readonly openGuardMs: number } };
   /** When the Results' dawn ends (`performance.now()` clock; 0 = no Results on screen). */
   dawnEndsAtMs(): number;
   /** Why the host's saved game can't be opened here (`lobbyStore.resumeRefusedText`). */
@@ -131,7 +132,7 @@ const RETRY_MS = 2000;
 /** Schema default of `controls.tvSeats.resultsBackS` (used before `configure`). */
 const RESULTS_BACK_S = 3;
 const NO_SAVES: readonly string[] = Object.freeze([]);
-const LEVEL_MSG = [0, 1, 2].map((level) => Object.freeze({ level }));
+const LEVEL_MSG = DIFFICULTIES.map((_, level) => Object.freeze({ level }));
 
 export const TV_SEAT_TEXT = {
   full: "The game is full",
@@ -153,6 +154,10 @@ export class TvSeats {
   /** The host's saved games as the lobby lists them (their ids), and the controller's place in the list. */
   private saves: readonly string[] = NO_SAVES;
   private savesOpen = false;
+  /** Review L5: until then the host seat's B does not leave (its saved games just closed under a mashed B). */
+  private lobbyBackFromMs = Number.NEGATIVE_INFINITY;
+  /** Review H1: the room's phase at the last frame (the edge into the lobby ends every seat's run). */
+  private lastPhase: string | undefined = undefined;
   private savesRing = 0;
   private roomId = "";
   private screen: (() => RunStateView | undefined) | null = null;
@@ -277,10 +282,13 @@ export class TvSeats {
 
   /** A click on a row of the keyboard seat's panel (the mouse is that seat's; no other seat's panel takes clicks). */
   act(chair: number, key: string): void {
-    for (const seat of this.seats) if (seat.chair === chair && seat.pad === KB_PAD && seat.room) this.run?.activate(this, seat, key);
+    for (const seat of this.seats) if (seat.chair === chair && seat.pad === KB_PAD && seat.room) this.run?.click(this, seat, key);
   }
 
-  /** The lobby shows these saved games of the host's seat (their ids, in order). A changed list puts the ring on Close. */
+  /**
+   * The lobby shows these saved games of the host's seat (their ids, in order; "" for one that cannot be opened: its
+   * Resume is off, review L5). A changed list puts the ring on Close.
+   */
   setSaves(ids: readonly string[]): void {
     const was = this.saves;
     let same = was.length === ids.length;
@@ -391,6 +399,11 @@ export class TvSeats {
       this.pads.clearPressed(i); // nothing else pressed before it has a seat acts later
       if (press) this.sit(i);
     }
+    if (phase !== this.lastPhase) {
+      // review H1: back in the lobby: no seat keeps the shop offer (or an untaken answer) of the run that ended
+      if (phase === "lobby" && this.lastPhase !== undefined) for (const seat of this.seats) seat.req?.endRun();
+      this.lastPhase = phase;
+    }
     if (phase !== "results") this.skippedAtMs = this.resultsAtMs = -1;
     else if (this.resultsAtMs < 0) this.resultsAtMs = nowMs;
     for (let k = this.seats.length - 1; k >= 0; k--) {
@@ -418,7 +431,7 @@ export class TvSeats {
       else if (this.run && seat.slot >= 0) this.run.seatFrame(this, seat, nowMs, dtS);
       else this.clear(seat);
     }
-    if (this.savesOpen && (phase !== "lobby" || !this.hostSeat())) {
+    if (this.savesOpen && (phase !== "lobby" || !this.hostSeat() || (state?.resumeWave ?? 0) > 0)) {
       this.savesOpen = false; // the list is the host seat's, in the lobby only
       this.dirty = true;
     }
@@ -456,16 +469,26 @@ export class TvSeats {
       let close = this.take(seat, SEAT_BTN.b) || this.take(seat, SEAT_BTN.y);
       if (this.take(seat, SEAT_BTN.a)) {
         const id = ring > 0 ? this.saves[ring - 1] : undefined;
-        if (id !== undefined) room.send(C2S.LOBBY_RESUME, { savedRunId: id });
-        close = true;
+        if (id === "") {
+          // review L5: a game whose Resume is off: nothing is sent, the list stays
+        } else {
+          if (id !== undefined) room.send(C2S.LOBBY_RESUME, { savedRunId: id });
+          close = true;
+        }
       }
-      if (close) this.savesOpen = false;
+      if (close) {
+        this.savesOpen = false;
+        this.lobbyBackFromMs = this.nowMs + (this.deps?.pad.menu?.openGuardMs ?? 0); // a second B of the same mash does not leave the seat
+      }
       if (close || ring !== this.savesRing) this.dirty = true;
       this.savesRing = ring;
       this.clear(seat);
       return;
     }
-    if (this.take(seat, SEAT_BTN.b)) return this.remove(seat, true);
+    if (this.take(seat, SEAT_BTN.b)) {
+      if (!host || this.nowMs >= this.lobbyBackFromMs) return this.remove(seat, true);
+      this.lobbyBackFromMs = this.nowMs + (this.deps?.pad.menu?.openGuardMs ?? 0);
+    }
     if (this.take(seat, SEAT_BTN.a)) room.send(C2S.LOBBY_SET_READY, { ready: state.players?.get(seat.playerId)?.ready !== true });
     if (this.take(seat, SEAT_BTN.start) && host) room.send(C2S.RUN_START, {});
     if (host) {

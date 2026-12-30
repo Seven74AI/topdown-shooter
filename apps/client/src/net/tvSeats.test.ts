@@ -170,6 +170,33 @@ describe("Story 17.4: the host's choices by its seat's controller", () => {
     expect(e.seats.get().savesOpen).toBe(false);
   });
 
+  it("review L5: a game whose Resume is off opens nothing; the list closes once a game is picked; a second B of the mash that closed it does not leave the seat", async () => {
+    const e = await two();
+    e.seats.setSaves(["", "s2"]); // the first is an old city: its Resume is off
+    await e.press(0, PAD.y);
+    await e.press(0, PAD.down);
+    expect(e.seats.get().savesRing).toBe(1);
+    await e.press(0, PAD.a);
+    expect(e.rooms[0]!.sent).toEqual([]);
+    expect(e.seats.get().savesOpen).toBe(true); // nothing sent, the list stays
+    // B closes the list; B again at once (the same mash) keeps the seat; after a moment B leaves as before
+    await e.press(0, PAD.b);
+    expect(e.seats.get().savesOpen).toBe(false);
+    for (let k = 0; k < 5; k++) await e.press(0, PAD.b);
+    expect(e.seats.seats).toHaveLength(2);
+    // the picked game closes an open list (the mouse picked it, or another answer came)
+    await e.frame(balance.controls.pad.menu.openGuardMs / 1000 + 0.05);
+    await e.press(0, PAD.y);
+    expect(e.seats.get().savesOpen).toBe(true);
+    Object.assign(e.state, { resumeWave: 4 });
+    await e.frame();
+    expect(e.seats.get().savesOpen).toBe(false);
+    Object.assign(e.state, { resumeWave: 0 });
+    await e.frame(balance.controls.pad.menu.openGuardMs / 1000 + 0.05);
+    await e.press(0, PAD.b);
+    expect(e.seats.seats).toHaveLength(1); // B is Leave again
+  });
+
   it("the keyboard seat has the same buttons: arrows, Z; and its ping keys are taken once", async () => {
     const e = setup();
     e.seats.sitKeyboard();

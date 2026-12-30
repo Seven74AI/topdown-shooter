@@ -12,8 +12,8 @@
  * starts the wait again; a direction held when a panel opens moves the ring only after it was let go; Ready has
  * `pad.build.readyQuietMs` after any build press or closed panel.
  *
- * Phaser-free and DOM-free. Nothing is allocated per frame (a seat's state is made when it first plays in a run; a
- * panel's rows when their content changes).
+ * Phaser-free and DOM-free. The seat's own code makes no object per frame (a seat's state is made when it first plays
+ * in a run; a panel's rows when their content changes); see `tvSeatBuild.ts` for what a carried building costs.
  */
 import { C2S, NEUTRAL_INPUT, PING_COOLDOWN_MS, PING_KINDS, TICK_DT_S, activeSlot, throwStatsOf, type LobRange, type PlayerInput, type PlayerState } from "@topdown/shared";
 import { rumble } from "../audio/haptics";
@@ -45,7 +45,8 @@ export interface TvRunView {
 
 export const SEAT_MENU = { back: "Back to game", leave: "Leave the game", save: "Save and quit", stay: "Stay in the game" } as const;
 /** "Leave the game" asks once (review M2): the safe line first. */
-const MENU_CONFIRM: readonly string[] = Object.freeze([SEAT_MENU.stay, SEAT_MENU.leave]);
+/** Review M4: "Stay" is where "Leave the game" was in the menu (a second press on the same line stays); the ring starts on it. */
+const MENU_CONFIRM: readonly string[] = Object.freeze([SEAT_MENU.leave, SEAT_MENU.stay]);
 const MENU_PLAIN: readonly string[] = Object.freeze([SEAT_MENU.back, SEAT_MENU.leave]);
 const MENU_HOST: readonly string[] = Object.freeze([SEAT_MENU.back, SEAT_MENU.leave, SEAT_MENU.save]);
 
@@ -96,7 +97,6 @@ class SeatRun {
   viewSrc: unknown = null;
   viewRev = -1;
   viewWallet = -1;
-  viewConfirm = false;
   /** The run's phase at this seat's last frame. */
   phase = "";
   /** A build phase began: my shop opens by itself, once. */
@@ -104,6 +104,9 @@ class SeatRun {
   /** Until then a panel that opened by itself takes no A / B; the vote likewise. */
   guardUntilMs = Number.NEGATIVE_INFINITY;
   voteFromMs = Number.NEGATIVE_INFINITY;
+  /** Review L6: the ringed row and what it costs, to see a price change under the ring. */
+  ringKey = "";
+  ringRight = "";
   /** The seat left the game from its menu this frame. */
   left = false;
 
@@ -209,7 +212,8 @@ export class TvSeatRun {
     d.scope.padIndex = seat.pad;
 
     // the phase changed under the seat: nothing pressed for the last one acts on this one
-    if (phase !== d.phase) {
+    const flipped = phase !== d.phase;
+    if (flipped) {
       d.phase = phase;
       d.autoShop = phase === "build" && this.shopBuild[seat.chair] !== world.waves.number;
       if (d.autoShop) this.shopBuild[seat.chair] = world.waves.number;
@@ -222,17 +226,20 @@ export class TvSeatRun {
     if (kb && this.view.takeKbMenu()) start = true;
     let a = seats.take(seat, SEAT_BTN.a);
     let b = seats.take(seat, SEAT_BTN.b);
-    const x = seats.take(seat, SEAT_BTN.x);
-    const y = seats.take(seat, SEAT_BTN.y);
-    const up = seats.take(seat, SEAT_BTN.up);
-    const down = seats.take(seat, SEAT_BTN.down);
-    const left = seats.take(seat, SEAT_BTN.left);
-    const right = seats.take(seat, SEAT_BTN.right);
+    let x = seats.take(seat, SEAT_BTN.x);
+    let y = seats.take(seat, SEAT_BTN.y);
+    let up = seats.take(seat, SEAT_BTN.up);
+    let down = seats.take(seat, SEAT_BTN.down);
+    let left = seats.take(seat, SEAT_BTN.left);
+    let right = seats.take(seat, SEAT_BTN.right);
+    // review L1: nothing pressed in the frame the phase changed acts on the new phase (it was meant for the old one)
+    if (flipped) start = a = b = x = y = up = down = left = right = false;
 
     // Start / Options (Esc or Space on the keyboard): this seat's own menu; nothing pauses
     if (start) {
       seat.menu = seat.menu >= 0 ? -1 : 0;
       seat.confirm = false;
+      d.guardUntilMs = Number.NEGATIVE_INFINITY; // my own press opened (or closed) it: the wait of a panel that opened by itself is over
       build.closeShop();
       build.closeAct();
       build.touch(nowMs);
@@ -242,10 +249,27 @@ export class TvSeatRun {
     // the seat's panel (B1): its menu, else its shop, else the building it stands by
     const layerWas = d.scope.layer;
     const ringWas = d.panel.ring;
+    const panelWas = seat.panel;
     this.syncPanel(seats, seat, d);
     d.scope.sync();
+    // review M3: a panel closed during the vote (the seat's menu): A / X were its buttons a moment ago, not the vote's
+    if (panelWas !== null && seat.panel === null && phase === "vote") d.voteFromMs = nowMs + menuCfg.openGuardMs;
+    if (seat.panel !== panelWas && seat.panel?.layer === "menu:confirm" && panelWas?.layer !== "menu:confirm") d.guardUntilMs = nowMs + menuCfg.openGuardMs; // review M4: the question takes no press at first
     // a list that shrank under the ring (the card I bought, the building I repaired): the safe line, not the next row
     if (seat.panel !== null && d.scope.layer === layerWas && ringWas !== "" && d.panel.ring !== ringWas) d.scope.focus(seat.panel.safe);
+    // review L6: the ringed row's price changed under the ring (an upgrade went through, the reroll costs more): the
+    // A that bought the last one does not buy the next
+    if (seat.panel !== null) {
+      const ring = d.panel.ring;
+      let right = "";
+      if (seat.panel !== panelWas || ring !== d.ringKey) {
+        const rows = seat.panel.rows;
+        for (let i = 0; i < rows.length; i++) if ((rows[i] as PanelRow).key === ring) right = (rows[i] as PanelRow).right;
+        if (ring === d.ringKey && d.scope.layer === layerWas && right !== d.ringRight && (ring === "reroll" || ring.startsWith("up:") || ring.startsWith("item:"))) d.guardUntilMs = nowMs + menuCfg.openGuardMs;
+        d.ringKey = ring;
+        d.ringRight = right;
+      }
+    } else d.ringKey = "";
     if (seat.panel !== null) {
       const st = kb ? null : (this.pads.states[seat.pad] as PadState);
       if (d.scope.layer !== layerWas) {
@@ -271,9 +295,10 @@ export class TvSeatRun {
       // the panel has the buttons; of the build set only X (Move) and Y (undo) by a building's panel
       const act = seat.panel?.kind === "act";
       const btn = d.btn;
-      btn.a = btn.b = btn.up = btn.down = btn.left = btn.right = false;
+      btn.a = btn.b = btn.up = btn.left = btn.right = false;
       btn.x = act && x;
       btn.y = act && y;
+      btn.down = act && down; // review M2 (B6): ▼ again = the next building in reach (its panel opens on its own safe row)
     } else {
       d.repeat.reset();
       d.dir.dir = NAV_NONE;
@@ -295,8 +320,9 @@ export class TvSeatRun {
       // B9: the vote takes no press in its first moments, and a press in that time starts the wait again
       if (nowMs < d.voteFromMs) {
         if (a || x) d.voteFromMs = nowMs + menuCfg.openGuardMs;
-      } else if (a) room.send(C2S.EVAC_VOTE, VOTE_EXTRACT);
-      else if (x) room.send(C2S.EVAC_VOTE, VOTE_STAY);
+      } else if (a) {
+        if (p.vote !== 1) room.send(C2S.EVAC_VOTE, VOTE_EXTRACT); // (review L7: not again when it is my vote already)
+      } else if (x && p.vote !== 2) room.send(C2S.EVAC_VOTE, VOTE_STAY);
       if (p.vote === 0) prompt = prompts.vote;
     }
 
@@ -351,7 +377,7 @@ export class TvSeatRun {
     }
     if (d.autoShop) {
       // B3: my shop opens by itself when the build phase starts, once; it takes no A / B at first
-      if (phase !== "build" || (p !== undefined && p.buildReady) || build.carrying) d.autoShop = false;
+      if (phase !== "build" || (p !== undefined && p.buildReady) || build.carrying || build.shopOpen) d.autoShop = false; // (review L8: ▲ opened it already)
       else if (f.can && build.openShop()) {
         d.autoShop = false;
         d.guardUntilMs = nowMs + menuCfg.openGuardMs;
@@ -382,7 +408,7 @@ export class TvSeatRun {
     if (seat.menu >= 0) {
       const items = this.menuItems(seats, seat);
       if (view?.kind !== "menu" || d.viewSrc !== items) {
-        view = menuPanel(items, seat.confirm);
+        view = menuPanel(items, seat.confirm, seat.confirm ? SEAT_MENU.stay : undefined);
         d.viewSrc = items;
       }
     } else if (build.shopOpen) {
@@ -423,6 +449,18 @@ export class TvSeatRun {
     seats.touch();
   }
 
+  /** The keyboard seat's mouse on a row: as its Enter, with the same open guard (review M4). */
+  click(seats: TvSeats, seat: Seat, key: string): void {
+    const d = this.data[seat.chair];
+    if (!d) return;
+    const now = this.nowMs;
+    if (now < d.guardUntilMs) {
+      d.guardUntilMs = now + this.view.host.world.balance.controls.pad.menu.openGuardMs;
+      return;
+    }
+    this.activate(seats, seat, key);
+  }
+
   /** A press on a row of the seat's panel (its controller's A through the focus, or the keyboard seat's mouse). */
   activate(seats: TvSeats, seat: Seat, key: string): void {
     const d = this.data[seat.chair];
@@ -441,6 +479,7 @@ export class TvSeatRun {
         return;
       }
       if (key === SEAT_MENU.leave) {
+        if (v.layer !== "menu:confirm") return; // review M4: only the question's own line leaves
         room.send(C2S.RUN_LEAVE, {}); // the server banks this seat now (7.2); the consented leave follows on the same line
         d.left = true;
         seats.leave(seat);

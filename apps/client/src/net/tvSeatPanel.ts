@@ -113,12 +113,15 @@ export function shopPanel(s: ShopState): SeatPanelView {
 export function actPanel(v: ActView, wallet: number): SeatPanelView {
   const rows: PanelRow[] = v.buttons.map((b) => row(b.id, b.label, b.price, b.off));
   rows.push(row("close", PANEL_TEXT.close));
-  return { kind: "act", layer: "act", title: v.title || PANEL_TEXT.building, wallet, rows, status: "", refused: false, first: "", safe: "close" };
+  // review M1: the ring starts on Repair when it can be pressed, else on Close: never on Sell or Upgrade.
+  // review M2: each building is its own layer, so ▼ to the next building starts on that rule again.
+  const repair = v.buttons.find((b) => b.id === "repair");
+  return { kind: "act", layer: `act:${v.id}`, title: v.title || PANEL_TEXT.building, wallet, rows, status: "", refused: false, first: repair && !repair.off ? "repair" : "close", safe: "close" };
 }
 
 /** The seat's in-run menu (B14); `confirm`: "Leave the game" asks once, the safe line first. */
-export function menuPanel(items: readonly string[], confirm: boolean): SeatPanelView {
-  return { kind: "menu", layer: confirm ? "menu:confirm" : "menu", title: confirm ? PANEL_TEXT.leaveAsk : PANEL_TEXT.menu, wallet: -1, rows: items.map((label) => row(label, label)), status: "", refused: false, first: items[0] ?? "", safe: items[0] ?? "" };
+export function menuPanel(items: readonly string[], confirm: boolean, safe: string = items[0] ?? ""): SeatPanelView {
+  return { kind: "menu", layer: confirm ? "menu:confirm" : "menu", title: confirm ? PANEL_TEXT.leaveAsk : PANEL_TEXT.menu, wallet: -1, rows: items.map((label) => row(label, label)), status: "", refused: false, first: safe, safe };
 }
 
 /**
