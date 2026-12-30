@@ -13,10 +13,11 @@ Push runs on `master` only; every pull request runs; changes only under `docs/**
 |-----|------|--------------|
 | `static` | `npm ci`, typecheck, lint | ~2 min |
 | `release` | `npm run release:check`: client build + `REQUIRE_DIST=1` cheat scan (Story 1.11). A cheat-string leak fails here in about a minute. | ~1–2 min |
-| `test (shard i/4)` | 4-shard matrix, `fail-fast: false`. Each shard runs `npx vitest run $(node tools/ci/shard.mjs i 4)` and uploads its JSON report as the `test-report-i` artifact. | see the PR |
+| `test (shard i/4)` | 4-shard matrix, `fail-fast: false`. Each shard runs `npx vitest run $(node tools/ci/shard.mjs i 4)` and uploads its JSON report as the `test-report-i` artifact. No browser test runs here. | ~5–6 min |
+| `browser (shard i/2)` | The browser DOM checks only (`*DomLayout.test.ts`, and any test file that loads `playwright`), 2-shard matrix, **2 vitest workers** (`VITEST_MAX_WORKERS=2`). Installs Chromium, runs `npx vitest run $(node tools/ci/shard.mjs browser i 2)`, then `check-browser-ran.mjs` (every browser test passed, none skipped), and uploads `test-report-browser-i`. | see the PR |
 | `postgres` | Epic 7 retro E7-A1: a `postgres:16` service; runs `realPostgres*.test.ts` + `realPg.test.ts` with `TEST_DATABASE_URL` set, one file at a time (they share the database), then `tools/ci/check-all-passed.mjs` fails the job unless at least 41 tests ran and every one passed (`ci.yml`: the floor is its argument; raise it when you add real-PostgreSQL tests, so a dropped file can't pass silently). The test shards still skip these files (no URL there). | ~2 min |
 | `docker` | buildx images with the GitHub Actions layer cache (`type=gha`, one scope per target, `load: true`), Caddyfile check, compose smoke test with throwaway secrets | ~3–6 min |
-| `gate` | `needs` all five, `if: always()`; fails unless every one of them is `success` | seconds |
+| `gate` | `needs` all six, `if: always()`; fails unless every one of them is `success` | seconds |
 
 **`gate` is the single check to require** in branch protection. A PR that only touches the paths-ignore paths gets no CI run and so no `gate`
 check; that is fine while docs / BMAD-only changes go straight to master (`AGENTS.md` §2), but such a PR would wait forever
@@ -29,21 +30,43 @@ on a required `gate`.
 - the file list is vitest's own (`vitest list --filesOnly --json`), so a shard only names files `npm test` runs;
 - files are balanced by LPT (longest first onto the least-loaded shard) using `tools/ci/timings.json` ({file: seconds}).
   vitest's report times only the tests (import, collect and `beforeAll` are left out, so many files read 0 s), so
-  `shard.mjs` adds `COST`: 0.5 s per file, 5 s per browser test (Vite + Chromium), 90 s on shard 1 for the Chromium
-  install;
+  `shard.mjs` adds `COST`: 0.5 s per file, 5 s per browser test (Vite + Chromium);
 - files missing from `timings.json` go round-robin; entries for deleted files are ignored;
-- every browser test (`*DomLayout.test.ts`, or any test file that loads `playwright`) goes to **shard 1**, the only
-  shard that runs `npx playwright install --with-deps chromium` (browsers cached in `~/.cache/ms-playwright`, keyed on
-  the runner image and the playwright version). After the tests, `node tools/ci/check-browser-ran.mjs` fails shard 1
-  unless every browser test passed (a missing browser makes them skip, not fail);
+- a browser test (`*DomLayout.test.ts`, or any test file that loads `playwright`) is in **no test shard**:
+  `node tools/ci/shard.mjs browser <i> <n>` prints browser shard i, balanced the same way (see below);
 - vitest matches CLI filters by substring, so a file whose path contains another file's path stays on that file's shard.
 
-`tools/ci/shard.test.ts` proves, against `vitest list`, that the 4 shards are disjoint, cover every file, and that
-each shard's command line selects exactly its own files.
+`tools/ci/shard.test.ts` proves, against `vitest list`, that the 4 test shards and the 2 browser shards are disjoint,
+cover every file, that each shard's command line selects exactly its own files, that no browser test is in a test
+shard, and that `ci.yml` runs exactly these shards and `gate` needs them.
+
+### Browser checks have their own jobs (2026-12-30)
+
+A browser check draws the game in Chromium **in software**; its waits are real time (`waitForFunction` 20–28 s, the
+game's own clocks). Until 2026-12-30 all of them ran on test shard 1 with 4 vitest workers next to ~215 other files:
+four pages drew at once on one small runner, a page fell to about **one frame a second**, 13 tests sat between 20 and
+25 s and master went red three times in a day (shard 1 only). So:
+
+- the `browser` jobs run only browser tests, **2 at a time** (`VITEST_MAX_WORKERS=2`: one page per worker), on 2
+  runners. The job prints the runner's core count next to its file list;
+- the limits are the test shards' (30 s per test and outside the tests, warning from 20 s; the same slowest-15
+  summary per job). Nothing is skipped or loosened;
+- **adding a browser check**: nothing to do. A new `*DomLayout.test.ts` goes to a browser shard by itself (round-robin
+  until `timings.json` knows it). Keep the page load and the run start as short cases of their own, not `beforeAll`
+  work (`gamepadDomLayout`, `padBuildDomLayout`), and aim at ≤ ~8 s per case alone;
+- add a third browser shard (the matrix and the `2` in `ci.yml`, `BROWSER_N` in `shard.test.ts`) when a browser
+  job's test step passes ~6 min or its tests creep over 20 s again. Do not raise the workers.
+
+A wait that depends on real time can still be wrong at a low frame rate without being "slow". The 2026-12-30
+`padBuildDomLayout` failure was one: the game's undo chip lasts 10 real seconds, the test pressed Y more than 10 s
+after its Place (17 frames at one frame a second), so Y undid nothing and no wait could ever have passed; the
+building left standing then failed the next case. Repro without load: `PAD_TEST_SLOW=900 npx vitest run
+tools/checks/padBuildDomLayout.test.ts` (every frame waits 900 ms). When a browser check fails on a wait, run it with
+slow frames before calling it capacity (E8-A1).
 
 ### No test over 30 s (Epic 8 retro E8-A8)
 
-Every test shard (and the `postgres` job) runs `node tools/ci/slowest.mjs <its report>` after the tests: it writes the
+Every test shard, every browser shard (and the `postgres` job) runs `node tools/ci/slowest.mjs <its report>` after the tests: it writes the
 **slowest 15 tests** to the job summary and **fails the job if one test took over 30 s** (a warning annotation from
 20 s, so a test is split before it reaches the limit). Split such a test per case, the way the fuzzes and sims were
 split in the E8-A8 PR: an `it.each` per seed / layout / run, the shared counters in the `describe`, then one totals test
@@ -71,8 +94,9 @@ offender at once. The splits aim at ≤ ~8 s per test alone (≤ ~15 s on a CI s
 
 Refresh when shards drift apart by more than a minute or two (new slow tests, big test changes):
 
-1. Open a green CI run of the PR / master, download the four `test-report-1` … `test-report-4` artifacts into one
-   folder, e.g. `reports/` (GitHub UI, or `gh run download <run-id> -p 'test-report-*' -D reports`).
+1. Open a green CI run of the PR / master, download the six `test-report-1` … `test-report-4`, `test-report-browser-1`
+   and `test-report-browser-2` artifacts into one folder, e.g. `reports/` (GitHub UI, or
+   `gh run download <run-id> -p 'test-report-*' -D reports`).
 2. `node tools/ci/update-timings.mjs reports/` (a folder contributes its `test-report-*.json` files) — rewrites `tools/ci/timings.json` (files missing from the reports, or whose tests all
    skipped, keep their old time; deleted files are dropped).
 3. Commit `tools/ci/timings.json`.

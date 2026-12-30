@@ -31,7 +31,7 @@ WebKit's run is longer mostly from its slow WebGL screenshots between steps (not
 
 ## Installability (Chromium only)
 
-`tools/checks/safeAreaDomLayout.test.ts` (CI shard 1, every PR): a release build served like Caddy, CDP
+`tools/checks/safeAreaDomLayout.test.ts` (the CI `browser` job, every PR): a release build served like Caddy, CDP
 `Page.getAppManifest` → no errors, `Page.getInstallabilityErrors` → `[]`. **Pass** (Chromium 158.0.8127.36, Linux,
 2026-11-27, story-10-5).
 

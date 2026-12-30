@@ -29,8 +29,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # CI speed-up (designer 2026-11-25; docs/ci.md): static, release, test (4 shards), postgres and docker run in parallel; `gate`
-  # is the one check to require. Action versions are pinned to exact releases.
+  # CI speed-up (designer 2026-11-25; docs/ci.md): static, release, test (4 shards), browser (2 shards), postgres and docker
+  # run in parallel; `gate` is the one check to require. Action versions are pinned to exact releases.
   static:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -55,8 +55,8 @@ jobs:
       - run: npm run release:check
 
   test:
-    # 4 shards balanced by LPT on tools/ci/timings.json (tools/ci/shard.mjs). Shard 1 also runs the browser DOM
-    # checks (*DomLayout), so only it installs Chromium.
+    # 4 shards balanced by LPT on tools/ci/timings.json (tools/ci/shard.mjs). The browser DOM checks are not here: they
+    # run in the `browser` job below.
     name: test (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -69,21 +69,6 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - name: Playwright version
-        if: matrix.shard == 1
-        id: pw
-        run: |
-          echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
-          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright browsers
-        if: matrix.shard == 1
-        uses: actions/cache@v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}
-      - name: Install Chromium (+ system deps) for the DOM checks
-        if: matrix.shard == 1
-        run: npx playwright install --with-deps chromium
       - name: Files of this shard
         run: |
           node tools/ci/shard.mjs ${{ matrix.shard }} 4 > shard-files.txt
@@ -95,9 +80,6 @@ jobs:
           mapfile -t files < shard-files.txt
           # fileTimesReporter: each file's time outside its tests (hooks, imports), which the JSON report leaves out
           FILE_TIMES_OUT=reports/file-times-${{ matrix.shard }}.json npx vitest run --reporter=default --reporter=json --reporter=./tools/ci/fileTimesReporter.mjs --outputFile.json=reports/test-report-${{ matrix.shard }}.json "${files[@]}"
-      - name: The browser DOM checks ran (passed, not skipped)
-        if: matrix.shard == 1
-        run: node tools/ci/check-browser-ran.mjs reports/test-report-1.json
       - name: Slowest 15 tests (job summary); fails if a test, or a file's hooks, took over 30 s (E8-A8, docs/ci.md)
         if: always()
         run: |
@@ -112,6 +94,65 @@ jobs:
           path: |
             reports/test-report-${{ matrix.shard }}.json
             reports/file-times-${{ matrix.shard }}.json
+          if-no-files-found: warn
+
+  browser:
+    # The browser DOM checks (*DomLayout, and any test file that loads playwright): Chromium drawing in software. Own
+    # jobs with 2 vitest workers, so every page has cores to draw with: on a test shard (4 workers, next to ~200 other
+    # files) a page drew about one frame a second and the checks' real-time waits ran out (master red 2026-12-30;
+    # docs/ci.md). The same 30 s limits and the same slowest-15 summary as the test shards.
+    name: browser (shard ${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VITEST_MAX_WORKERS: 2 # vitest.config.ts reads it
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Playwright version
+        id: pw
+        run: |
+          echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}
+      - name: Install Chromium (+ system deps) for the DOM checks
+        run: npx playwright install --with-deps chromium
+      - name: Files of this shard
+        run: |
+          node tools/ci/shard.mjs browser ${{ matrix.shard }} 2 > shard-files.txt
+          # an empty list would make `vitest run` run every file
+          [ -s shard-files.txt ] || { echo "::error::browser shard ${{ matrix.shard }} has no files"; exit 1; }
+          echo "$(wc -l < shard-files.txt) files, $(nproc) cores, $VITEST_MAX_WORKERS workers"; cat shard-files.txt
+      - name: Tests
+        run: |
+          mapfile -t files < shard-files.txt
+          FILE_TIMES_OUT=reports/file-times-browser-${{ matrix.shard }}.json npx vitest run --reporter=default --reporter=json --reporter=./tools/ci/fileTimesReporter.mjs --outputFile.json=reports/test-report-browser-${{ matrix.shard }}.json "${files[@]}"
+      - name: The browser DOM checks ran (passed, not skipped)
+        run: node tools/ci/check-browser-ran.mjs reports/test-report-browser-${{ matrix.shard }}.json
+      - name: Slowest 15 tests (job summary); fails if a test, or a file's hooks, took over 30 s (E8-A8, docs/ci.md)
+        if: always()
+        run: |
+          [ -f reports/test-report-browser-${{ matrix.shard }}.json ] || { echo "::error::no JSON report"; exit 1; }
+          [ -f reports/file-times-browser-${{ matrix.shard }}.json ] || { echo "::error::no file-times report"; exit 1; }
+          node tools/ci/slowest.mjs reports/test-report-browser-${{ matrix.shard }}.json reports/file-times-browser-${{ matrix.shard }}.json
+      - name: Upload the JSON report (timings refresh, docs/ci.md)
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-report-browser-${{ matrix.shard }}
+          path: |
+            reports/test-report-browser-${{ matrix.shard }}.json
+            reports/file-times-browser-${{ matrix.shard }}.json
           if-no-files-found: warn
 
   postgres:
@@ -244,7 +285,7 @@ jobs:
 
   gate:
     # The single required check: green only if every job above succeeded (a failed, cancelled or skipped job fails it).
-    needs: [static, release, test, postgres, docker]
+    needs: [static, release, test, browser, postgres, docker]
     if: always()
     runs-on: ubuntu-latest
     steps:
