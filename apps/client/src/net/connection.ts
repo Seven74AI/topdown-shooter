@@ -159,9 +159,10 @@ export type SeatJoin = { ok: true; room: RunConnection } | { ok: false; reason: 
  * `seat` names this page's TV by its own guest token (the one `createTv` made the room with): a TV room takes nobody
  * else (a phone is refused with `tv_controllers`). Not counted by the byte meter (that follows the screen's connection).
  */
-export async function joinSeat(roomId: string, who: { guestToken: string; ticket?: string; name: string }): Promise<SeatJoin> {
+export async function joinSeat(roomId: string, who: { guestToken: string; ticket?: string; name: string; look?: string }): Promise<SeatJoin> {
   try {
-    const base = options("join", who.name, who.ticket === undefined ? {} : { ticket: who.ticket });
+    // Story 17.5b (B12): a signed-in seat wears its account's look (the server checks it against what the account owns)
+    const base = options("join", who.name, { ...(who.ticket === undefined ? {} : { ticket: who.ticket }), ...(who.look === undefined ? {} : { look: who.look }) });
     const o: JoinOptions = { ...base, seat: base.guestToken, guestToken: who.guestToken };
     return { ok: true, room: (await sdk().joinById<RunStateView>(roomId, o)) as RunConnection };
   } catch (e) {

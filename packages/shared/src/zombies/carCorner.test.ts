@@ -363,9 +363,11 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * (the schema's defaults carry the block, so the JSON block alone does not move it).
  * Story 17.7: re-pinned (was 1869452903 after 17.3; 3374639452 on its own branch) only because `controls.json › pad.touch`
  * (the phone keyboard's height threshold; read by the client only) changes `balance.version`.
- * Story 17.6: re-pinned (was 1412423319 after 17.4) only because nine `controls.json` numbers left with the phone
+ * Story 17.5b: re-pinned again (was 1412423319) only because `controls.json › tvSeats` gained `cardGuardS`,
+ * `linkRenewals` and `claimRenewals` (the TV seat card's guard and how often a sign-in code renews; client only).
+ * Story 17.6: re-pinned (was 303585870 after 17.5b) only because nine `controls.json` numbers left with the phone
  * controllers (`tv.playOutS`, `playOutRate`, `playOutMaxS`, `playOutMarginInputs`, `playOutMarginFullS`, `handShowMs`,
  * `handTvLagMaxMs`, and `build.nearReachM`, `nearKeepM`; read by the client only), which changes `balance.version`
- * (checked: with the two files as they were, 1412423319 comes back).
+ * (checked: with the two files as they were, 303585870 comes back).
  */
-const GOLDEN_DIGEST = 2669206735;
+const GOLDEN_DIGEST = 558306779;

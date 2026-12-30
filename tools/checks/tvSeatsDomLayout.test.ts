@@ -29,6 +29,8 @@ const WAIT = { timeout: 20_000, polling: 50 };
 const VIEW = { width: 800, height: 450 };
 /** The build phase is held open (ticks): a slow machine must not run into the wave before the test readies. */
 const LONG_BUILD_TICKS = 20 * 600;
+/** Story 17.5b: longer than `controls.tvSeats.cardGuardS` (0.4 s). */
+const CARD_GUARD_MS = 500;
 const XBOX = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";
 const DUALSENSE = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
 
@@ -126,7 +128,14 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
     for (let i = 0; i < 4; i++) {
       await run(`window.__pad(${i}, ${JSON.stringify(ids[i])})`);
       await tap(i, 0);
+      // Story 17.5b: the seat's card asks who it is (a code to scan, here a server without accounts' secret); B = guest,
+      // once the card's guard is over (a press this soon after the card appeared is not read)
+      await until(`seats.length === ${i + 1} && seats[${i}].state === "card"`);
+      expect(room!.members.size).toBe(i); // the card has joined nobody yet
+      await page.waitForTimeout(CARD_GUARD_MS);
+      await tap(i, 1);
       await until(`seats.length === ${i + 1} && seats[${i}].slot === ${i} && seats[${i}].state === "in"`);
+      await page.waitForTimeout(CARD_GUARD_MS); // (the seat's first lobby press is guarded too)
     }
     await waitFor("four members", () => room!.members.size === 4);
     expect([...room!.members.values()].map((m) => [m.playerId, m.name])).toEqual([["p0", "Player 1"], ["p1", "Player 2"], ["p2", "Player 3"], ["p3", "Player 4"]]);
@@ -318,7 +327,11 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
       await kb.locator('[data-testid="tv-code"]').waitFor({ timeout: 25_000 });
       r = game!.colyseus.getRoomById(((await kb.locator('[data-testid="tv-code"]').first().innerText()) as string).trim()) as unknown as RunRoom;
       await kb.keyboard.press("Enter");
+      await kb.locator('[data-testid="tv-card"]').waitFor({ timeout: 10_000 }); // Story 17.5b: the seat's card; Backspace (its B) = guest
+      await kb.waitForTimeout(CARD_GUARD_MS);
+      await kb.keyboard.press("Backspace");
       await waitFor("the keyboard's seat", () => r!.members.size === 1);
+      await kb.waitForTimeout(CARD_GUARD_MS);
       expect([...r!.members.values()][0]!.name).toBe("Keyboard");
       await kb.waitForFunction(`document.querySelector('[data-testid="tv-player"]')?.innerText.includes("Enter: ready")`, undefined, WAIT);
       expect(await kb.locator('[data-testid="tv-kb-join"]').count()).toBe(0);
@@ -352,6 +365,8 @@ describe.skipIf(!pw)("Story 17.3: four controllers at the TV (Chromium, stubbed 
       expect(me.wallet).toBe(700);
       await kb.locator('.tv-seat-row[data-key="card:0"]').click();
       await waitFor("the keyboard seat paid", () => me.wallet < 700);
+      // (re-review RL1: the shop's answer starts the open guard again, for the mouse too)
+      await new Promise((res) => setTimeout(res, r!.controller!.world.balance.controls.pad.menu.openGuardMs + 150));
       await kb.locator('.tv-seat-row[data-key="close"]').click();
       await kb.waitForFunction(`document.querySelectorAll('[data-testid="tv-seat-panel"]').length === 0`, undefined, WAIT);
       await kb.waitForFunction(`window.__game.scene.getScene("Game").hudModel.tv.seats[0].prompt === "Enter: Ready"`, undefined, WAIT);

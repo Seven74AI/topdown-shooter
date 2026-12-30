@@ -47,7 +47,9 @@ async function main(): Promise<void> {
   for (let i = 0; i < 4; i++) {
     await page.evaluate(`window.__pad(${i}, ${JSON.stringify(IDS[i % 2])})`);
     await tap(i, 0);
-    await sleep(400);
+    await sleep(500); // Story 17.5b: the seat's card (who are you?), then B = guest, after the card's guard (0.4 s)
+    await tap(i, 1);
+    await sleep(600);
   }
   for (const i of [0, 2]) await tap(i, 0); // two are ready
   await shot("lobby-4-seats");

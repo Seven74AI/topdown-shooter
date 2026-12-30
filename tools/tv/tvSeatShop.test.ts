@@ -83,6 +83,10 @@ describe("Story 17.4: shop, building, vote and Results on the TV", () => {
     expect(r.seat(3).ring).toBe("close");
     expect(r.seat(0).ring).not.toBe("close"); // the others' rings are where they were
     const w1 = r.truth(1).wallet;
+    // (re-review RL1: the shop's answer starts the wait again: an A of the same mash does not even close the shop)
+    await r.press(1, PAD.a);
+    expect(kinds(r)[1]).toBe("shop");
+    await sleep(guard(r) + 60);
     await r.press(1, PAD.a); // (on Close)
     expect(kinds(r)).toEqual(["shop", "", "shop", "shop"]);
     expect(r.truth(1).wallet).toBe(w1);
@@ -230,6 +234,80 @@ describe("Story 17.4: shop, building, vote and Results on the TV", () => {
     await sleep(400);
     r.pads[0]!.left(0, 0);
     expect(r.truth(0).x - x).toBeGreaterThan(0.5);
+  });
+
+  it("re-review RM1: two hurt buildings in reach: ▼ ▼ ▼ then A sells nothing, and 3 s of ▼ / A mashed sells nothing", async () => {
+    const r = await run(1);
+    await r.closeShops();
+    r.truth(0).wallet = 5000;
+    await r.press(0, PAD.right);
+    await until("holds a building", () => r.seat(0).line !== "");
+    await settle(r);
+    await r.press(0, PAD.a);
+    await until("the first", () => mine(r, 0).length === 1, 5000);
+    r.pads[0]!.left(0, 1);
+    await sleep(350);
+    r.pads[0]!.left(0, 0);
+    await sleep(150);
+    await r.press(0, PAD.a);
+    await until("the second", () => mine(r, 0).length === 2, 5000);
+    await r.press(0, PAD.b);
+    await until("hands empty", () => r.seat(0).line === "");
+    for (const b of mine(r, 0)) b.hp = Math.ceil(b.hp / 2);
+    await until("the TV sees the damage", () => r.host!.world.buildings.list.every((b) => b.ownerId !== "p0" || b.hp < b.maxHp));
+    // ▼ ▼ ▼: there, the other, back: every time the ring is on Repair, never where it was left (and never on Sell)
+    const layers: string[] = [];
+    for (let k = 0; k < 3; k++) {
+      const was = r.seat(0).panel?.layer ?? "";
+      await r.press(0, PAD.down);
+      await until(`▼ ${k + 1}: another building's panel`, () => kinds(r)[0] === "act" && r.seat(0).panel!.layer !== was);
+      layers.push(r.seat(0).panel!.layer);
+      expect(r.seat(0).ring).toBe("repair");
+    }
+    expect(layers[2]).toBe(layers[0]);
+    expect(layers[1]).not.toBe(layers[0]);
+    await r.press(0, PAD.a); // (a Repair at most)
+    await sleep(300);
+    expect(mine(r, 0)).toHaveLength(2);
+    // 3 s of ▼ and A mashed: repairs, never a sale
+    let sold = false;
+    const end = Date.now() + 3000;
+    for (let k = 0; Date.now() < end; k++) {
+      await r.press(0, k % 2 === 0 ? PAD.down : PAD.a);
+      if (r.seat(0).ring === "sell") sold = true; // the ring was never even on Sell
+    }
+    await sleep(300);
+    expect(sold).toBe(false);
+    expect(mine(r, 0)).toHaveLength(2);
+    expect(r.truth(0).wallet).toBeLessThanOrEqual(5000);
+  });
+
+  it("re-review RL1: A mashed on a shop upgrade buys one level and the shop stays open; mashed on Reroll, one reroll", async () => {
+    const r = await run(1);
+    await until("the shop's cards", () => r.seat(0).panel?.rows.some((x) => x.key === "card:0") === true, 5000);
+    r.truth(0).wallet = 5000;
+    await until("the TV sees the wallet", () => r.seat(0).panel?.wallet === 5000);
+    await sleep(guard(r) + 60);
+    const up = r.seat(0).panel!.rows.find((x) => x.key.startsWith("up:"))!;
+    const price = Number(up.right.replace(/\D/g, ""));
+    expect(price).toBeGreaterThan(0);
+    await r.pick(0, up.key, false);
+    expect(r.seat(0).ring).toBe(up.key);
+    const end = Date.now() + 3000;
+    while (Date.now() < end) await r.press(0, PAD.a);
+    await sleep(300);
+    expect(r.truth(0).wallet).toBe(5000 - price);
+    expect(kinds(r)[0]).toBe("shop");
+    // the reroll's price and label stay the same: the shop's answer itself starts the wait
+    await sleep(guard(r) + 60);
+    const reroll = Number(r.seat(0).panel!.rows.find((x) => x.key === "reroll")!.right.replace(/\D/g, ""));
+    expect(reroll).toBeGreaterThan(0);
+    await r.pick(0, "reroll", false);
+    const before = r.truth(0).wallet;
+    const end2 = Date.now() + 2000;
+    while (Date.now() < end2) await r.press(0, PAD.a);
+    await sleep(300);
+    expect(r.truth(0).wallet).toBe(before - reroll);
   });
 
   it("the building's panel by controller: Repair first when it is hurt (my wallet pays), Upgrade once however A is mashed, ▼ = the next building, X = Move", async () => {

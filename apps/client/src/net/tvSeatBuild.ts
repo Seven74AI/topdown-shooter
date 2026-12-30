@@ -638,6 +638,14 @@ export class SeatBuild {
     this.placeFromMs = this.f.nowMs + this.cfg.barQuietMs;
   }
 
+  /** Whether ▼ by the open building's panel goes to another building (one more is in reach). */
+  otherInReach(): boolean {
+    const me = this.world.players.get(this.me);
+    if (!me || this.panel.id === 0) return false;
+    const id = nearBuilding(this.world.buildings.list, me.x, me.y, this.cfg.reachM, "", this.panel.id);
+    return id !== 0 && id !== this.panel.id;
+  }
+
   /** ▼: the building I stand by; again: the next one in reach. */
   private select(): void {
     const world = this.world;

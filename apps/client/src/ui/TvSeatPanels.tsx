@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { seatName } from "../net/tvChairStore";
 import type { PanelRow } from "../net/tvSeatPanel";
-import { KB_PAD, tvSeats, type TvSeatView, type TvSeatsSnapshot } from "../net/tvSeats";
+import {
+  KB_PAD,
+  tvSeats,
+  type TvSeatView,
+  type TvSeatsSnapshot,
+} from "../net/tvSeats";
 import { SLOT_COLOR_CSS } from "../render/playerColors";
 import { seatWords } from "./TvScreen";
 import { uiStore, type UiScreen } from "./uiState";
@@ -19,12 +24,24 @@ export function TvSeatPanels() {
   const [seats, setSeats] = useState<TvSeatsSnapshot>(tvSeats.get());
   useEffect(() => uiStore.subscribe(setScreen), []);
   useEffect(() => tvSeats.subscribe(setSeats), []);
-  const shown = seats.seats.filter((s) => s.slot >= 0 && (s.panel !== null || s.line !== "" || s.hint !== "" || s.money >= 0));
+  const shown = seats.seats.filter(
+    (s) =>
+      s.slot >= 0 &&
+      (s.panel !== null || s.line !== "" || s.hint !== "" || s.money >= 0),
+  );
   if (screen.kind !== "playing" || shown.length === 0) return null;
   return (
     <div class="tv-seat-cols" data-testid="tv-seat-panels">
       {shown.map((s) => (
-        <div key={s.chair} class="tv-seat-col" style={{ "--seat": SLOT_COLOR_CSS[s.slot], gridColumn: `${s.slot + 1}` }} data-slot={s.slot}>
+        <div
+          key={s.chair}
+          class="tv-seat-col"
+          style={{
+            "--seat": SLOT_COLOR_CSS[s.slot],
+            gridColumn: `${s.slot + 1}`,
+          }}
+          data-slot={s.slot}
+        >
           {s.panel ? <SeatPanel seat={s} /> : <SeatLine seat={s} />}
         </div>
       ))}
@@ -38,7 +55,8 @@ function SeatPanel({ seat }: { seat: TvSeatView }) {
   // a long list (the shop with every upgrade) keeps the ringed row in sight
   useEffect(() => {
     const on = list.current?.querySelector("[data-pad-ring]");
-    if (on instanceof HTMLElement && typeof on.scrollIntoView === "function") on.scrollIntoView({ block: "nearest" });
+    if (on instanceof HTMLElement && typeof on.scrollIntoView === "function")
+      on.scrollIntoView({ block: "nearest" });
   }, [seat.ring, v]);
   if (!v) return null;
   const w = seatWords(seat.family);
@@ -46,7 +64,15 @@ function SeatPanel({ seat }: { seat: TvSeatView }) {
   let detail = "";
   for (const r of v.rows) if (r.key === seat.ring) detail = r.detail;
   return (
-    <section class={`tv-seat-panel tv-seat-panel--${v.kind}`} role="dialog" aria-label={`${seatName(seat.chair)}: ${v.title}`} data-testid="tv-seat-panel" data-kind={v.kind} data-layer={v.layer} data-slot={seat.slot}>
+    <section
+      class={`tv-seat-panel tv-seat-panel--${v.kind}`}
+      role="dialog"
+      aria-label={`${seatName(seat.chair)}: ${v.title}`}
+      data-testid="tv-seat-panel"
+      data-kind={v.kind}
+      data-layer={v.layer}
+      data-slot={seat.slot}
+    >
       <header class="tv-seat-panel__head">
         <span class="tv-seat-panel__title">{v.title}</span>
         {v.wallet >= 0 && (
@@ -58,7 +84,11 @@ function SeatPanel({ seat }: { seat: TvSeatView }) {
       <ul ref={list} class="tv-seat-panel__rows" role="menu">
         {v.rows.map((r: PanelRow) => [
           r.head !== "" ? (
-            <li key={`h:${r.key}`} class="tv-seat-panel__sec" role="presentation">
+            <li
+              key={`h:${r.key}`}
+              class="tv-seat-panel__sec"
+              role="presentation"
+            >
               {r.head}
             </li>
           ) : null,
@@ -70,10 +100,14 @@ function SeatPanel({ seat }: { seat: TvSeatView }) {
             aria-current={r.key === seat.ring}
             data-pad-ring={r.key === seat.ring ? "" : undefined}
             data-key={r.key}
-            onClick={kb && !r.off ? () => tvSeats.act(seat.chair, r.key) : undefined}
+            onClick={
+              kb && !r.off ? () => tvSeats.act(seat.chair, r.key) : undefined
+            }
           >
             <span class="tv-seat-row__label">{r.label}</span>
-            {r.right !== "" && <span class="tv-seat-row__right">{r.right}</span>}
+            {r.right !== "" && (
+              <span class="tv-seat-row__right">{r.right}</span>
+            )}
           </li>,
         ])}
       </ul>
@@ -83,7 +117,11 @@ function SeatPanel({ seat }: { seat: TvSeatView }) {
         </p>
       )}
       {v.kind === "shop" && (
-        <p class={`tv-seat-panel__status${v.refused ? " tv-seat-panel__status--no" : ""}`} role="status" data-testid="tv-seat-status">
+        <p
+          class={`tv-seat-panel__status${v.refused ? " tv-seat-panel__status--no" : ""}`}
+          role="status"
+          data-testid="tv-seat-status"
+        >
           {v.status}
         </p>
       )}
@@ -99,8 +137,12 @@ function SeatLine({ seat }: { seat: TvSeatView }) {
   return (
     <div class="tv-seat-line" data-testid="tv-seat-line" data-slot={seat.slot}>
       <p class="tv-seat-line__top">
-        {seat.money >= 0 && <span class="tv-seat-line__money">${seat.money}</span>}
-        {seat.line !== "" && <span class="tv-seat-line__text">{seat.line}</span>}
+        {seat.money >= 0 && (
+          <span class="tv-seat-line__money">${seat.money}</span>
+        )}
+        {seat.line !== "" && (
+          <span class="tv-seat-line__text">{seat.line}</span>
+        )}
       </p>
       {seat.hint !== "" && <p class="tv-seat-line__hint">{seat.hint}</p>}
     </div>
@@ -118,16 +160,36 @@ export function TvResultsSeats() {
   const here = seats.seats.filter((s) => s.slot >= 0 && s.state === "in");
   const first = here[0];
   if (!first) return null;
+  // Story 17.5b: a guest's code to keep its rewards has its own cell per seat (`TvClaims`, above): both rows do not
+  // fit at 1280 × 720 with four players, and the cells already name every guest in its colour
+  const claims = seats.seats.some(
+    (s) => s.claim !== null && s.claim.state !== "making",
+  );
   return (
     <div class="tv-results-foot">
-      <ul class="tv-results-seats" data-testid="tv-results-seats">
-        {here.map((s) => (
-          <li key={s.chair} class="tv-results-seat" style={{ "--seat": SLOT_COLOR_CSS[s.slot] }} data-testid="tv-results-seat" data-slot={s.slot} data-chair={s.chair}>
-            <span class="tv-results-seat__who">{seatName(s.chair)}</span>
-            <span class="tv-results-seat__extra" data-testid="tv-results-extra" data-chair={s.chair} />
-          </li>
-        ))}
-      </ul>
+      {claims ? null : (
+        <ul class="tv-results-seats" data-testid="tv-results-seats">
+          {here.map((s) => (
+            <li
+              key={s.chair}
+              class="tv-results-seat"
+              style={{ "--seat": SLOT_COLOR_CSS[s.slot] }}
+              data-testid="tv-results-seat"
+              data-slot={s.slot}
+              data-chair={s.chair}
+            >
+              <span class="tv-results-seat__who">
+                {s.name || seatName(s.chair)}
+              </span>
+              <span
+                class="tv-results-seat__extra"
+                data-testid="tv-results-extra"
+                data-chair={s.chair}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
       <p class="tv-results-hint" data-testid="tv-results-hint">
         {seatWords(first.family).a}: back to lobby
       </p>

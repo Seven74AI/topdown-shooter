@@ -107,6 +107,7 @@ class SeatRun {
   /** Review L6: the ringed row and what it costs, to see a price change under the ring. */
   ringKey = "";
   ringRight = "";
+  shopBusy = false;
   /** The seat left the game from its menu this frame. */
   left = false;
 
@@ -264,12 +265,19 @@ export class TvSeatRun {
       let right = "";
       if (seat.panel !== panelWas || ring !== d.ringKey) {
         const rows = seat.panel.rows;
-        for (let i = 0; i < rows.length; i++) if ((rows[i] as PanelRow).key === ring) right = (rows[i] as PanelRow).right;
+        for (let i = 0; i < rows.length; i++) if ((rows[i] as PanelRow).key === ring) right = (rows[i] as PanelRow).label + "\u0000" + (rows[i] as PanelRow).right;
         if (ring === d.ringKey && d.scope.layer === layerWas && right !== d.ringRight && (ring === "reroll" || ring.startsWith("up:") || ring.startsWith("item:"))) d.guardUntilMs = nowMs + menuCfg.openGuardMs;
         d.ringKey = ring;
         d.ringRight = right;
       }
     } else d.ringKey = "";
+    // re-review RL1: the shop answered (a buy, an upgrade, a reroll at a flat price): the A that asked does not ask again
+    const shopBusy = build.shop.pending !== null;
+    if (d.shopBusy && !shopBusy && seat.panel?.kind === "shop") d.guardUntilMs = nowMs + menuCfg.openGuardMs;
+    d.shopBusy = shopBusy;
+    // re-review RM1: a building's panel always opens on its own first row (Repair or Close): the ring has no memory of
+    // where it was on that building, so ▼ ▼ ▼ round two buildings never lands on Sell
+    if (seat.panel !== null && d.scope.layer !== layerWas && seat.panel.kind === "act") d.scope.restart();
     if (seat.panel !== null) {
       const st = kb ? null : (this.pads.states[seat.pad] as PadState);
       if (d.scope.layer !== layerWas) {
@@ -287,6 +295,8 @@ export class TvSeatRun {
         if (a || b) d.guardUntilMs = nowMs + menuCfg.openGuardMs;
         a = b = false;
       }
+      // re-review RM1: by a building's panel the d-pad's ▼ that goes to the next building is not the ring's "down" too
+      if (down && seat.panel.kind === "act" && build.otherInReach()) d.nav.dir = NAV_NONE;
       d.nav.confirm = a;
       d.nav.back = b;
       d.left = false;
@@ -395,7 +405,7 @@ export class TvSeatRun {
       d.stepper.pacing.onPatch(host.seatQueued(seat.slot)); // Story 8.9: the server's count of this seat's waiting inputs
     }
     d.stepper.setInput(out);
-    // review H1: no view tick, as a phone controller: the server stamps the screen's reported view on every input of a
+    // review H1: no view tick: the server stamps the screen's reported view on every input of a
     // TV room (`RunController.queueInput`), and judges "made while the line was down" by the tick this seat acked
     d.stepper.run(dtS, -1, room.state?.tick ?? tick);
     host.seatAlpha(seat.slot, d.stepper.accumulatorS / TICK_DT_S);

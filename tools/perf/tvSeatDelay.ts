@@ -159,7 +159,10 @@ async function main(): Promise<void> {
       for (let i = 0; i < seats; i++) {
         await page.evaluate(`window.__pad(${i}, ${JSON.stringify(XBOX)})`);
         await tap(i, 0);
+        await sleep(500); // Story 17.5b: the seat's card (who are you?), then B = guest, after the card's guard (0.4 s)
+        await tap(i, 1);
         while (room.members.size < i + 1) await sleep(50);
+        await sleep(500);
         await sleep(200);
       }
       for (let i = 0; i < seats; i++) await tap(i, 0);
