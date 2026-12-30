@@ -29,6 +29,16 @@ const UP = 12;
 const DOWN = 13;
 const RIGHT = 15;
 
+/** Mock for the pick page (cover-b): plate-wide columns, each over its own plate. Not game CSS. */
+const COVER_B = `/* cover-b-mock */
+.tv-seat-cols { display: block !important; }
+.tv-seat-col { position: absolute; bottom: 0; max-height: 100%; width: calc(var(--tvu) * 318); }
+.tv-seat-col[data-slot="0"] { left: 0; }
+.tv-seat-col[data-slot="1"] { left: calc(var(--tvu) * 329); }
+.tv-seat-col[data-slot="2"] { right: calc(var(--tvu) * 329); }
+.tv-seat-col[data-slot="3"] { right: 0; }
+.tv-seat-panel, .tv-seat-line { max-width: none !important; }`;
+
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const { chromium } = createRequire(import.meta.url)("playwright") as { chromium: { launch(o: object): Promise<any> } };
@@ -95,6 +105,32 @@ async function main(): Promise<void> {
   const w = t.room.controller!.world;
   await t.tap(1, DOWN);
   await t.shot("shop-4-seats");
+  // the review's worst case (M5): seat 1 closes its shop and takes a tile; the others keep their shops
+  await t.tap(0, B);
+  await t.tap(0, RIGHT);
+  await sleep(500);
+  await t.shot("cover-a");
+  // mock B (not in the game): every column as wide as its plate and over it
+  await t.page.addStyleTag({ content: COVER_B });
+  await sleep(300);
+  await t.shot("cover-b");
+  await t.page.evaluate(`document.querySelectorAll("style").forEach((s) => { if (s.textContent.includes("cover-b-mock")) s.remove(); })`);
+  // mock C (not in the game): while seat 1 carries, the others' shops shrink to their line
+  await t.page.evaluate(`(async () => {
+    const s = (await import("/src/net/tvSeats.ts")).tvSeats;
+    const real = s.snapshot;
+    window.__realPublish = s.publish;
+    s.publish = () => {};
+    s.snapshot = { ...real, seats: real.seats.map((x, i) => (i === 0 ? x : { ...x, panel: null, ring: "", money: x.panel ? x.panel.wallet : x.money, line: "Shop", hint: "back when Player 1 has built" })) };
+    for (const l of s.listeners) l(s.snapshot);
+  })()`);
+  await sleep(300);
+  await t.shot("cover-c");
+  await t.page.evaluate(`(async () => { const s = (await import("/src/net/tvSeats.ts")).tvSeats; s.publish = window.__realPublish; s.dirty = true; })()`);
+  await sleep(300);
+  await t.tap(0, B);
+  await t.tap(0, UP);
+  await sleep(700);
   // seat 1 carries a building; seat 2 buys; seat 3 stands by its building; seat 4's menu
   await t.tap(0, B);
   await t.tap(0, RIGHT);

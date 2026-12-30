@@ -284,6 +284,7 @@ describe("Story 17.4: shop, building, vote and Results on the TV", () => {
     await until("Repair is off again, the ring on Close", () => r.seat(0).ring === "close");
     let upgraded = false;
     const upRow = (): boolean => r.seat(0).panel?.rows.some((x) => x.key === "upgrade" && !x.off) === true;
+    await until("the panel's buttons are back (the Repair was answered)", upRow, 5000);
     if (upRow()) {
       const type = hurt.type;
       await r.pick(0, "upgrade", false);

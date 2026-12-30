@@ -223,8 +223,28 @@ describe("Story 17.3: controller seats on the TV", () => {
     await sleep(r.world().balance.controls.pad.menu.openGuardMs + 60);
     await r.press(1, PAD.a);
     await until("the extraction", () => r.tv.state.phase === "extract", 5000);
-    // review L9: Results after an extraction by controllers
+  });
+
+  it("17.4 review L9: Results after an extraction voted by controllers", async () => {
+    const r = await start({}, true);
+    await sit(r, 2);
+    await play(r, 2);
+    const w = r.world();
+    w.debug.bossWaves = [];
+    w.debug.godMode = true;
+    w.waves.number = 9;
+    await quiet(r);
+    for (const i of [0, 1]) await r.press(i, PAD.a);
+    await until("wave 10", () => r.server.state.phase === "wave" && w.waves.number === 10);
+    skipWave(w);
+    await until("the vote's prompt", () => r.tv.state.phase === "vote" && r.seats.promptOf(1) === "✕ Extract · □ Stay");
+    await sleep(r.world().balance.controls.pad.menu.openGuardMs + 60);
+    for (const i of [0, 1]) await r.press(i, PAD.a);
+    await until("the extraction", () => r.tv.state.phase === "extract", 5000);
+    w.extract.landTicksLeft = Math.min(w.extract.landTicksLeft, 1); // (the helicopter is down at once: the test's time)
     for (const p of w.players.values()) Object.assign(p, { x: w.extract.padX, y: w.extract.padY });
+    await until("everyone is aboard", () => w.extract.boarded.size === 2, 8000);
+    if (w.extract.beatTicksLeft > 1) w.extract.beatTicksLeft = 1;
     await until("Results", () => r.tv.state.phase === "results", 12_000);
     expect(r.tv.state.resultEnding).toBe("extracted");
   });
