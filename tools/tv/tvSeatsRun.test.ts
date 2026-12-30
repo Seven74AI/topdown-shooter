@@ -1,4 +1,4 @@
-import { downPlayer, isGrabbed, isZombieAlive, killZombie, knockPlayerDir, skipWave, spawnZombie } from "@topdown/shared";
+import { downPlayer, isGrabbed, isZombieAlive, killZombie, knockPlayerDir, skipWave, spawnZombie, viewTickOfInput } from "@topdown/shared";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { PAD } from "../../apps/client/src/input/fakeGamepad";
 import { sleep, startSeatsRig, until, type SeatsRig } from "./tvSeatsRig";
@@ -174,7 +174,7 @@ describe("Story 17.6: the TV's own seats play without any input handed on by the
     });
   });
 
-  it("review M1: the same lobby and wave on a 150 ± 20 ms line (the TV page's connection and every seat's): each seat still kills where the TV shows it, 0 snaps, no input dropped as stale or late", async () => {
+  it("review M1: the same lobby and wave on a 150 ± 20 ms line (the TV page's connection and every seat's): each seat still kills where the TV shows it, 0 snaps, no input dropped as stale or late, every input stamped with the TV's view (the rewind itself: RunRoom.screen.test.ts)", async () => {
     const r = await startSeatsRig({ line: { rttMs: 150, jitterMs: 20 } });
     try {
       await firstWave(r);
@@ -183,7 +183,25 @@ describe("Story 17.6: the TV's own seats play without any input handed on by the
         expect({ stale: d.stale, offline: d.offline, jumped: d.jumped, resyncs: d.resyncs }, `seat ${s}'s inputs`).toEqual({ stale: 0, offline: 0, jumped: 0, resyncs: 0 });
       }
       expect([...r.tvTypes]).not.toContain(4);
+      // re-review L-a: every seat's input is stamped with the TV's view (a tick the TV drew: known, and behind the
+      // server's own). What the server does with that tick (the rewind of a shot) is guarded by `RunRoom.screen.test.ts`.
+      const controller = r.server.controller!;
+      const queue = controller.queueInput.bind(controller);
+      const views = new Map<string, { view: number; tick: number }[]>();
+      vi.spyOn(controller, "queueInput").mockImplementation((id, input, view, ack) => {
+        const q = queue(id, input, view, ack);
+        if (q) views.set(id, [...(views.get(id) ?? []), { view: viewTickOfInput(q), tick: controller.world.tick }]);
+        return q;
+      });
+      await until("ten inputs of every seat", () => [0, 1, 2, 3].every((s) => (views.get(`p${s}`)?.length ?? 0) >= 10));
+      for (const s of [0, 1, 2, 3]) {
+        for (const v of views.get(`p${s}`)!) {
+          expect(v.view, `seat ${s}: stamped`).toBeGreaterThanOrEqual(0);
+          expect(v.view, `seat ${s}: the TV's picture is behind the server`).toBeLessThan(v.tick);
+        }
+      }
     } finally {
+      vi.restoreAllMocks();
       await r.stop();
     }
   }, 30_000);

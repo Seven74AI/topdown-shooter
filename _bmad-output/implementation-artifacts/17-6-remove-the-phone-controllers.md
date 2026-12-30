@@ -159,7 +159,10 @@ See the PR's file list (about 85 files; 33 deleted). New files: `apps/server/src
 | L1, L8 | Logged by the main session, no change | — |
 | B8 | The small game code on the TV lobby | Stays; the main session asks the designer. |
 
+**Re-review round 1 (of `756a5f5`):** clean; `queueInput`'s test-only return accepted. One test-only low, L-a: the lagged case passed even with the view stamp removed (each walker comes straight at its seat). **Fixed (test only):** the lagged case now wraps `queueInput` and expects every seat's input stamped with a known view tick behind the server's tick. Checked red with `onInput` passing `-1` ("seat 0: stamped: expected -1 to be greater than or equal to 0"), then the edit reverted. The rewind itself stays guarded by `RunRoom.screen.test.ts`.
+
 ## Change Log
 
 - 2026-12-30: story written and built (builder session). Merged `story-17-4` (with master: 17.5b); PR #124.
 - 2026-12-30: review fixes M1, L2, L3, L4 (part), L5, L6, L7.
+- 2026-12-30: re-review L-a (test only).
